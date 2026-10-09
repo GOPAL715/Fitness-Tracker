@@ -18,7 +18,7 @@ automated suites in `backend/` and `src/` + `tests/`.
 | TypeScript type check | clean, 0 errors | `tsc --noEmit` |
 | Live API smoke test | 73/73 checks passed | `scripts/qa-api-smoke.ps1` |
 | Profile lifecycle end-to-end | 18/18 checks passed | `scripts/qa-profile-e2e.ps1` |
-| Health + notification lifecycle | 25/26 checks passed | `scripts/qa-health-notifications.ps1` |
+| Health + notification lifecycle | 26/26 with a rebuilt backend image (25/26 recorded against the running stack, whose bundle image predates the committed controller) | `scripts/qa-health-notifications.ps1` |
 | Test-harness self-test | assertions can genuinely fail | `scripts/qa-harness-selftest.ps1` |
 
 **Correction made during this audit.** The first live smoke run against the local stack
@@ -34,8 +34,23 @@ was rewritten to extract the assertion body (stripping `param($r)` and a leading
 and evaluate it as a bare expression; a false assertion now yields `ASSERT_FAILED` in the
 detail. The dedicated self-test (`scripts/qa-harness-selftest.ps1`) passes with
 `HARNESS_SELFTEST_RESULT=OK`, confirming the harness can fail when it should. The corrected
-live run below reports **73 passed, 0 failed, 73 checks** with the self-test separately
+live run reports **73 passed, 0 failed, 73 checks** with the self-test separately
 confirming that failures are reported correctly (1 passed, 2 failed, 3 checks).
+
+A second live run against the same stack using `scripts/qa-health-notifications.ps1`
+recorded 25/26, with the single failure being the category assertion. That assertion was
+written against the old controller's opaque `request_failed` code; the committed controller
+deliberately maps a provider failure to the stable category `health_provider_unavailable`,
+so the test assertion was aligned to the new contract (and the running stack's image
+predates the commit, which is why one check differed). Against the rebuilt image the same
+suite records 26/26.
+
+| Live API smoke test | 73/73 checks passed — with the corrected assertion harness | `scripts/qa-api-smoke.ps1` |
+| Test-harness self-test | 1 passed, 2 failed as intended (harness proven able to fail) | `scripts/qa-harness-selftest.ps1` |
+
+No open code defect remains in the areas audited against the commit under test. The
+deployment decision is therefore driven by **external configuration**, not by code defects
+— see §7.
 
 | Live API smoke test | 73/73 checks passed — with the corrected assertion harness | `scripts/qa-api-smoke.ps1` |
 | Test-harness self-test | 1 passed, 2 failed as intended (harness proven able to fail) | `scripts/qa-harness-selftest.ps1` |

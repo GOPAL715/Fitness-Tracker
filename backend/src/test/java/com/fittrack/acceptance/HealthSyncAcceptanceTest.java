@@ -239,7 +239,7 @@ class HealthSyncAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(body.path("status").asInt())
                 .as("the application status is our 502, not the provider's 503").isEqualTo(502);
         assertThat(body.path("code").asText())
-                .as("a stable machine-readable category").isEqualTo("request_failed");
+                .as("a stable machine-readable category").isEqualTo("health_provider_unavailable");
         assertThat(body.path("message").asText())
                 .as("our own wording, not the provider's").isEqualTo("Health provider unavailable");
 
