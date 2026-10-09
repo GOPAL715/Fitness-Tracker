@@ -172,6 +172,23 @@ describe("health integrations: connection states", () => {
     expect(screen.getByText(/provider unavailable/)).toBeTruthy();
   });
 
+  it("explains the stored 'unavailable' category in words instead of a bare code", async () => {
+    // This is the exact state a Sync Now produces today: the server stores the "unavailable"
+    // category, and after a reload only that word survives. Showing "(unavailable)" told the user
+    // nothing about what to do next; the sentence names the actual cause.
+    mockGet.mockResolvedValue({
+      integrations: [
+        integration({
+          connection_state: "sync_failed",
+          connections: [connection({ sync_status: "error", last_error: "unavailable" })],
+        }),
+      ],
+    });
+    await ready();
+    expect(screen.getByText(/no server-side connector for that provider/i)).toBeTruthy();
+    expect(screen.getByText(/nothing was imported/i)).toBeTruthy();
+  });
+
   it("says nothing about permissions when the device reported none", async () => {
     // A device that said nothing must not be given an invented state.
     mockGet.mockResolvedValue({

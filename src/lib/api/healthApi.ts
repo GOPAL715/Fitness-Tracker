@@ -112,9 +112,39 @@ export function healthErrorMessage(error: unknown, action: "sync" | "connect" | 
     case 429:
       return "You have reached the sync request limit. Wait a moment and try again.";
     case 502:
-      return "The health provider could not be reached. Previously synced data is unchanged.";
+      // Distinguishes "no connector exists in this deployment" from "the provider is down":
+      // the first is a configuration fact the user cannot fix by retrying, so saying only
+      // "could not be reached" would send them back to a button that can never succeed.
+      return error.code === "health_provider_unavailable"
+        ? "The health provider could not be reached: this deployment has no connector configured for it, so no data was imported. Previously synced data is unchanged."
+        : "The health provider could not be reached. Previously synced data is unchanged.";
     default:
       return error.message || "Something went wrong. Please try again.";
+  }
+}
+
+/**
+ * The plain-language meaning of a stored sync-failure category, or null when the category is not
+ * one this client knows.
+ *
+ * <p>The categories are the four {@code HealthProvider} failure kinds the server can persist. They
+ * are shown after a reload, when only the stored category survives, so each one has to explain
+ * itself without the request-response context that produced it. Unknown categories fall back to the
+ * raw value rather than being swallowed - a category the client has not heard of is still a fact
+ * the server recorded.
+ */
+export function syncFailureExplanation(lastError: string | null | undefined): string | null {
+  switch (lastError) {
+    case "unavailable":
+      return "Last sync could not complete: this deployment has no server-side connector for that provider, so nothing was imported.";
+    case "auth":
+      return "Last sync could not complete: the provider rejected this connection's authorization, so nothing was imported.";
+    case "timeout":
+      return "Last sync could not complete: the provider did not answer in time, so nothing was imported.";
+    case "malformed":
+      return "Last sync could not complete: the provider sent data AI FitTrack could not read, so those records were skipped.";
+    default:
+      return null;
   }
 }
 

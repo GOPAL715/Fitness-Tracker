@@ -66,6 +66,8 @@ vi.mock("../src/lib/offline/useSyncStatus", () => ({
 vi.mock("../src/lib/push/pushSubscription", () => ({
   pushSupport: vi.fn(async () => "unsubscribed"),
   pushExplainText: vi.fn(() => "Enable notifications to get reminders on this device."),
+  // Imported by name by the notification settings centre; a factory mock must provide it too.
+  PUSH_DISABLED_MESSAGE: "Notifications are not enabled on this server yet.",
   readPushSnapshot: vi.fn(async () => ({
     browserSupported: true, secureContext: true, serverConfigured: true,
     permission: "granted", thisDeviceSubscribed: false, otherDeviceCount: 0, error: null,

@@ -3,7 +3,7 @@ import { AlertTriangle, Plug, RefreshCw, ShieldCheck, Watch } from "lucide-react
 
 import { EmptyState, SectionHeader } from "./ui";
 import { relativeTime } from "../lib/utils";
-import { deleteHealthDevice, healthErrorMessage, syncHealthDevice } from "../lib/api/healthApi";
+import { deleteHealthDevice, healthErrorMessage, syncFailureExplanation, syncHealthDevice } from "../lib/api/healthApi";
 import {
   connectHealthProvider,
   getHealthIntegrations,
@@ -253,8 +253,11 @@ function ConnectionRow({ connection, busy, canSync, onSync, onDisconnect }: {
       </p>
       {connection.last_error && (
         <p className="stat-meta" role="status">
-          <AlertTriangle size={13} /> Last sync could not complete (
-          {connection.last_error.replace(/_/g, " ")}).
+          <AlertTriangle size={13} />{" "}
+          {/* Known categories explain themselves in full; anything else is shown exactly as the
+              server stored it, with underscores spaced, so a new category is never swallowed. */}
+          {syncFailureExplanation(connection.last_error) ??
+            `Last sync could not complete (${connection.last_error.replace(/_/g, " ")}).`}
         </p>
       )}
       {connection.permission_status && (

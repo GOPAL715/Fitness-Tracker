@@ -49,8 +49,16 @@ class BackupRestoreAcceptanceTest extends AbstractAcceptanceTest {
         // Phase 19 adds V14: the user_notification_preferences table, one row per account, with a check
         // constraint keeping the quiet-hours window and its timezone complete together. It creates
         // nothing that depends on an existing table's data, so every row before it stays valid.
+        // V15 repairs accounts that have no fitness_profile row: accounts created before
+        // createStarterProfile existed, and any whose singleton profile was deleted. It is
+        // idempotent - the WHERE NOT EXISTS predicate leaves every existing profile untouched - so
+        // every row recorded before it stays valid.
+        // V16 seeds the global exercise catalog. It inserts reference data that depends on no
+        // existing row, and ON CONFLICT DO NOTHING keeps a replay from duplicating rows, so every
+        // row before it stays valid.
+
         assertThat(applied).extracting(row -> String.valueOf(row.get("version")))
-        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");
+        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16");
     }
 
     /**
@@ -148,7 +156,13 @@ class BackupRestoreAcceptanceTest extends AbstractAcceptanceTest {
                 .sorted(Comparator.comparingInt(f -> Integer.parseInt(f.getName().split("__")[0].substring(1))))
                 .forEach(file -> {
                     try {
-                        for (String raw : Files.readString(file.toPath()).split(";\\s*\\R")) {
+                        // A UTF-8 BOM survives Files.readString and would reach the server as a
+                        // syntax error; every other migration is BOM-free, so strip it defensively.
+                        String content = Files.readString(file.toPath());
+                        if (!content.isEmpty() && content.charAt(0) == '\uFEFF') {
+                            content = content.substring(1);
+                        }
+                        for (String raw : content.split(";\\s*\\R")) {
                             String cleaned = stripComments(raw);
                             if (!cleaned.isBlank()) statements.add(cleaned);
                         }

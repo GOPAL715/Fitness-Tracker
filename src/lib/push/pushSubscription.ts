@@ -28,6 +28,17 @@ export type SupportState =
   | "unsubscribed";
 
 /**
+ * What the UI says when the server has no usable web-push configuration.
+ *
+ * <p>Kept in one place so the Profile card, the settings screen and a failed enable attempt cannot
+ * disagree about the same fact. It names the actual gap - the server-side VAPID configuration,
+ * which only the server administrator can supply - because "not available right now" invited users
+ * to retry something no client can fix. It never claims notifications are on.
+ */
+export const PUSH_DISABLED_MESSAGE =
+  "Notifications are not enabled on this server yet. Web push needs a server-side VAPID configuration that only the server administrator can set; until then reminders cannot be delivered to this device.";
+
+/**
  * Everything the settings screen needs to describe push, in one snapshot.
  *
  * <p>These facts are deliberately reported separately rather than collapsed into a single
@@ -179,7 +190,7 @@ export async function enablePush(): Promise<EnableResult> {
     return { ok: false, reason: "insecure", message: "Notifications need a secure connection. Open AI FitTrack over HTTPS to enable them." };
   }
   if (support === "disabled") {
-    return { ok: false, reason: "server-disabled", message: "Notifications are not available on this server right now." };
+    return { ok: false, reason: "server-disabled", message: PUSH_DISABLED_MESSAGE };
   }
   // Never re-prompt after a refusal. A repeated prompt is treated as untrustworthy by browsers and
   // cannot succeed, so asking again would only annoy the user.
@@ -201,7 +212,7 @@ export async function enablePush(): Promise<EnableResult> {
     return { ok: false, reason: "network-error", message: "Could not reach AI FitTrack to finish setting up notifications." };
   }
   if (!config.enabled || !config.publicKey) {
-    return { ok: false, reason: "server-disabled", message: "Notifications are not available on this server right now." };
+    return { ok: false, reason: "server-disabled", message: PUSH_DISABLED_MESSAGE };
   }
 
   let registration: ServiceWorkerRegistration | null;
@@ -412,7 +423,7 @@ export function pushExplainText(state: SupportState): string {
     case "insecure":
       return "Notifications need a secure connection. Open AI FitTrack over HTTPS to enable them.";
     case "disabled":
-      return "Notifications are not available on this server right now.";
+      return PUSH_DISABLED_MESSAGE;
     case "denied":
       return "Notifications are blocked. Allow them for this site in your browser settings to enable reminders.";
     case "subscribed":

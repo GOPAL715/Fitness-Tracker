@@ -22,6 +22,8 @@ vi.mock("../src/lib/push/pushSubscription", () => ({
   readPushSnapshot: vi.fn(),
   enablePush: vi.fn(),
   disablePush: vi.fn(),
+  // The view imports the shared copy text for the "push not configured" reason.
+  PUSH_DISABLED_MESSAGE: "Notifications are not enabled on this server yet.",
 }));
 
 // Phase 19: the settings screen now hosts the preferences panel, which reads its own API. Stubbed so

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
   listHealthDevices, addHealthDevice, syncHealthDevice, deleteHealthDevice,
-  healthErrorMessage, syncStateLabel, DISCONNECT_RETENTION_NOTICE,
+  healthErrorMessage, syncFailureExplanation, syncStateLabel, DISCONNECT_RETENTION_NOTICE,
   permissionStateNotice, permissionStateLabel, isClientReportedPermission,
 } from "../src/lib/api/healthApi";
 import { HEALTH_PROVIDERS } from "../src/lib/healthProviders";
@@ -148,6 +148,36 @@ describe("error messages", () => {
 
   it("asks the user to sign in again on 401", () => {
     expect(healthErrorMessage(new ApiError(401, "Unauthorized", "unauthorized"))).toMatch(/sign in/i);
+  });
+
+  it("names the deployment-configuration cause when no connector exists, not a transient outage", () => {
+    // The server's health_provider_unavailable means no adapter is configured at all. Telling the
+    // user only that the provider "could not be reached" would send them back to a Sync button
+    // that can never succeed.
+    const message = healthErrorMessage(new ApiError(502, "Bad Gateway", "health_provider_unavailable"), "sync");
+    expect(message).toMatch(/no connector configured/i);
+    expect(message).toMatch(/no data was imported/i);
+    expect(message).toMatch(/previously synced data is unchanged/i);
+  });
+});
+
+describe("stored sync-failure explanations", () => {
+  it("explains every failure category the server can persist", () => {
+    expect(syncFailureExplanation("unavailable")).toMatch(/no server-side connector/i);
+    expect(syncFailureExplanation("auth")).toMatch(/authorization/i);
+    expect(syncFailureExplanation("timeout")).toMatch(/did not answer/i);
+    expect(syncFailureExplanation("malformed")).toMatch(/could not read/i);
+    // Whatever is shown has to be honest about the outcome too.
+    for (const category of ["unavailable", "auth", "timeout"] as const) {
+      expect(syncFailureExplanation(category)).toMatch(/nothing was imported/i);
+    }
+  });
+
+  it("returns null for a category it does not know, so the panel falls back to the raw value", () => {
+    expect(syncFailureExplanation("provider_unavailable")).toBeNull();
+    expect(syncFailureExplanation(null)).toBeNull();
+    expect(syncFailureExplanation(undefined)).toBeNull();
+    expect(syncFailureExplanation("")).toBeNull();
   });
 });
 

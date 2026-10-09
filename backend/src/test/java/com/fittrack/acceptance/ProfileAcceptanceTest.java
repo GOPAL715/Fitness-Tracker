@@ -297,4 +297,56 @@ class ProfileAcceptanceTest extends AbstractAcceptanceTest {
 
         assertStructuredError(putProfile(session, id, Map.of("calorie_target", "not-a-number")), 400, "Bad Request");
     }
+
+    /* ---------- Accounts without a profile row (regression: the profile screen could not save) ---------- */
+
+    @Test
+    @DisplayName("no account is left without a profile row: registration and the V15 backfill cover every user")
+    void everyAccountHasExactlyOneProfileRow() throws Exception {
+        register("profile-coverage-a-");
+        register("profile-coverage-b-");
+
+        int users = jdbc.queryForObject("select count(*) from app_users", Integer.class);
+        int profiles = jdbc.queryForObject("select count(*) from fitness_profile", Integer.class);
+        assertThat(profiles)
+                .as("every account must have exactly one profile row, or /app-data returns profile=null "
+                        + "and the Profile screen cannot save")
+                .isEqualTo(users);
+    }
+
+    @Test
+    @DisplayName("an account whose profile row is gone reads null, recovers through POST, and saves again")
+    void missingProfileRowIsRecoverableThroughCreate() throws Exception {
+        Session session = register("profile-recover-");
+        String id = profileId(session);
+
+        // The row can be removed through the same routed, ownership-checked DELETE a client can
+        // reach, which is one of the two ways an account ends up profile-less (the other is an
+        // account created before AuthService.createStarterProfile existed).
+        assertStatus(call(session, delete("/api/v1/fitness-profile/" + id)), 200);
+
+        // The read honestly reports the missing row rather than inventing one.
+        JsonNode missing = json(getAs(session, "/api/v1/app-data")).path("profile");
+        assertThat(missing.isNull() || missing.isMissingNode())
+                .as("after the delete, app-data must report a missing profile")
+                .isTrue();
+
+        // The Profile screen's fallback: the singleton create the frontend now calls.
+        MvcResult created = call(session, post("/api/v1/fitness-profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(profileViewPayload())));
+        assertStatus(created, 200);
+        String recoveredId = json(created).path("id").asText();
+
+        int rows = jdbc.queryForObject(
+                "select count(*) from fitness_profile where user_id = CAST(? as uuid)",
+                Integer.class, session.id());
+        assertThat(rows).as("the singleton create must never duplicate the row").isEqualTo(1);
+
+        // And the ordinary save path works again, with the value persisted across a fresh read.
+        assertStatus(putProfile(session, recoveredId, Map.of("goal", "Lose fat")), 200);
+        JsonNode profile = json(getAs(session, "/api/v1/app-data")).path("profile");
+        assertThat(profile.path("goal").asText()).isEqualTo("Lose fat");
+        assertThat(profile.path("display_name").asText()).isEqualTo("Sam Rivera");
+    }
 }

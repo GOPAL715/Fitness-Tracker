@@ -137,10 +137,14 @@ public class HealthSyncController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health device not found");
         }
         if (!result.ok()) {
-            HttpStatus status = "auth".equals(result.errorCategory())
-                    ? HttpStatus.UNAUTHORIZED
-                    : HttpStatus.BAD_GATEWAY;
-            throw new ResponseStatusException(status, "Health provider " + result.errorCategory());
+            // Thrown as a HealthProviderException rather than a ResponseStatusException so the
+            // category survives to the client. The ResponseStatusException handler collapses every
+            // status to the opaque code "request_failed", which discards the category: the client
+            // could then not tell "this deployment has no connector configured" from "the provider
+            // is temporarily down", and healthApi maps those two to different, contradictory advice.
+            // The dedicated handler below maps "auth" to 401 and every other category to 502.
+            throw new HealthProviderException("Health provider " + result.errorCategory(),
+                    result.errorCategory());
         }
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("status", result.syncStatus());

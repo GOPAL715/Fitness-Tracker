@@ -109,6 +109,42 @@ export function formToPayload(form: ProfileForm): Record<string, string | number
   return payload;
 }
 
+/** Shown when a save fails without a server message the UI can repeat verbatim. */
+const SAVE_FAILED = "Your changes could not be saved. Please try again.";
+
+/** One numeric rule, mirroring a bound the server also enforces. */
+type Rule = { field: keyof ProfileForm; label: string; min: number; max?: number };
+
+/**
+ * The numeric bounds of the profile form, matching OwnedResourceService's BOUNDS table.
+ *
+ * <p>Duplicated deliberately rather than fetched: the point is to reject an out-of-range value
+ * before a round trip, and the server still has the final word - anything these rules do not
+ * cover arrives as a 400 and is shown with the server's own message.
+ */
+const PROFILE_BOUNDS: Rule[] = [
+  { field: "activity_target", label: "Workouts per week", min: 1, max: 14 },
+  { field: "weekly_minutes", label: "Training minutes per week", min: 30 },
+  { field: "sleep_target_hours", label: "Sleep target (hours)", min: 0, max: 24 },
+  { field: "step_target", label: "Daily step target", min: 1 },
+  { field: "calorie_target", label: "Daily calorie target", min: 0 },
+  { field: "protein_target_g", label: "Daily protein target (g)", min: 0 },
+  { field: "water_target_oz", label: "Daily water target (oz)", min: 0 },
+];
+
+/** The first violated bound, phrased for the person filling the form, or null when valid. */
+export function validateForm(form: ProfileForm): string | null {
+  for (const rule of PROFILE_BOUNDS) {
+    const value = Number(form[rule.field]);
+    if (!Number.isFinite(value)) return `${rule.label} must be a number.`;
+    if (value < rule.min) {
+      return rule.min === 0 ? `${rule.label} cannot be negative.` : `${rule.label} must be at least ${rule.min}.`;
+    }
+    if (rule.max !== undefined && value > rule.max) return `${rule.label} must be at most ${rule.max}.`;
+  }
+  return null;
+}
+
 export default function ProfileView({ profile, devices, notifications, onRefresh, onOpenNotificationSettings }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -145,19 +181,36 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   }, []);
 
   async function saveProfile() {
-    if (!profile) {
-      setSaveError("Your profile is still loading. Please try again in a moment.");
+    // Client-side bounds mirror the server's own BOUNDS table in OwnedResourceService, so an
+    // obviously invalid value is named here instead of costing a round trip. The server stays the
+    // authority: anything this check does not know about still comes back as a 400 below.
+    const invalid = validateForm(form);
+    if (invalid) {
+      setSaveError(invalid);
       return;
     }
     setSaving(true);
     setSaveError(null);
     setSaved(false);
     try {
+      const payload = formToPayload(form);
+      // A missing profile row is created rather than refused. Registration and the backfill
+      // migration both create one, but an account can still be observed without a row (an older
+      // build, or a DELETE through the generic API), and refusing to save left the screen
+      // permanently broken with a message that promised a retry that could never succeed.
+      // POST /fitness-profile is the singleton create: it is scoped to the caller and merges with
+      // any row that already exists, so it cannot touch another account or duplicate the row.
+      //
       // The adapter reports failure through `error`; the catch is the safety net for anything else,
       // so the button can never be left stuck on "Saving…" either way.
-      const { error } = await apiData.from("fitness_profile").update(formToPayload(form)).eq("id", profile.id);
+      const { error } = profile
+        ? await apiData.from("fitness_profile").update(payload).eq("id", profile.id)
+        : await apiData.from("fitness_profile").insert(payload).select().maybeSingle();
       if (error) {
-        setSaveError("Your changes could not be saved. Please try again.");
+        // The server's message is written for clients (GlobalExceptionHandler's contract is a safe
+        // human-readable message plus a stable code), and it is the only text that can say which
+        // field was rejected. A message-less failure still gets the generic sentence.
+        setSaveError(error.message?.trim() || SAVE_FAILED);
         return;
       }
       dirty.current = false;
@@ -165,7 +218,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       onRefresh();
       setTimeout(() => setSaved(false), 2500);
     } catch {
-      setSaveError("Your changes could not be saved. Please try again.");
+      setSaveError(SAVE_FAILED);
     } finally {
       setSaving(false);
     }
@@ -309,7 +362,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           </div>
 
           {saveError && (
-            <div style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
+            <div role="alert" style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
               {saveError}
             </div>
           )}

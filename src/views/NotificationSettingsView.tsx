@@ -6,6 +6,7 @@ import {
   disablePush,
   enablePush,
   readPushSnapshot,
+  PUSH_DISABLED_MESSAGE,
   type DisableResult,
   type EnableResult,
   type PushSnapshot,
@@ -79,7 +80,7 @@ function blockedReason(snapshot: PushSnapshot): string {
   if (!snapshot.browserSupported) return "This browser cannot receive notifications.";
   if (!snapshot.secureContext) return "Open AI FitTrack over HTTPS to enable notifications.";
   if (snapshot.permission === "denied") return "Notifications are blocked for this site. Re-allow them in your browser's site settings.";
-  if (!snapshot.serverConfigured) return "Notifications are not available on this server right now.";
+  if (!snapshot.serverConfigured) return PUSH_DISABLED_MESSAGE;
   return "This device is already subscribed.";
 }
 

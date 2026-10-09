@@ -133,14 +133,15 @@ describe("Profile save: loading state", () => {
     expect(onRefresh).toHaveBeenCalled();
   });
 
-  it("surfaces a safe error and re-enables the button when the server rejects the save", async () => {
+  it("shows the server's validation message and re-enables the button when the save is rejected", async () => {
     stubFetch(400, { status: 400, code: "invalid_request", message: "activity_target must be between 1 and 14" });
 
     renderProfile();
     fireEvent.click(saveButton());
 
-    // A user-safe message, not the raw server text.
-    await screen.findByText(SAVE_FAILED);
+    // The server names the field it rejected; repeating only a generic sentence would leave the
+    // user retrying a value that can never be accepted.
+    await screen.findByText("activity_target must be between 1 and 14");
     // The button must never be left stuck on "Saving…".
     await waitFor(() => expect(saveButton().disabled).toBe(false));
   });
@@ -151,7 +152,7 @@ describe("Profile save: loading state", () => {
     renderProfile();
     fireEvent.click(saveButton());
 
-    await screen.findByText(SAVE_FAILED);
+    await screen.findByText("Unable to reach the server. Check your connection and try again.");
     await waitFor(() => expect(saveButton().disabled).toBe(false));
   });
 
@@ -179,14 +180,50 @@ describe("Profile save: loading state", () => {
     vi.doUnmock("../src/lib/api/dataAdapter");
   });
 
-  it("explains itself instead of failing silently when there is no profile row", async () => {
+  it("creates the profile row when the account has none, instead of refusing to save", async () => {
+    // Regression: an account without a fitness_profile row (created by an older build, or deleted
+    // through the generic API) used to hit "Your profile is still loading" forever, because the
+    // save required a row that did not exist. The row is now created through the singleton POST.
     stubFetch(200, profile);
+    const onRefresh = vi.fn();
+    render(<ProfileView profile={null} devices={[]} notifications={[]} onRefresh={onRefresh} />);
+
+    fireEvent.change(field("Name"), { target: { value: "Sam Rivera" } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].method).toBe("POST");
+    // The collection URL, not a row URL: there is no id to address yet.
+    expect(calls[0].url).toContain("/fitness-profile");
+    expect(calls[0].url).not.toContain("/fitness-profile/");
+    expect(calls[0].body).toMatchObject({ display_name: "Sam Rivera" });
+    expect(calls[0].body).not.toHaveProperty("user_id");
+
+    await screen.findByText("Saved");
+    expect(onRefresh).toHaveBeenCalled();
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it("reports a failed create and re-enables the button", async () => {
+    stubFetch(500, { status: 500, message: "Unexpected error" });
     render(<ProfileView profile={null} devices={[]} notifications={[]} onRefresh={vi.fn()} />);
 
     fireEvent.click(saveButton());
 
-    await screen.findByText("Your profile is still loading. Please try again in a moment.");
+    await screen.findByText("Unexpected error");
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+  });
+
+  it("refuses an out-of-range value before any request is sent", async () => {
+    stubFetch(200, profile);
+    renderProfile();
+
+    fireEvent.change(field("Workouts per week"), { target: { value: "0" } });
+    fireEvent.click(saveButton());
+
+    await screen.findByText("Workouts per week must be at least 1.");
     expect(calls).toHaveLength(0);
+    expect(saveButton().disabled).toBe(false);
   });
 });
 

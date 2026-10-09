@@ -135,6 +135,10 @@ describe("push permission flow", () => {
     const result = await enablePush();
     expect(result.ok).toBe(false);
     expect(result.ok === false && result.reason).toBe("server-disabled");
+    // The refusal names the actual gap instead of a vague "not available", so the user knows
+    // nothing they do in the browser can change it.
+    expect(result.ok === false && result.message).toMatch(/VAPID configuration/i);
+    expect(result.ok === false && result.message).toMatch(/server administrator/i);
     expect(subscribeCalls).toBe(0);
   });
 
@@ -163,5 +167,15 @@ describe("user-facing explanation", () => {
     expect(pushExplainText("denied")).toContain("blocked");
     expect(pushExplainText("subscribed")).toContain("closed");
     expect(pushExplainText("unsupported")).toContain("cannot");
+  });
+
+  it("explains a server without push configuration as a server-side gap, not a user error", () => {
+    const text = pushExplainText("disabled");
+    expect(text).toMatch(/VAPID configuration/i);
+    expect(text).toMatch(/server administrator/i);
+    // It must never imply notifications are currently working.
+    expect(text).not.toMatch(/notifications are on/i);
+    // And it must not claim delivery works until the gap is closed.
+    expect(text).toMatch(/cannot be delivered/i);
   });
 });
