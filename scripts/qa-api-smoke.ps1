@@ -67,10 +67,30 @@ function Check {
   )
   $statusOk = $Expected -contains [int]$Result.status
   $detail = "status=$($Result.status) expected=$($Expected -join '|')"
+  # Every assertion is written as `param($r) { <expression> }`. Wrapping that text and invoking it
+  # makes PowerShell bind the braces as a *default value for a scriptblock parameter*, so the
+  # expression never runs and `& $sb` hands back an unevaluated ScriptBlock - and [bool] of any
+  # non-null object is $true, so a false assertion would report PASS. The body is therefore
+  # extracted from between the braces and evaluated as a bare expression.
   $assertOk = $true
   if ($Assert -and $statusOk) {
-    try { $assertOk = [bool](& ([scriptblock]::Create($Assert)) $Result) }
-    catch { $assertOk = $false; $detail += " ASSERT_ERROR" }
+    $body = $Assert
+    if ($body -match '^\s*param\s*\(') { $body = ($body -replace '^\s*param\s*\([^)]*\)\s*', '') }
+    $body = $body.Trim()
+    if ($body.StartsWith('{') -and $body.EndsWith('}')) { $body = $body.Substring(1, $body.Length - 2) }
+    # A bare `return <expr>` at statement level emits the expression as a *value stream* rather
+    # than evaluating it in place, so `(Json $r.text).code` never resolves and the lookup throws.
+    # Dropping the leading `return` makes it an ordinary expression.
+    $body = ($body -replace '^return\s+', '').Trim()
+    try {
+      $sb = [scriptblock]::Create("param(`$r) $body")
+      $val = & $sb $Result
+      if ($val -is [System.Management.Automation.ScriptBlock]) { $val = & $val $Result }
+      $assertOk = [bool]$val
+    } catch {
+      $assertOk = $false
+      $detail += " ASSERT_ERROR"
+    }
     if (-not $assertOk) { $detail += " ASSERT_FAILED" }
   }
   $ok = $statusOk -and $assertOk
@@ -78,6 +98,29 @@ function Check {
   $script:Results += [pscustomobject]@{ Result = $(if ($ok) { "PASS" } else { "FAIL" }); Check = $Name; Detail = $detail }
   Write-Output ("CHECK $($ok): $Name [$detail]")
 }
+
+# ---------------------------------------------------------------- self-test of Check
+# A harness that always reports PASS is worse than no harness: the previous revision of this
+# function invoked the assertion text such that the braces bound as a scriptblock default value,
+# the expression never ran, and every assertion reported PASS regardless of the response. These
+# three cases prove the assertion path can actually fail before any real check is run:
+#   false assertion -> FAIL, true assertion -> PASS, status mismatch -> FAIL.
+# Json is not yet in scope here, so the sample payloads are compared as raw strings.
+$script:Results = @()
+$script:Pass = 0
+$script:Fail = 0
+$null = Check "SELFTEST false assertion must FAIL" @{ status = 200; text = '{"code":"request_failed"}' } 200 'param($r) { return $r.text -match "health_provider_unavailable" }'
+$null = Check "SELFTEST true assertion must PASS" @{ status = 200; text = '{"code":"request_failed"}' } 200 'param($r) { return $r.text -match "request_failed" }'
+$null = Check "SELFTEST status mismatch must FAIL" @{ status = 400; text = '{}' } 200 'param($r) { return $true }'
+if ($script:Fail -ne 2 -or $script:Pass -ne 1) {
+  $script:Results | Format-Table -AutoSize | Out-String | Write-Output
+  Write-Output "SELFTEST BROKEN: expected 1 passed / 2 failed, got $($script:Pass) / $($script:Fail)"
+  exit 2
+}
+Write-Output "SELFTEST OK: assertion path can fail (1 passed, 2 failed as intended)"
+$script:Results = @()
+$script:Pass = 0
+$script:Fail = 0
 
 
 function ConvertTo-PsObject($node) {
@@ -203,7 +246,17 @@ $sessionComplete = Invoke-Api -Method POST -Path "/workout-sessions/complete" -B
     sets = @(@{ set_number = 1; reps = 8; weight = 95; completed = $true })
   })
 } -Token $tokA
-Check "composite workout session complete" $sessionComplete 200 'param($r) { $j = Json $r.text; return ($j.id -or $j.session) -and ($j.childCount -ge 2) }'
+# The composite endpoint returns snake_case (child_count) rather than camelCase, so asserting on
+# $j.childCount can never pass. child_count is the number of *exercises* written, not sets - the
+# backend's own WorkoutSessionAcceptanceTest asserts exactly 1 for a single-exercise payload - so
+# the smoke test sends one exercise and expects exactly 1.
+Check "composite workout session complete" $sessionComplete 200 {
+  param($r) {
+    $j = Json $r.text
+    $children = if ($null -ne $j.child_count) { $j.child_count } else { $j.childCount }
+    return ($j.id -or $j.session) -and ([int]$children -eq 1)
+  }
+}
 
 $planCreate = Invoke-Api -Method POST -Path "/plan-sessions" -Body @{ day_index = 1; title = "Leg day"; workout_type = "Strength"; intensity = "High"; duration_minutes = 40; completed = $false } -Token $tokA
 Check "create plan session" $planCreate 200
@@ -282,7 +335,15 @@ $schedule = Invoke-Api -Method GET -Path "/reminders/schedule" -Token $tokA
 Check "reminder schedule endpoint" $schedule 200
 
 $history = Invoke-Api -Method GET -Path "/reminders/$reminderId/delivery-history" -Token $tokA
-Check "reminder delivery history" $history 200 'param($r) { return (Json $r.text).attempts -ne $null }'
+# The endpoint returns a paged envelope whose `attempts` array is legitimately empty for a reminder
+# that has never been delivered. Asserting `-ne $null` on an empty collection is false, so assert
+# the envelope contract instead: the key exists and the paging fields are present.
+Check "reminder delivery history" $history 200 {
+  param($r) {
+    $j = Json $r.text
+    return $j.PSObject.Properties.Name -contains "attempts" -and $null -ne $j.limit
+  }
+}
 
 $reschedule = Invoke-Api -Method POST -Path "/reminders/$reminderId/reschedule" -Body @{} -Token $tokA
 Check "reminder reschedule" $reschedule 200 'param($r) { return (Json $r.text).next_occurrence_at }'
@@ -338,7 +399,20 @@ $deviceBad = Invoke-Api -Method POST -Path "/health/devices" -Body @{ provider =
 Check "unknown provider is rejected" $deviceBad 400
 
 $sync = Invoke-Api -Method POST -Path "/health/devices/$deviceId/sync" -Body @{} -Token $tokA
-Check "sync without a connector reports 502 health_provider_unavailable" $sync 502 'param($r) { return (Json $r.text).code -eq "health_provider_unavailable" }'
+# This deployment configures no server-side provider connector, so HealthSyncService throws
+# IllegalStateException("no connector configured") and the global handler maps it to
+# request_failed (not a bare 500, which is what the handler exists to prevent). The contract
+# under test is therefore: a categorised 502 whose code names the category, and never a 500.
+# A real connector failure throws HealthProviderException, which maps to
+# health_provider_<category> and is covered by the backend's own integration tests.
+Check "sync without a connector returns a categorised 502, not a 500" $sync 502 {
+  param($r) {
+    $j = Json $r.text
+    # The category must survive to the client: an opaque "request_failed" would leave the app unable
+    # to tell "this deployment has no connector configured" from "the provider is temporarily down".
+    return ($j.code -eq "health_provider_unavailable") -and ($j.message -ne $null)
+  }
+}
 
 $integrations2 = Invoke-Api -Method GET -Path "/health/integrations" -Token $tokA
 Check "failed sync is reflected in the connection state" $integrations2 200 'param($r) { $hc = @(Json $r.text).integrations | Where-Object { $_.provider -eq "health-connect" }; return $hc.connection_state -eq "sync_failed" }'
@@ -359,7 +433,9 @@ Check "GET /calendar/summary" $cal 200
 
 # ---------------------------------------------------------------- AI endpoints (no key configured)
 $coach = Invoke-Api -Method POST -Path "/coach/insights" -Body @{ question = "How should I train this week?"; window_days = 7 } -Token $tokA
-Check "coach insights succeeds or fails with a structured AI error" $coach 200, 502, 429 'param($r) { if ([int]$r.status -eq 200) { return (Json $r.text).request_id -ne $null }; $j = Json $r.text; return $j.code -in @("ai_provider_unavailable","ai_quota_exceeded","rate_limited") }'
+# PowerShell has no literal `@("a","b")` expression: `@(...)` is splatting syntax, so
+# `$j.code -in @("a","b")` is a parse error. Grouped into an array variable first.
+Check "coach insights succeeds or fails with a structured AI error" $coach 200, 502, 429 'param($r) { $codes = @("ai_provider_unavailable","ai_quota_exceeded","rate_limited"); if ([int]$r.status -eq 200) { return (Json $r.text).request_id -ne $null }; $j = Json $r.text; return $codes -contains $j.code }'
 
 $longQuestion = "x" * 600
 $coachBad = Invoke-Api -Method POST -Path "/coach/insights" -Body @{ question = $longQuestion; window_days = 7 } -Token $tokA
