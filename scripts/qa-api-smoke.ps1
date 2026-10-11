@@ -399,10 +399,11 @@ $deviceBad = Invoke-Api -Method POST -Path "/health/devices" -Body @{ provider =
 Check "unknown provider is rejected" $deviceBad 400
 
 $sync = Invoke-Api -Method POST -Path "/health/devices/$deviceId/sync" -Body @{} -Token $tokA
-# This deployment configures no server-side provider connector, so HealthSyncService throws
-# IllegalStateException("no connector configured") and the global handler maps it to
-# request_failed (not a bare 500, which is what the handler exists to prevent). The contract
-# under test is therefore: a categorised 502 whose code names the category, and never a 500.
+# This deployment configures no server-side provider connector, so HealthSyncService returns
+# SyncResult(errorCategory=unavailable); the controller throws HealthProviderException and the
+# global handler maps it to health_provider_unavailable (not a bare 500, which is what the
+# handler exists to prevent). The contract under test is therefore: a categorised 502 whose
+# code names the category, and never a 500.
 # A real connector failure throws HealthProviderException, which maps to
 # health_provider_<category> and is covered by the backend's own integration tests.
 Check "sync without a connector returns a categorised 502, not a 500" $sync 502 {

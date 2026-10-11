@@ -27,9 +27,21 @@ public class SecurityConfig {
             @org.springframework.beans.factory.annotation.Value("${app.production:false}") boolean production) {
         var c = new org.springframework.web.cors.CorsConfiguration();
         // Origins are explicit, never a wildcard: credentialed requests forbid "*".
+        // Production origins are validated again at startup by ProductionConfigValidator;
+        // this fail-fast keeps a misconfigured production context from booting here too.
         List<String> origins = java.util.Arrays.stream(configured.split(","))
                 .map(String::trim).filter(s -> !s.isEmpty()).toList();
         if (origins.isEmpty()) throw new IllegalStateException("app.cors.allowed-origins must list at least one origin");
+        if (production) {
+            for (String origin : origins) {
+                String lowered = origin.toLowerCase(java.util.Locale.ROOT);
+                if (lowered.contains("*") || lowered.contains("localhost")
+                        || lowered.contains("127.0.0.1") || !lowered.startsWith("https://")) {
+                    throw new IllegalStateException(
+                            "CORS_ALLOWED_ORIGINS must list explicit non-localhost https production origins (no wildcards).");
+                }
+            }
+        }
         c.setAllowedOrigins(origins);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(List.of("Authorization", "Content-Type"));

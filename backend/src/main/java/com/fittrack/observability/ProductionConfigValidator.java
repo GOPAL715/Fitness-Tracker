@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
+import java.util.Locale;
 
 /**
  * Refuses to start a production instance with development or default secrets.
@@ -23,38 +24,41 @@ public class ProductionConfigValidator {
     /** The JWT secret shipped in application.yml for local development. */
     private static final String DEV_JWT_SECRET = "change-this-development-secret-to-at-least-32-bytes";
 
+    /** JWT secret shipped via docker-compose for local development. */
+    private static final String COMPOSE_DEV_JWT_SECRET =
+            "fittrack_local_development_jwt_secret_change_me_32_bytes";
+
     private final boolean production;
     private final String jwtSecret;
     private final String databaseUrl;
+    private final String databaseUsername;
     private final String databasePassword;
+    private final String corsAllowedOrigins;
     private final int aiTokensPerDay;
 
     public ProductionConfigValidator(
             @Value("${app.production:false}") boolean production,
             @Value("${app.jwt-secret:}") String jwtSecret,
             @Value("${spring.datasource.url:}") String databaseUrl,
+            @Value("${spring.datasource.username:}") String databaseUsername,
             @Value("${spring.datasource.password:}") String databasePassword,
+            @Value("${app.cors.allowed-origins:}") String corsAllowedOrigins,
             @Value("${app.ai-limits.tokens-per-day:0}") int aiTokensPerDay) {
         this.production = production;
         this.jwtSecret = jwtSecret == null ? "" : jwtSecret;
         this.databaseUrl = databaseUrl == null ? "" : databaseUrl;
+        this.databaseUsername = databaseUsername == null ? "" : databaseUsername;
         this.databasePassword = databasePassword == null ? "" : databasePassword;
+        this.corsAllowedOrigins = corsAllowedOrigins == null ? "" : corsAllowedOrigins;
         this.aiTokensPerDay = aiTokensPerDay;
     }
 
     @PostConstruct
     void validate() {
         if (!production) return;
-        if (jwtSecret.isBlank() || jwtSecret.equals(DEV_JWT_SECRET) || jwtSecret.length() < 32) {
-            throw new IllegalStateException(
-                    "JWT_SECRET must be set to at least 32 characters in production. Refusing to start.");
-        }
-        if (databaseUrl.isBlank() || databaseUrl.startsWith("jdbc:postgresql://localhost")) {
-            throw new IllegalStateException("DATABASE_URL must point at a real database in production.");
-        }
-        if (databasePassword.isBlank() || "postgres".equals(databasePassword)) {
-            throw new IllegalStateException("DATABASE_PASSWORD must be set in production. Refusing to start.");
-        }
+        validateJwtSecret();
+        validateDatabase();
+        validateCors();
         // A non-positive token ceiling means "unlimited", which is the right default for local
         // development and the test suite but is an uncapped bill in production. The check is here
         // rather than in the quota path so that flipping the meaning of zero stays a
@@ -65,5 +69,80 @@ public class ProductionConfigValidator {
                             + "unlimited, which is only acceptable outside production. Refusing to start.");
         }
         log.info("production_configuration_validated");
+    }
+
+    private void validateJwtSecret() {
+        String secret = jwtSecret.trim();
+        if (secret.isBlank() || secret.length() < 32 || isKnownDevJwtSecret(secret)) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be set to at least 32 characters in production. Refusing to start.");
+        }
+    }
+
+    /** Rejects shipped dev secrets plus placeholder-looking values, without echoing them. */
+    private static boolean isKnownDevJwtSecret(String secret) {
+        if (secret.equals(DEV_JWT_SECRET) || secret.equals(COMPOSE_DEV_JWT_SECRET)) return true;
+        String lowered = secret.toLowerCase(Locale.ROOT);
+        return lowered.contains("change-me") || lowered.contains("changeme")
+                || lowered.contains("change-this") || lowered.contains("development-secret")
+                || lowered.contains("development_jwt_secret") || lowered.contains("fittrack_local")
+                || lowered.contains("example") || lowered.contains("placeholder");
+    }
+
+    private void validateDatabase() {
+        String url = databaseUrl.trim();
+        String loweredUrl = url.toLowerCase(Locale.ROOT);
+        if (url.isBlank() || loweredUrl.contains("localhost") || loweredUrl.contains("127.0.0.1")
+                || loweredUrl.contains("0.0.0.0") || loweredUrl.contains("[::1]")
+                || loweredUrl.contains("jdbc:postgresql://postgres:")) {
+            throw new IllegalStateException(
+                    "DATABASE_URL must point at a real database in production.");
+        }
+        String username = databaseUsername.trim();
+        String loweredUser = username.toLowerCase(Locale.ROOT);
+        if (username.isBlank() || loweredUser.equals("postgres")
+                || loweredUser.equals("fittrack_local") || loweredUser.contains("fittrack_local")) {
+            throw new IllegalStateException(
+                    "DATABASE_USERNAME must be set explicitly in production.");
+        }
+        String loweredPassword = databasePassword.trim().toLowerCase(Locale.ROOT);
+        if (databasePassword.isBlank() || loweredPassword.equals("postgres")
+                || loweredPassword.equals("fittrack_local_only")
+                || loweredPassword.contains("fittrack_local") || loweredPassword.equals("password")
+                || loweredPassword.equals("changeme") || loweredPassword.equals("change-me")
+                || loweredPassword.equals("example") || databasePassword.trim().length() < 12) {
+            throw new IllegalStateException(
+                    "DATABASE_PASSWORD must be set in production. Refusing to start.");
+        }
+    }
+
+    private void validateCors() {
+        String configured = corsAllowedOrigins.trim();
+        if (configured.isBlank()) {
+            throw new IllegalStateException(
+                    "CORS_ALLOWED_ORIGINS must list explicit production origins. Refusing to start.");
+        }
+        boolean anyValid = false;
+        for (String raw : configured.split(",")) {
+            String origin = raw.trim();
+            if (origin.isEmpty()) continue;
+            String lowered = origin.toLowerCase(Locale.ROOT);
+            if (lowered.contains("*") || lowered.contains("localhost")
+                    || lowered.contains("127.0.0.1") || lowered.contains("0.0.0.0")
+                    || lowered.contains("[::1]") || lowered.contains("example.com")
+                    || lowered.contains("example.test")) {
+                throw new IllegalStateException(
+                        "CORS_ALLOWED_ORIGINS must list explicit non-localhost production origins (no wildcards).");
+            }
+            if (!lowered.startsWith("https://")) {
+                throw new IllegalStateException(
+                        "CORS_ALLOWED_ORIGINS must list explicit https production origins.");
+            }
+            anyValid = true;
+        }
+        if (!anyValid) {
+            throw new IllegalStateException(
+                    "CORS_ALLOWED_ORIGINS must list explicit production origins. Refusing to start.");
+        }
     }
 }

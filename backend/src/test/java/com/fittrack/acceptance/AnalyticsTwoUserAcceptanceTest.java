@@ -166,7 +166,8 @@ class AnalyticsTwoUserAcceptanceTest extends AbstractAcceptanceTest {
                 .doesNotContain(requestIdB);
         assertThat(usage.toString()).contains(requestIdA);
 
-        // /dashboard is scoped to today by contract, so point the fixture at today.
+        // /dashboard is scoped to today by contract; use the same clock as the endpoint
+        // (production analytics defaults to UTC for users without an explicit timezone).
         LocalDate today = LocalDate.now();
         metric(a.id(), 1111, today);
         bodyWeight(a.id(), "111.5", today);

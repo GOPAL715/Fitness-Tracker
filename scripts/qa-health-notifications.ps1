@@ -72,12 +72,14 @@ function Check([string]$Name, [hashtable]$Result, [int[]]$Expected, [string]$Ass
   Write-Output ("{0,-5} {1} [{2}]" -f $(if ($ok) { "PASS" } else { "FAIL" }), $Name, $detail)
 }
 
-$stamp = Get-Random
+$stamp = [guid]::NewGuid().ToString("N").Substring(0, 8)
 $reg = Invoke-Api POST "/auth/register" @{ email = "health-e2e-$stamp@example.test"; password = "StrongPass123!" }
 Check "register throwaway account" $reg 200 'param($r) { $r.text -match "access_token" }'
 $tok = ((Json $reg.text)).access_token
 $other = Invoke-Api POST "/auth/register" @{ email = "health-e2e-b-$stamp@example.test"; password = "StrongPass123!" }
+Check "register second throwaway account" $other 200 'param($r) { $r.text -match "access_token" }'
 $tok2 = ((Json $other.text)).access_token
+if (-not $tok -or -not $tok2) { Write-Output "FATAL account setup failed (tok present=$([bool]$tok) tok2 present=$([bool]$tok2))"; exit 2 }
 
 # ======================================================== HEALTH: catalogue
 $cat = Invoke-Api GET "/health/integrations" $null $tok
@@ -103,8 +105,11 @@ Check "another account cannot list this device" $crossList 200, 404 'param($r) {
 # maps it to a categorised 502 rather than a bare 500. A real connector failure throws
 # HealthProviderException, which maps to health_provider_<category>; that path is covered by the
 # backend's own integration tests, not by this live script.
+# HealthSyncService has no server-side connector in this deployment, so sync() returns
+# SyncResult(errorCategory=unavailable) and the controller throws HealthProviderException, which
+# the global handler maps to a categorised 502 (never a bare 500). Code is health_provider_<category>.
 $sync = Invoke-Api POST "/health/devices/$devId/sync" @{} $tok
-Check "sync without a connector is a categorised 502, never a 500" $sync 502 'param($r) { $j = Json $r.text; ($j.code -eq "request_failed") -and ($j.message -ne $null) }'
+Check "sync without a connector is a categorised 502, never a 500" $sync 502 'param($r) { $j = Json $r.text; ($j.code -eq "health_provider_unavailable") -and ($j.message -ne $null) }'
 Check "the 502 does not echo provider internals" $sync 502 'param($r) { $t = [string]$r.text; ($t -notmatch "Exception") -and ($t -notmatch "java.lang") -and ($t -notmatch "at com.fittrack") }'
 
 $after = Invoke-Api GET "/health/integrations" $null $tok

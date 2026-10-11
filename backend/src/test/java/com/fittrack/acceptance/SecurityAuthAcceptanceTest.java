@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -283,6 +284,39 @@ class SecurityAuthAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(mvc.perform(get("/actuator/health/readiness")).andReturn().getResponse().getStatus())
                 .isIn(200, 503);
     }
+    @Test
+    @DisplayName("Audit - unauthenticated protected requests still return 401 JSON")
+    void unauthenticatedProtectedRequestIsRejected() throws Exception {
+        MvcResult result = mvc.perform(get("/api/v1/workouts")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+        assertThat(json(result).path("code").asText()).isEqualTo("authentication_required");
+    }
+
+    @Test
+    @DisplayName("Audit - a valid JWT request still authenticates")
+    void validJwtRequestIsAccepted() throws Exception {
+        Session user = register("sec-audit-valid-");
+        MvcResult result = getAs(user, "/api/v1/auth/me");
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(json(result).path("email").asText()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("Audit - no generated in-memory user is configured")
+    void noGeneratedInMemoryUserIsConfigured() {
+        // FitTrack authenticates with JWT only; Spring Boot must not fall back to a generated
+        // in-memory user. The exclusion lives on FitTrackApplication's @SpringBootApplication.
+        assertThat(applicationContext
+                        .getBeansOfType(
+                                org.springframework.security.core.userdetails.UserDetailsService.class,
+                                false, false))
+                .as("no UserDetailsService (generated in-memory user) may be configured")
+                .isEmpty();
+    }
+
+    @Autowired
+    private org.springframework.context.ApplicationContext applicationContext;
+
     /** Removes the per-request correlation id so two responses can be compared structurally. */
     private static String stripCorrelation(String body) {
         return body.replaceAll("\"request_id\":\"[^\"]+\"", "\"request_id\":\"*\"");

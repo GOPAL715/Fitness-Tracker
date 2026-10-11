@@ -2,6 +2,7 @@ package com.fittrack.acceptance;
 
 import com.fittrack.acceptance.support.AbstractAcceptanceTest;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -9,6 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.TimeZone;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,10 +23,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p>Range endpoints accept optional {@code from}/{@code to}; {@code /dashboard} and
  * {@code /ai-usage} take no dates at all and are tested for that contract instead of being
  * forced into a range they do not support.
+ *
+ * <p>The suite uses a fixed UTC clock so every date derived from "today" is identical on the
+ * client (test) and server (AnalyticsTimezone falls back to UTC for users without a stored
+ * timezone). No date in this test class is intended to represent a specific production day.
  */
 @SpringBootTest(classes = com.fittrack.api.FitTrackApplication.class)
 @AutoConfigureMockMvc
 class AnalyticsBoundaryAcceptanceTest extends AbstractAcceptanceTest {
+
+    @BeforeAll
+    static void setFixedClock() {
+        TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.UTC));
+    }
 
     /** Endpoints that accept an optional from/to range and their default window in days. */
     private static final String[][] RANGED = {
