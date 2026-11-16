@@ -20,6 +20,7 @@ import NotificationSettingsView from "./views/NotificationSettingsView";
 import ReminderDetailView from "./views/ReminderDetailView";
 import RemindersView from "./views/RemindersView";
 import ReminderFormModal from "./views/ReminderFormModal";
+import SessionLogger from "./views/SessionLogger";
 import type { Reminder } from "./lib/api/reminderApi";
 
 /**
@@ -62,6 +63,12 @@ export default function App() {
   // driven, deliberately: only the Phase 15 reminder deep link owns the address bar, so a
   // notification screen cannot become a second route to reason about.
   const [showNotificationSettings, setShowNotificationSettings] = useState(false);
+
+  // The dashboard's "Log today's session" / "Log a workout" actions open the structured session
+  // logger. It is owned here rather than inside TodayView because the logger is a full modal that
+  // already exists for the Workouts tab, and wiring the optional onQuickLog prop keeps those buttons
+  // live instead of leaving them as inert placeholders.
+  const [quickLogOpen, setQuickLogOpen] = useState(false);
 
   useEffect(() => {
     const sync = () => setReminderId(reminderIdFromLocation());
@@ -167,6 +174,7 @@ export default function App() {
           onOpenWorkouts={() => selectTab("workouts")}
           onOpenHabits={() => selectTab("habits")}
           onOpenGoals={() => selectTab("goals")}
+          onQuickLog={() => setQuickLogOpen(true)}
         />
       )}
 
@@ -237,6 +245,18 @@ export default function App() {
 
       {tab === "profile" && showNotificationSettings && (
         <NotificationSettingsView onBack={() => setShowNotificationSettings(false)} />
+      )}
+
+      {/* The dashboard's quick-log actions open the same structured logger the Workouts tab uses.
+          Saved and queued sessions both reload so the dashboard streak, weekly progress and session
+          list reflect the new entry immediately. */}
+      {quickLogOpen && (
+        <SessionLogger
+          exercises={app.exercises}
+          onClose={() => setQuickLogOpen(false)}
+          onSaved={() => { setQuickLogOpen(false); void app.reload(); }}
+          onQueued={() => { setQuickLogOpen(false); void app.reload(); }}
+        />
       )}
     </AppShell>
   );

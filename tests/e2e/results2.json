@@ -1,0 +1,63 @@
+{
+  "results": [
+    {
+      "name": "nav: Today renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Workouts renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Progress renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Nutrition renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Reminders renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Habits renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Goals renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Coach renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: History renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav: Profile renders content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "profile save shows Saved confirmation",
+      "ok": false,
+      "detail": "locator.waitFor: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText(/Saved/i).first() to be visible\u001b[22m\n"
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "failedRequests": []
+}
