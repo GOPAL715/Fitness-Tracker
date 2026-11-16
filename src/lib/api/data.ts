@@ -14,7 +14,12 @@ export async function getAppData(): Promise<any> {
 // second caller to wire up a route that is not there. Health writes go through healthApi.ts and
 // healthIntegrationsApi.ts, which target the served /health/devices routes.
 export async function markNotificationRead(id: string) { return apiClient<CoachNotification>(`/coach-notifications/${id}/read`, { method: "POST" }); }
-export async function analyzeCoach() { return apiClient<any>("/coach/analyze", { method: "POST", ...json({}) }); }
+export async function analyzeCoach() {
+  return apiClient<any>("/coach/insights", {
+    method: "POST",
+    ...json({ window_days: 7 }),
+  });
+}
 export async function addWater(todayMetric: DailyMetric | null, oz: number) {
   // water_oz is null when nothing was recorded, and null is not zero: the server accumulates
   // onto whatever is stored, so sending a locally summed total would double-count. Only the amount
@@ -22,3 +27,4 @@ export async function addWater(todayMetric: DailyMetric | null, oz: number) {
   return apiClient("/water", { method: "POST", ...json({ amount: oz, oz }) });
 }
 export async function saveBodyMetric(payload: unknown) { return apiClient("/body-metrics", { method: "POST", ...json(payload) }); }
+
