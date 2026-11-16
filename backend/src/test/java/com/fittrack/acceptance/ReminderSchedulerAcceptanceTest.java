@@ -146,6 +146,10 @@ class ReminderSchedulerAcceptanceTest extends AbstractAcceptanceTest {
      */
     @BeforeEach
     void buildScheduler() {
+        // The acceptance suite shares one PostgreSQL container across Spring contexts. Remove
+        // scheduler data from earlier tests so this class tests only the reminders it creates.
+        jdbc.update("delete from reminder_deliveries");
+        jdbc.update("delete from reminders");
         channel = new GatedNotificationProvider();
         // Phase 19: the real preferences service, so these Phase 12 scheduler cases run through the
         // policy gate with the shipped defaults rather than bypassing it.
