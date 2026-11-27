@@ -42,7 +42,7 @@ public class GeminiProvider implements AiProvider {
 
     @Override
     public FoodAnalysis analyzeFood(byte[] imageBytes, String contentType) {
-        if (key.isBlank()) throw new AiUnavailableException("Food scanning is not configured");
+        if (key.isBlank()) throw new OpenAiProvider.AiUnavailableException("Food scanning is not configured");
         String prompt = "Identify visible food. Return only JSON {items:[{name,grams,confidence}]}. "
                 + "Grams must be positive, confidence must be 0..1, and do not return nutrition.";
         Map<String,Object> part = Map.of("inline_data", Map.of(
@@ -62,11 +62,11 @@ public class GeminiProvider implements AiProvider {
                         && confidence>=0 && confidence<=1)
                     foods.add(new FoodItem(name, grams, confidence));
             }
-            if (foods.isEmpty()) throw new AiUnavailableException("No food could be identified in the image");
+            if (foods.isEmpty()) throw new OpenAiProvider.AiUnavailableException("No food could be identified in the image");
             return new FoodAnalysis(visionModel, foods.stream().limit(12).toList(),
                     usage(response, visionModel));
-        } catch (AiUnavailableException e) { throw e; }
-        catch (Exception e) { throw new AiUnavailableException("Food analysis returned an invalid response"); }
+        } catch (OpenAiProvider.AiUnavailableException e) { throw e; }
+        catch (Exception e) { throw new OpenAiProvider.AiUnavailableException("Food analysis returned an invalid response"); }
     }
 
     @Override
@@ -81,7 +81,7 @@ public class GeminiProvider implements AiProvider {
 
     @Override
     public CoachAnalysis analyzeCoachMessages(List<CoachMessage> messages) {
-        if (key.isBlank()) throw new AiUnavailableException("Coach AI is not configured");
+        if (key.isBlank()) throw new OpenAiProvider.AiUnavailableException("Coach AI is not configured");
         String system = messages.stream().filter(m -> "system".equals(m.role()))
                 .map(CoachMessage::content).findFirst().orElse(null);
         List<Map<String,Object>> contents = new ArrayList<>();
@@ -113,7 +113,7 @@ public class GeminiProvider implements AiProvider {
             if (status>=500) throw new AiProviderException("provider returned a server error", "provider");
             throw new AiProviderException("provider rejected the request", "provider_request");
         } catch (Exception e) {
-            throw new AiUnavailableException("Gemini provider is unavailable");
+            throw new OpenAiProvider.AiUnavailableException("Gemini provider is unavailable");
         }
     }
 
