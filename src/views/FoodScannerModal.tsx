@@ -81,7 +81,14 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       const compressed = await compressImage(file);
       const payload = await analyzeFoodPhoto(compressed);
       const rows = Array.isArray(payload?.items) ? payload.items : [];
-      if (rows.length === 0) throw new Error("No food was detected in that photo. Try a clearer shot.");
+      if (rows.length === 0) {
+        const providerError = typeof payload?.error === "string" ? payload.error.trim() : "";
+        if (providerError) {
+          if (/configur|credential|api key|provider/i.test(providerError)) setNotConfigured(true);
+          throw new Error(providerError);
+        }
+        throw new Error("No food was detected in that photo. Try a clearer shot."); 
+      }
       setScanId(payload.id ?? null);
       setAiModel(payload.model ?? null);
       // The item id comes from the server and is what a correction is addressed by, so two items
