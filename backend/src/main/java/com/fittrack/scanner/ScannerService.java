@@ -1,6 +1,8 @@
 package com.fittrack.scanner;
 
+import com.fittrack.ai.AiErrorCategory;
 import com.fittrack.ai.AiProvider;
+import com.fittrack.ai.AiProviderException;
 import com.fittrack.ai.AiUsageService;
 import com.fittrack.nutrition.NutritionCalculator;
 import com.fittrack.nutrition.NutritionCalculator.FoodNutrition;
@@ -60,6 +62,7 @@ public class ScannerService {
             try { storage.delete(user.toString(), stored.key()); } catch (Exception ignored) { }
             throw e;
         }
+        String failureCode = null;
         try {
             AiUsageService.Attempt attempt = usage.start(principal, "food_scan");
             try {
@@ -69,14 +72,21 @@ public class ScannerService {
                 usage.success(attempt, result.usage(), result.model());
             } catch (RuntimeException e) {
                 usage.failure(attempt, e, null);
-                jdbc.update("UPDATE food_scans SET status='failed',error=? WHERE id=? AND user_id=?", safeMessage(e), id, user);
+                // Only a closed set of safe messages and codes leaves this method. Provider response
+                // bodies, credentials and exception text are never persisted or shown to the browser.
+                failureCode = e instanceof AiProviderException p ? p.category() : null;
+                jdbc.update("UPDATE food_scans SET status='failed',error=? WHERE id=? AND user_id=?",
+                        safeMessage(e), id, user);
             }
         } catch (AiUsageService.QuotaExceededException e) {
             usage.quotaRejected(principal, "food_scan", "quota");
             jdbc.update("UPDATE food_scans SET status='failed',error=? WHERE id=? AND user_id=?", "AI request limit exceeded", id, user);
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "AI request limit exceeded");
         }
-        return get(id, user.toString());
+        ScanView view = get(id, user.toString());
+        return failureCode == null ? view : new ScanView(view.id(), view.status(), view.model(),
+                view.mealId(), view.error(), failureCode, view.createdAt(), view.items(),
+                view.totalCalories(), view.totalProteinG(), view.totalCarbsG(), view.totalFatG());
     }
 
     public List<ScanView> list(String principal) {
@@ -178,13 +188,29 @@ public class ScannerService {
         List<ItemView> items=jdbc.query("SELECT * FROM food_scan_items WHERE scan_id=? ORDER BY id",(ir,row)->new ItemView(ir.getObject("id",UUID.class),ir.getObject("food_id",UUID.class),ir.getString("food_name"),ir.getBigDecimal("confirmed_grams"),ir.getBigDecimal("confidence"),ir.getBigDecimal("calories"),ir.getBigDecimal("protein_g"),ir.getBigDecimal("carbs_g"),ir.getBigDecimal("fat_g"),ir.getBigDecimal("fiber_g"),ir.getBigDecimal("sugar_g"),ir.getBigDecimal("sodium_mg"),ir.getBoolean("user_edited")),id);
         BigDecimal[] totals=new BigDecimal[4]; for(ItemView i:items){totals[0]=add(totals[0],i.calories());totals[1]=add(totals[1],i.proteinG());totals[2]=add(totals[2],i.carbsG());totals[3]=add(totals[3],i.fatG());}
         TimestampHolder created=new TimestampHolder(rs.getTimestamp("created_at"));
-        return new ScanView(id,rs.getString("status"),rs.getString("model"),rs.getObject("meal_id",UUID.class),rs.getString("error"),created.value,items,scale(nz(totals[0])),scale(nz(totals[1])),scale(nz(totals[2])),scale(nz(totals[3])));
+        return new ScanView(id,rs.getString("status"),rs.getString("model"),rs.getObject("meal_id",UUID.class),rs.getString("error"),null,created.value,items,scale(nz(totals[0])),scale(nz(totals[1])),scale(nz(totals[2])),scale(nz(totals[3])));
     },id,user).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Food scan not found"));}
     private static BigDecimal add(BigDecimal a,BigDecimal b){return nz(a).add(nz(b));} private static BigDecimal nz(BigDecimal v){return v==null?BigDecimal.ZERO:v;}
     private static UUID user(String p){if(p==null)throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);try{return UUID.fromString(p);}catch(Exception e){throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);}}
-    private static ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);} private static String safeMessage(Exception e){String m=e.getMessage();return m==null||m.isBlank()?"Food analysis failed":m;}
+    private static ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
+
+    /**
+     * Maps an AI failure to one of the fixed, user-safe messages in {@link AiErrorCategory}.
+     * A non-AI exception is deliberately reduced to a generic message: its text may contain internal
+     * details that must never reach storage or the browser.
+     */
+    private static String safeMessage(Exception e) {
+        if (e instanceof AiProviderException p) {
+            for (AiErrorCategory category : AiErrorCategory.values()) {
+                if (category.code().equals(p.category())) return category.userMessage();
+            }
+            return AiErrorCategory.UNAVAILABLE.userMessage();
+        }
+        return "Food analysis failed";
+    }
     private record FoodMatch(UUID id,FoodNutrition nutrition) {}
     private static class TimestampHolder{final Instant value;TimestampHolder(java.sql.Timestamp t){value=t.toInstant();}}
     public record ItemView(UUID id,UUID foodId,String name,BigDecimal grams,BigDecimal confidence,BigDecimal calories,BigDecimal proteinG,BigDecimal carbsG,BigDecimal fatG,BigDecimal fiberG,BigDecimal sugarG,BigDecimal sodiumMg,boolean userEdited){}
-    public record ScanView(UUID id,String status,String model,UUID mealId,String error,Instant createdAt,List<ItemView> items,BigDecimal totalCalories,BigDecimal totalProteinG,BigDecimal totalCarbsG,BigDecimal totalFatG){}
+    /** {@code errorCode} is a safe, closed-set category; it is present only on the immediate response. */
+    public record ScanView(UUID id,String status,String model,UUID mealId,String error,String errorCode,Instant createdAt,List<ItemView> items,BigDecimal totalCalories,BigDecimal totalProteinG,BigDecimal totalCarbsG,BigDecimal totalFatG){}
 }

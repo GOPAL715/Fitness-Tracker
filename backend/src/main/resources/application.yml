@@ -35,13 +35,27 @@ app:
   refresh-ttl: P30D
   storage-path: ${STORAGE_PATH:./private-storage}
   ai-base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+  # Gemini has its own REST root. It is selected independently of ai-base-url, so switching
+  # AI_PROVIDER to gemini never sends a Google-shaped request to the OpenAI URL.
+  gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
   ai-key: ${GEMINI_API_KEY:${OPENAI_API_KEY:}}
-  ai-vision-model: ${AI_VISION_MODEL:gpt-4o-mini}
-  ai-text-model: ${AI_TEXT_MODEL:gpt-4o-mini}
-  # Phase 22: model identifiers this deployment may select. Startup fails if either configured
-  # model is absent from the list, so a typo stops the boot instead of becoming a billed 502.
-  # Extend this list - not the code - when the provider gains a model you intend to use.
-  ai-supported-models: ${AI_SUPPORTED_MODELS:gpt-4o-mini}
+  # AI_MODEL is the provider-neutral primary model for both vision and Coach. The older
+  # AI_VISION_MODEL / AI_TEXT_MODEL still win when set. No model id is hard-coded in Java:
+  # choose one your own key can call (Google retires ids and "latest" aliases move).
+  ai-vision-model: ${AI_VISION_MODEL:${AI_MODEL:gpt-4o-mini}}
+  ai-text-model: ${AI_TEXT_MODEL:${AI_MODEL:gpt-4o-mini}}
+  # Optional. Used ONLY after the primary model has exhausted bounded retries for transient
+  # 429/503 responses; never used for 400/401/403/404 configuration failures.
+  ai-fallback-model: ${AI_FALLBACK_MODEL:}
+  # Bounded, testable transient retry policy: at most max-retries retries per model, with
+  # exponential backoff capped by retry-max-delay-ms.
+  ai-max-retries: ${AI_MAX_RETRIES:2}
+  ai-retry-delay-ms: ${AI_RETRY_DELAY_MS:500}
+  ai-retry-max-delay-ms: ${AI_RETRY_MAX_DELAY_MS:4000}
+  # Phase 22: model identifiers this deployment may select. Startup fails if any configured
+  # model (including ai-fallback-model) is absent, so a typo stops the boot instead of becoming
+  # a billed 502. Extend this list - not the code - when you intend to use another model.
+  ai-supported-models: ${AI_SUPPORTED_MODELS:${AI_MODEL:gpt-4o-mini}}
   # Phase 9 Coach: a bounded interactive budget, separate from the scanner's.
   # 20s is an interactive request budget; the scanner keeps the longer provider read timeout.
   ai-coach-timeout-ms: ${AI_COACH_TIMEOUT_MS:20000}

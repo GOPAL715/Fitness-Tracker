@@ -126,7 +126,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
-          <button className="icon-btn" type="button" onClick={onClose} aria-label={`Close ${title}`}>
+          <button className="icon-btn modal-close" type="button" onClick={onClose} aria-label={`Close ${title}`}>
             <X size={18} />
           </button>
         </div>

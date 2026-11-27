@@ -205,3 +205,83 @@ describe("busy state", () => {
   });
 });
 
+describe("close controls", () => {
+  it("keeps an accessible close button at the top of the modal", () => {
+    const { onClose } = renderModal();
+    const close = screen.getByRole("button", { name: "Close AI food scanner" }) as HTMLButtonElement;
+    expect(close.type).toBe("button");
+    expect(close.className).toContain("modal-close");
+    fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the food picker without closing the scanner", async () => {
+    await reachReview(() => ({ status: 201, body: scan() }));
+    fireEvent.click(screen.getAllByRole("button", { name: /change food/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Close food picker" }));
+    expect(screen.queryByRole("button", { name: "Close food picker" })).toBeNull();
+    expect(screen.getByRole("button", { name: /confirm meal/i })).toBeTruthy();
+  });
+});
+
+describe("safe scan error states", () => {
+  async function alertAfterAnalyze(responder: Parameters<typeof stubFetch>[0]) {
+    stubFetch(responder);
+    renderModal();
+    fireEvent.change(screen.getByTestId("scanner-file"), { target: { files: [jpeg()] } });
+    fireEvent.click(await screen.findByRole("button", { name: /analyze food/i }));
+    return screen.findByRole("alert");
+  }
+
+  it("distinguishes temporary provider unavailability", async () => {
+    const alert = await alertAfterAnalyze(() => ({
+      status: 201,
+      body: scan({ status: "failed", items: [], errorCode: "provider", error: "AI provider temporarily unavailable" }),
+    }));
+    expect(alert.getAttribute("data-scan-error-kind")).toBe("temporary_provider_unavailable");
+    expect(alert.textContent).toContain("temporarily unavailable");
+    expect(screen.getByRole("button", { name: /retry scan/i })).toBeTruthy();
+  });
+
+  it("distinguishes invalid configuration from a temporary outage", async () => {
+    const alert = await alertAfterAnalyze(() => ({
+      status: 201,
+      body: scan({ status: "failed", items: [], errorCode: "configuration", error: "model unavailable" }),
+    }));
+    expect(alert.getAttribute("data-scan-error-kind")).toBe("configuration");
+    expect(alert.textContent).toContain("not configured correctly");
+    expect(screen.getAllByText(/manual meal logging still works/i).length).toBeGreaterThan(0);
+  });
+
+  it("distinguishes an invalid image/request", async () => {
+    const alert = await alertAfterAnalyze(() => ({
+      status: 400,
+      body: { status: 400, error: "Bad Request", code: "ai_invalid_request", message: "bad image" },
+    }));
+    expect(alert.getAttribute("data-scan-error-kind")).toBe("invalid_request");
+    expect(alert.textContent).toContain("could not be processed");
+  });
+
+  it("distinguishes no food detected", async () => {
+    const alert = await alertAfterAnalyze(() => ({
+      status: 201,
+      body: scan({ status: "failed", items: [], errorCode: "no_food_detected", error: "No food was detected in that photo" }),
+    }));
+    expect(alert.getAttribute("data-scan-error-kind")).toBe("no_food_detected");
+    expect(alert.textContent).toContain("No food was detected");
+  });
+
+  it("never renders raw provider text from an error response", async () => {
+    const alert = await alertAfterAnalyze(() => ({
+      status: 503,
+      body: {
+        status: 503, error: "Service Unavailable", code: "ai_provider_unavailable",
+        message: "upstream detail SENSITIVE_PROVIDER_TEXT AIzaFakeKey123",
+      },
+    }));
+    expect(alert.getAttribute("data-scan-error-kind")).toBe("temporary_provider_unavailable");
+    expect(alert.textContent).not.toContain("SENSITIVE_PROVIDER_TEXT");
+    expect(alert.textContent).not.toContain("AIzaFakeKey123");
+  });
+});
+

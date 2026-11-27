@@ -183,9 +183,14 @@ input, select, textarea { font-family: inherit; }
   max-height: 88vh; overflow-y: auto;
   animation: slideInRight 0.25s ease;
 }
-.modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.modal-title { font-size: 20px; font-weight: 800; margin: 0; color: #f0f6fc; }
-.modal-header .icon-btn { flex: 0 0 auto; margin: -8px -8px 0 0; }
+/* Close control stays at the top-right, clear of the title and of scrolling content. */
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 16px; padding: 4px 0;
+  background: #0f172a; position: sticky; top: 0; z-index: 3;
+}
+.modal-title { font-size: 20px; font-weight: 800; margin: 0; color: #f0f6fc; min-width: 0; overflow-wrap: anywhere; }
+.modal-header .modal-close { flex: 0 0 auto; margin: 0; width: 44px; height: 44px; }
 
 /* ===== Workout / meal rows ===== */
 .workout-item {
@@ -445,7 +450,8 @@ input, select, textarea { font-family: inherit; }
   padding: 18px; width: 100%; max-width: 460px; max-height: 80vh;
   display: flex; flex-direction: column; animation: slideInRight 0.2s ease;
 }
-.picker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.picker-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.picker-head .picker-close { flex: 0 0 auto; margin: 0; width: 44px; height: 44px; }
 .picker-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .picker-item {
   display: flex; flex-direction: column; gap: 3px; text-align: left;
@@ -581,7 +587,10 @@ button, .btn, .icon-btn, .chip, .habit-day, .cal-cell, .portion-btn { touch-acti
     border-radius: 20px 20px 0 0;
     padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
   }
-  .modal-title { font-size: 18px; margin-bottom: 16px; }
+  .modal-title { font-size: 18px; }
+  .modal-header { gap: 8px; margin-bottom: 12px; }
+  /* 44px touch target, inset from the safe area, never over the title or the image. */
+  .modal-header .modal-close, .picker-head .picker-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .form-row { gap: 10px; }
   .form-input, .form-select { min-height: 44px; }
   .workout-item { gap: 10px; padding: 12px; }

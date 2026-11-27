@@ -6,6 +6,7 @@ import type { Food } from "../lib/types";
 import { Modal } from "../components/ui";
 import { calculateNutrition, isValidImageFile, compressImage, sumNutrition } from "../lib/nutrition";
 import { confidenceLabel, needsReview } from "../lib/foodScan";
+import { mapScanError, type ScanErrorKind } from "../lib/foodScanErrors";
 import { todayISO, round } from "../lib/utils";
 
 type DraftItem = {
@@ -37,6 +38,8 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
   const [scanId, setScanId] = useState<string | null>(null);
   const [aiModel, setAiModel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<ScanErrorKind | null>(null);
+  const [recordedProviderError, setRecordedProviderError] = useState(false);
   const [notConfigured, setNotConfigured] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progressStep, setProgressStep] = useState(0);
@@ -64,9 +67,12 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     const check = isValidImageFile(selected);
     if (!check.ok) {
       setError(check.reason ?? "That image cannot be used.");
+      setErrorKind("invalid_request");
       return;
     }
     setError(null);
+    setErrorKind(null);
+    setRecordedProviderError(false);
     setNotConfigured(false);
     setFile(selected);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -76,18 +82,21 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
 
   async function analyze() {
     if (!file) return;
-    setStage("analyzing"); setProgressStep(1); setError(null);
+    setStage("analyzing"); setProgressStep(1); setError(null); setErrorKind(null); setRecordedProviderError(false);
+    let payload: Awaited<ReturnType<typeof analyzeFoodPhoto>> | undefined;
     try {
       const compressed = await compressImage(file);
-      const payload = await analyzeFoodPhoto(compressed);
+      payload = await analyzeFoodPhoto(compressed);
       const rows = Array.isArray(payload?.items) ? payload.items : [];
       if (rows.length === 0) {
-        const providerError = typeof payload?.error === "string" ? payload.error.trim() : "";
-        if (providerError) {
-          if (/configur|credential|api key/i.test(providerError)) setNotConfigured(true);
-          throw new Error(providerError);
-        }
-        throw new Error("No food was detected in that photo. Try a clearer shot."); 
+        // The server sends a safe code and message; only those are used to choose the message.
+        const view = mapScanError(new Error(typeof payload?.error === "string" ? payload.error : ""), payload);
+        setError(view.message);
+        setErrorKind(view.kind);
+        setRecordedProviderError(true);
+        setNotConfigured(view.kind === "configuration");
+        setStage("preview");
+        return;
       }
       setScanId(payload.id ?? null);
       setAiModel(payload.model ?? null);
@@ -95,7 +104,15 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       // that happen to share a name are still corrected independently.
       setItems(rows.map((row) => ({ key: nextKey(), itemId: row.id, food_id: row.foodId ?? null, food_name: row.name || "Unknown food", grams: Number(row.grams ?? 100), confidence: row.confidence == null ? null : Number(row.confidence), user_edited: false })));
       setStage("review");
-    } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong while analysing that photo. Please try again."); setStage("preview"); }
+    } catch (e) {
+      // Never render a raw provider response: ApiError may carry one in message/details.
+      const view = mapScanError(e, payload);
+      setError(view.message);
+      setErrorKind(view.kind);
+      setRecordedProviderError(true);
+      setNotConfigured(view.kind === "configuration");
+      setStage("preview");
+    }
   }
   function updateGrams(key: string, grams: number) {
     setItems((prev) =>
@@ -143,6 +160,8 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       onSaved();
       onClose();
     } catch (e) {
+      setErrorKind(null);
+      setRecordedProviderError(true);
       setError(e instanceof Error ? e.message : "That meal could not be saved. Please try again.");
     } finally {
       setSaving(false);
@@ -156,16 +175,23 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     <Modal title="AI food scanner" onClose={onClose}>
       <div className="flex-col" style={{ gap: 16 }}>
         {error && (
-          <div className="form-error" role="alert">
+          <div className="form-error" role="alert" aria-live="polite"
+               data-scan-error-kind={errorKind ?? undefined}>
             <AlertTriangle size={16} />
             <span>{error}</span>
           </div>
         )}
 
+        {recordedProviderError && (
+          <button className="btn btn-secondary" type="button" onClick={analyze}>
+            <RefreshCw size={15} /> Retry scan
+          </button>
+        )}
+
         {notConfigured && (
           <div className="info-note">
-            Photo scanning needs an AI provider key on the server. Everything else, including manual meal logging and
-            the nutrition database, works without it.
+            Photo scanning is not configured correctly on this server. Manual meal logging still works, as does the
+            nutrition database.
           </div>
         )}
 
@@ -313,7 +339,9 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
             <div className="picker">
               <div className="picker-head">
                 <span style={{ fontWeight: 700, color: "#f0f6fc" }}>Change food</span>
-                <button className="icon-btn" onClick={() => { setEditingKey(null); setFoodSearch(""); }} aria-label="Close">
+                <button className="icon-btn picker-close" type="button"
+                        onClick={() => { setEditingKey(null); setFoodSearch(""); }}
+                        aria-label="Close food picker">
                   <X size={16} color="#94a3b8" />
                 </button>
               </div>
