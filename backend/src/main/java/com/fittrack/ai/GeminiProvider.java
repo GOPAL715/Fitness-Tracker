@@ -137,11 +137,6 @@ public class GeminiProvider implements AiProvider {
         if (start >= 0 && end > start) value=value.substring(start, end + 1);
         return value;
     }
-        if (text==null || text.isMissingNode() || text.asText().isBlank())
-            throw new AiProviderException("provider response contained no content", "malformed");
-        return text.asText();
-    }
-
     private ProviderUsage usage(JsonNode response, String model) {
         JsonNode u=response==null?null:response.path("usageMetadata");
         if (u==null || u.isMissingNode()) return new ProviderUsage("gemini", model, null, null);
