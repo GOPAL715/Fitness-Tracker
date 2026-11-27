@@ -105,7 +105,8 @@ public class GeminiProvider implements AiProvider {
 
     private JsonNode generate(String model, Object body, boolean vision) {
         try {
-            return client.post().uri("/models/" + model + ":generateContent?key=" + key)
+            return client.post().uri("/models/" + model + ":generateContent")
+                    .header("x-goog-api-key", key)
                     .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
         } catch (RestClientResponseException e) {
             int status=e.getStatusCode().value();
