@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { X } from "lucide-react";
 
 type RingProps = {
   value: number;
@@ -123,7 +124,12 @@ export function Modal({ title, onClose, children }: ModalProps) {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2 className="modal-title">{title}</h2>
+        <div className="modal-header">
+          <h2 className="modal-title">{title}</h2>
+          <button className="icon-btn" type="button" onClick={onClose} aria-label={`Close ${title}`}>
+            <X size={18} />
+          </button>
+        </div>
         {children}
       </div>
     </div>
