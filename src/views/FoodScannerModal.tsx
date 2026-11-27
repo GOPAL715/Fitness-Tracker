@@ -84,7 +84,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       if (rows.length === 0) {
         const providerError = typeof payload?.error === "string" ? payload.error.trim() : "";
         if (providerError) {
-          if (/configur|credential|api key|provider/i.test(providerError)) setNotConfigured(true);
+          if (/configur|credential|api key/i.test(providerError)) setNotConfigured(true);
           throw new Error(providerError);
         }
         throw new Error("No food was detected in that photo. Try a clearer shot."); 
