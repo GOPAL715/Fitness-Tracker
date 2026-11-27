@@ -24,10 +24,13 @@ class GeminiProviderTest {
             header.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
             path.set(exchange.getRequestURI().toString());
             request.set(mapper.readTree(exchange.getRequestBody()));
-            byte[] response = """
-                {"candidates":[{"content":{"parts":[{"text":"{\\"items\\":[{\\"name\\":\\"rice\\",\\"grams\\":120,\\"confidence\\":0.9}]}"}]}}],
-                 "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5}}
-                """.getBytes(StandardCharsets.UTF_8);
+            byte[] response = mapper.writeValueAsBytes(java.util.Map.of(
+                    "candidates", java.util.List.of(java.util.Map.of(
+                            "content", java.util.Map.of("parts", java.util.List.of(java.util.Map.of(
+                                    "text", mapper.writeValueAsString(java.util.Map.of("items",
+                                            java.util.List.of(java.util.Map.of("name", "rice", "grams", 120,
+                                                    "confidence", 0.9)))))))),
+                    "usageMetadata", java.util.Map.of("promptTokenCount", 10, "candidatesTokenCount", 5)));
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, response.length);
             try (var output = exchange.getResponseBody()) { output.write(response); }
