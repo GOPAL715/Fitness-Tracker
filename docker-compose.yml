@@ -45,6 +45,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-fittrack_local_development_jwt_secret_change_me_32_bytes}
       STORAGE_PATH: /data/private
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
       AI_VISION_MODEL: ${AI_VISION_MODEL:-gpt-4o-mini}
       AI_TEXT_MODEL: ${AI_TEXT_MODEL:-gpt-4o-mini}

@@ -3,6 +3,7 @@ package com.fittrack.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -28,6 +29,7 @@ import java.util.Map;
  * deliberately rather than left to the provider.
  */
 @Component
+@ConditionalOnProperty(name = "app.ai-provider", havingValue = "openai", matchIfMissing = true)
 public class OpenAiProvider implements AiProvider {
     private final String key;
     private final String visionModel;
