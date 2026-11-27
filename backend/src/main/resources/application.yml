@@ -36,8 +36,8 @@ app:
   storage-path: ${STORAGE_PATH:./private-storage}
   ai-base-url: ${AI_BASE_URL:https://api.openai.com/v1}
   ai-key: ${GEMINI_API_KEY:${OPENAI_API_KEY:}}
-  ai-vision-model: ${AI_VISION_MODEL:${AI_PROVIDER:openai} == 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'}
-  ai-text-model: ${AI_TEXT_MODEL:${AI_PROVIDER:openai} == 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'}
+  ai-vision-model: ${AI_VISION_MODEL:gpt-4o-mini}
+  ai-text-model: ${AI_TEXT_MODEL:gpt-4o-mini}
   # Phase 22: model identifiers this deployment may select. Startup fails if either configured
   # model is absent from the list, so a typo stops the boot instead of becoming a billed 502.
   # Extend this list - not the code - when the provider gains a model you intend to use.
