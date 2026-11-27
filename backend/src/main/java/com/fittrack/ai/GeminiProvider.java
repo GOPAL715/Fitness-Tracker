@@ -110,10 +110,19 @@ public class GeminiProvider implements AiProvider {
                     .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
         } catch (RestClientResponseException e) {
             int status=e.getStatusCode().value();
-            if (status==401 || status==403) throw new AiProviderException("provider rejected the configured credentials", "configuration");
-            if (status==429) throw new AiProviderException("provider rate limit reached", "provider_rate_limited");
-            if (status>=500) throw new AiProviderException("provider returned a server error", "provider");
-            throw new AiProviderException("provider rejected the request", "provider_request");
+            if (status==401 || status==403) throw new AiProviderException("provider rejected the configured credentials (HTTP " + status + ")", "configuration");
+            if (status==429) throw new AiProviderException("provider rate limit reached (HTTP 429)", "provider_rate_limited");
+            if (status>=500) throw new AiProviderException("provider returned a server error (HTTP " + status + ")", "provider");
+            // Only surface Google's documented status enum, never its free-form message or
+            // request body, which may contain sensitive user data.
+            String providerStatus = "";
+            try {
+                String code = mapper.readTree(e.getResponseBodyAsString()).at("/error/status").asText("");
+                if (code.matches("[A-Z_]{3,40}")) providerStatus = ", " + code;
+            } catch (Exception ignored) {
+                // The HTTP status remains enough to distinguish transport and model errors.
+            }
+            throw new AiProviderException("provider rejected the request (HTTP " + status + providerStatus + ")", "provider_request");
         } catch (AiProviderException e) {
             throw e;
         } catch (Exception e) {
