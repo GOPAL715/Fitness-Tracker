@@ -112,6 +112,8 @@ public class GeminiProvider implements AiProvider {
             if (status==429) throw new AiProviderException("provider rate limit reached", "provider_rate_limited");
             if (status>=500) throw new AiProviderException("provider returned a server error", "provider");
             throw new AiProviderException("provider rejected the request", "provider_request");
+        } catch (AiProviderException e) {
+            throw e;
         } catch (Exception e) {
             throw new OpenAiProvider.AiUnavailableException("Gemini provider is unavailable");
         }
@@ -119,6 +121,22 @@ public class GeminiProvider implements AiProvider {
 
     private String responseText(JsonNode response) {
         JsonNode text=response==null?null:response.at("/candidates/0/content/parts/0/text");
+        if (text==null || text.isMissingNode() || text.asText().isBlank())
+            throw new AiProviderException("provider response contained no content", "malformed");
+        String value=text.asText().trim();
+        // Gemini can return valid JSON inside a Markdown code fence despite responseMimeType.
+        if (value.startsWith("```")) {
+            int firstNewline=value.indexOf('\n');
+            int lastFence=value.lastIndexOf("```");
+            if (firstNewline >= 0 && lastFence > firstNewline)
+                value=value.substring(firstNewline + 1, lastFence).trim();
+        }
+        // Also tolerate a short preamble or trailing text while extracting the JSON object.
+        int start=value.indexOf('{');
+        int end=value.lastIndexOf('}');
+        if (start >= 0 && end > start) value=value.substring(start, end + 1);
+        return value;
+    }
         if (text==null || text.isMissingNode() || text.asText().isBlank())
             throw new AiProviderException("provider response contained no content", "malformed");
         return text.asText();
