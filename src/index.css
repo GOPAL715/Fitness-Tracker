@@ -183,7 +183,9 @@ input, select, textarea { font-family: inherit; }
   max-height: 88vh; overflow-y: auto;
   animation: slideInRight 0.25s ease;
 }
-.modal-title { font-size: 20px; font-weight: 800; margin: 0 0 20px; color: #f0f6fc; }
+.modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.modal-title { font-size: 20px; font-weight: 800; margin: 0; color: #f0f6fc; }
+.modal-header .icon-btn { flex: 0 0 auto; margin: -8px -8px 0 0; }
 
 /* ===== Workout / meal rows ===== */
 .workout-item {
