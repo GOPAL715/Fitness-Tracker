@@ -537,3 +537,73 @@ input, select, textarea { font-family: inherit; }
   .modal { padding: 20px; }
   .workout-item { flex-wrap: wrap; }
 }
+
+
+/* ===== Mobile usability hardening ===== */
+html, body, #root { max-width: 100%; overflow-x: hidden; }
+button, input, select, textarea { max-width: 100%; }
+button, .btn, .icon-btn, .chip, .habit-day, .cal-cell, .portion-btn { touch-action: manipulation; }
+
+/* Keep dense workout/set controls usable without shrinking text below a readable size. */
+.set-block { overflow-x: auto; }
+.set-grid-head, .set-grid-row { min-width: 520px; }
+.chart-wrap { min-width: 0; overflow-x: auto; }
+
+/* Tablets and phones */
+@media (max-width: 600px) {
+  .header {
+    min-height: 64px;
+    gap: 10px;
+  }
+  .brand { min-width: 0; }
+  .brand-name {
+    max-width: min(52vw, 220px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header-actions { margin-left: auto; }
+  .main { padding: 14px 12px 28px; }
+  .card, .stat-tile { padding: 14px; border-radius: 14px; }
+  .section-title { font-size: 20px; }
+  .section-sub { font-size: 13px; }
+  .btn { min-height: 44px; padding: 10px 14px; }
+  .btn-sm { min-height: 40px; padding: 8px 11px; }
+  .icon-btn { min-width: 40px; min-height: 40px; }
+  .mobile-nav { padding: 8px 12px 12px; }
+  .mobile-nav-btn { min-height: 46px; }
+  .modal-overlay, .picker-overlay { align-items: flex-end; padding: 0; }
+  .modal, .picker {
+    width: 100%;
+    max-width: none;
+    max-height: 92vh;
+    border-radius: 20px 20px 0 0;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .modal-title { font-size: 18px; margin-bottom: 16px; }
+  .form-row { gap: 10px; }
+  .form-input, .form-select { min-height: 44px; }
+  .workout-item { gap: 10px; padding: 12px; }
+  .workout-item > .badge { margin-left: 54px; }
+  .workout-meta { gap: 8px; font-size: 12px; }
+  .ring-wrap { gap: 14px; }
+  .set-totals { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .cal-grid, .cal-grid-head { gap: 3px; }
+  .cal-cell { border-radius: 7px; min-height: 42px; }
+  .cal-day { font-size: 11px; }
+  .cal-legend { gap: 8px; font-size: 11px; }
+  .habit-days { gap: 5px; }
+  .habit-day { min-width: 36px; height: 48px; }
+  .picker-item { min-height: 48px; }
+  .footer { padding: 14px 12px; }
+}
+
+/* Very narrow phones: prevent action rows and headings from forcing horizontal scroll. */
+@media (max-width: 380px) {
+  .brand-name { max-width: 42vw; font-size: 17px; }
+  .header { padding-left: 12px; padding-right: 12px; }
+  .main { padding-left: 10px; padding-right: 10px; }
+  .card, .stat-tile { padding: 12px; }
+  .btn { font-size: 13px; }
+  .reco { padding: 14px; }
+  .reco > .btn { width: 100%; justify-content: center; }
+}
