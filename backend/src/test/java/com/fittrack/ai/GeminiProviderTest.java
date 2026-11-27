@@ -24,13 +24,20 @@ class GeminiProviderTest {
             header.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
             path.set(exchange.getRequestURI().toString());
             request.set(mapper.readTree(exchange.getRequestBody()));
-            byte[] response = mapper.writeValueAsBytes(java.util.Map.of(
-                    "candidates", java.util.List.of(java.util.Map.of(
-                            "content", java.util.Map.of("parts", java.util.List.of(java.util.Map.of(
-                                    "text", mapper.writeValueAsString(java.util.Map.of("items",
-                                            java.util.List.of(java.util.Map.of("name", "rice", "grams", 120,
-                                                    "confidence", 0.9)))))))),
-                    "usageMetadata", java.util.Map.of("promptTokenCount", 10, "candidatesTokenCount", 5)));
+            var responseJson = mapper.createObjectNode();
+            var item = mapper.createObjectNode();
+            item.put("name", "rice");
+            item.put("grams", 120);
+            item.put("confidence", 0.9);
+            var food = mapper.createObjectNode();
+            food.set("items", mapper.createArrayNode().add(item));
+            var part = mapper.createObjectNode();
+            part.put("text", food.toString());
+            var candidate = mapper.createObjectNode();
+            candidate.set("content", mapper.createObjectNode().set("parts",
+                    mapper.createArrayNode().add(part)));
+            responseJson.set("candidates", mapper.createArrayNode().add(candidate));
+            byte[] response = mapper.writeValueAsBytes(responseJson);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, response.length);
             try (var output = exchange.getResponseBody()) { output.write(response); }
