@@ -48,8 +48,9 @@ public class GeminiProvider implements AiProvider {
         Map<String,Object> part = Map.of("inline_data", Map.of(
                 "mime_type", contentType,
                 "data", Base64.getEncoder().encodeToString(imageBytes)));
-        JsonNode response = generate(visionModel, List.of(Map.of("role", "user",
-                "parts", List.of(Map.of("text", prompt), part))), true);
+        Map<String, Object> request = Map.of("contents", List.of(Map.of("role", "user",
+                "parts", List.of(Map.of("text", prompt), part))));
+        JsonNode response = generate(visionModel, request, true);
         String text = responseText(response);
         try {
             JsonNode items = mapper.readTree(text).path("items");
