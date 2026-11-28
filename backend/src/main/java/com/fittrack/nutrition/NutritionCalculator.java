@@ -150,23 +150,22 @@ public class NutritionCalculator {
         List<Object[]> catalog = jdbc.query(
                 "SELECT id, name FROM foods",
                 (rs, n) -> new Object[]{rs.getObject("id", UUID.class), rs.getString("name")});
-        Set<String> detectedTokens = new java.util.HashSet<>(
+        Set<String> detectedTokens = new HashSet<>(
                 java.util.Arrays.asList(canonical.split(" ")));
-        UUID bestId = null;
-        int bestScore = 0;
         for (Object[] row : catalog) {
             String catalogCanonical = canonicalFoodName(normalizeFoodName((String) row[1]));
             if (catalogCanonical.equals(canonical)) return (UUID) row[0];
-            int score = 0;
-            for (String token : catalogCanonical.split(" ")) {
-                if (token.length() >= 3 && detectedTokens.contains(token)) score++;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                bestId = (UUID) row[0];
+
+            // Permit a descriptive phrase to resolve only to a single, real catalog food.
+            // Requiring a full token prevents unknown phrases from matching arbitrary foods
+            // that merely share one generic word.
+            if (!catalogCanonical.contains(" ")
+                    && catalogCanonical.length() >= 4
+                    && detectedTokens.contains(catalogCanonical)) {
+                return (UUID) row[0];
             }
         }
-        return bestId;
+        return null;
     }
 
     private UUID findExactFoodId(String normalized) {
