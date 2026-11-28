@@ -17,6 +17,7 @@ type DraftItem = {
   grams: number;
   confidence: number | null;
   user_edited: boolean;
+  needs_sync: boolean;
 };
 
 type Props = { foods: Food[]; onClose: () => void; onSaved: () => void };
@@ -24,6 +25,36 @@ type Stage = "choose" | "preview" | "analyzing" | "review";
 
 let counter = 0;
 const nextKey = () => `i${++counter}`;
+
+function canonicalFoodName(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|scrambled|sliced|slice|pieces|piece)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.length > 3 && word.endsWith("ies")
+      ? `${word.slice(0, -3)}y`
+      : word.length > 3 && word.endsWith("s") && !word.endsWith("ss")
+        ? word.slice(0, -1)
+        : word)
+    .join(" ");
+}
+
+function findCatalogFood(detectedName: string, foods: Food[]) {
+  const detected = canonicalFoodName(detectedName);
+  if (!detected) return null;
+  const exact = foods.find((food) => canonicalFoodName(food.name) === detected);
+  if (exact) return exact;
+  const detectedTokens = new Set(detected.split(" ").filter((token) => token.length >= 3));
+  const partial = foods
+    .map((food) => ({ food, tokens: canonicalFoodName(food.name).split(" ").filter(Boolean) }))
+    .filter(({ tokens }) => tokens.some((token) => detectedTokens.has(token)))
+    .sort((a, b) => b.tokens.length - a.tokens.length)[0];
+  return partial?.food ?? null;
+}
 
 export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
   
@@ -102,7 +133,19 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       setAiModel(payload.model ?? null);
       // The item id comes from the server and is what a correction is addressed by, so two items
       // that happen to share a name are still corrected independently.
-      setItems(rows.map((row) => ({ key: nextKey(), itemId: row.id, food_id: row.foodId ?? null, food_name: row.name || "Unknown food", grams: Number(row.grams ?? 100), confidence: row.confidence == null ? null : Number(row.confidence), user_edited: false })));
+      setItems(rows.map((row) => {
+        const matched = row.foodId ? foods.find((food) => food.id === row.foodId) : findCatalogFood(row.name || "", foods);
+        return {
+          key: nextKey(),
+          itemId: row.id,
+          food_id: matched?.id ?? row.foodId ?? null,
+          food_name: matched?.name ?? row.name ?? "Unknown food",
+          grams: Number(row.grams ?? 100),
+          confidence: row.confidence == null ? null : Number(row.confidence),
+          user_edited: false,
+          needs_sync: !row.foodId && Boolean(matched),
+        };
+      }));
       setStage("review");
     } catch (e) {
       // Never render a raw provider response: ApiError may carry one in message/details.
@@ -150,10 +193,11 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     setSaving(true);
     setError(null);
     try {
-      // Only items the user actually changed are sent; the rest are already correct on the server,
-      // which also holds the nutrition for each of them.
+      // Sync every resolved item before confirmation. This also repairs server-side scans
+      // created before the client catalog fallback resolved their names. The browser may have matched a
+      // provider name to the catalog even when the initial server-side exact lookup did not.
       const corrections = items
-        .filter((i) => i.user_edited)
+        .filter((i) => i.user_edited || i.needs_sync)
         .map((i) => ({ itemId: i.itemId, foodId: i.food_id, name: i.food_name, grams: i.grams }));
       if (corrections.length > 0) await correctScanItems(scanId, corrections);
       await confirmFoodScan(scanId, { mealDate: todayISO(), mealType: mealType.toUpperCase() });

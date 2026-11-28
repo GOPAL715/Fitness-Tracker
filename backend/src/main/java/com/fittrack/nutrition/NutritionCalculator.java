@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -136,22 +138,34 @@ public class NutritionCalculator {
         UUID exact = findExactFoodId(normalized);
         if (exact != null) return exact;
 
-        // Vision models commonly add harmless descriptors or pluralize catalog names:
-        // "banana slices" -> "banana", "scrambled eggs" -> "egg", and
-        // "whole wheat toast" -> "toast". Match only after removing those descriptors;
-        // nutrition values still come exclusively from the catalog row.
         String canonical = canonicalFoodName(normalized);
         if (!canonical.equals(normalized)) {
             exact = findExactFoodId(canonical);
             if (exact != null) return exact;
         }
 
-        // Last, allow a canonical catalog name to occur inside the detected phrase.
-        // This handles names such as "greek yogurt" when the catalog contains "yogurt".
-        List<UUID> partial = jdbc.query(
-                "SELECT id FROM foods WHERE ? LIKE '%' || name_normalized || '%' ORDER BY length(name_normalized) DESC LIMIT 1",
-                (rs, n) -> rs.getObject("id", UUID.class), canonical);
-        return partial.isEmpty() ? null : partial.get(0);
+        // Vision models often return descriptors/plurals that are not literal catalog names.
+        // Compare canonical tokens in Java so "scrambled eggs", "blueberries", "banana slices",
+        // and "greek yogurt" can resolve without inventing nutrition values.
+        List<Object[]> catalog = jdbc.query(
+                "SELECT id, name FROM foods",
+                (rs, n) -> new Object[]{rs.getObject("id", UUID.class), rs.getString("name")});
+        Set<String> detectedTokens = new HashSet<>(
+                java.util.Arrays.asList(canonical.split(" ")));
+        for (Object[] row : catalog) {
+            String catalogCanonical = canonicalFoodName(normalizeFoodName((String) row[1]));
+            if (catalogCanonical.equals(canonical)) return (UUID) row[0];
+
+            // Permit a descriptive phrase to resolve only to a single, real catalog food.
+            // Requiring a full token prevents unknown phrases from matching arbitrary foods
+            // that merely share one generic word.
+            if (!catalogCanonical.contains(" ")
+                    && catalogCanonical.length() >= 4
+                    && detectedTokens.contains(catalogCanonical)) {
+                return (UUID) row[0];
+            }
+        }
+        return null;
     }
 
     private UUID findExactFoodId(String normalized) {
@@ -170,7 +184,7 @@ public class NutritionCalculator {
 
     static String canonicalFoodName(String normalized) {
         String value = normalized;
-        value = value.replaceAll("\\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|sliced|slice|pieces|piece)\\b", " ");
+        value = value.replaceAll("\\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|scrambled|sliced|slice|pieces|piece)\\b", " ");
         value = value.replaceAll("\\s+", " ").trim();
         String[] words = value.split(" ");
         for (int i = 0; i < words.length; i++) {
