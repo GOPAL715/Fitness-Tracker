@@ -132,10 +132,54 @@ public class NutritionCalculator {
     /** Looks a food up by name through the indexed generated column, not a function on the row. */
     public UUID findFoodIdByName(String name) {
         if (name == null || name.isBlank()) return null;
+        String normalized = normalizeFoodName(name);
+        UUID exact = findExactFoodId(normalized);
+        if (exact != null) return exact;
+
+        // Vision models commonly add harmless descriptors or pluralize catalog names:
+        // "banana slices" -> "banana", "scrambled eggs" -> "egg", and
+        // "whole wheat toast" -> "toast". Match only after removing those descriptors;
+        // nutrition values still come exclusively from the catalog row.
+        String canonical = canonicalFoodName(normalized);
+        if (!canonical.equals(normalized)) {
+            exact = findExactFoodId(canonical);
+            if (exact != null) return exact;
+        }
+
+        // Last, allow a canonical catalog name to occur inside the detected phrase.
+        // This handles names such as "greek yogurt" when the catalog contains "yogurt".
+        List<UUID> partial = jdbc.query(
+                "SELECT id FROM foods WHERE ? LIKE '%' || name_normalized || '%' ORDER BY length(name_normalized) DESC LIMIT 1",
+                (rs, n) -> rs.getObject("id", UUID.class), canonical);
+        return partial.isEmpty() ? null : partial.get(0);
+    }
+
+    private UUID findExactFoodId(String normalized) {
         List<UUID> rows = jdbc.query(
                 "SELECT id FROM foods WHERE name_normalized=lower(btrim(?)) LIMIT 1",
-                (rs, n) -> rs.getObject("id", UUID.class), name);
+                (rs, n) -> rs.getObject("id", UUID.class), normalized);
         return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    static String normalizeFoodName(String name) {
+        return name.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9 ]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    static String canonicalFoodName(String normalized) {
+        String value = normalized;
+        value = value.replaceAll("\\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|sliced|slice|pieces|piece)\\b", " ");
+        value = value.replaceAll("\\s+", " ").trim();
+        String[] words = value.split(" ");
+        for (int i = 0; i < words.length; i++) {
+            String word = words[i];
+            if (word.length() > 3 && word.endsWith("ies")) word = word.substring(0, word.length() - 3) + "y";
+            else if (word.length() > 3 && word.endsWith("s") && !word.endsWith("ss")) word = word.substring(0, word.length() - 1);
+            words[i] = word;
+        }
+        return String.join(" ", words);
     }
 
     /**
