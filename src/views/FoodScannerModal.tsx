@@ -47,11 +47,12 @@ function findCatalogFood(detectedName: string, foods: Food[]) {
   if (!detected) return null;
   const exact = foods.find((food) => canonicalFoodName(food.name) === detected);
   if (exact) return exact;
-  const partial = foods.find((food) => {
-    const catalog = canonicalFoodName(food.name);
-    return catalog.length >= 3 && (detected.includes(catalog) || catalog.includes(detected));
-  });
-  return partial ?? null;
+  const detectedTokens = new Set(detected.split(" ").filter((token) => token.length >= 3));
+  const partial = foods
+    .map((food) => ({ food, tokens: canonicalFoodName(food.name).split(" ").filter(Boolean) }))
+    .filter(({ tokens }) => tokens.some((token) => detectedTokens.has(token)))
+    .sort((a, b) => b.tokens.length - a.tokens.length)[0];
+  return partial?.food ?? null;
 }
 
 export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
@@ -190,9 +191,8 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     setSaving(true);
     setError(null);
     try {
-      // Only items the user actually changed are sent; the rest are already correct on the server,
-      // which also holds the nutrition for each of them.
-      // Sync every resolved item before confirmation. The browser may have matched a
+      // Sync every resolved item before confirmation. This also repairs server-side scans
+      // created before the client catalog fallback resolved their names. The browser may have matched a
       // provider name to the catalog even when the initial server-side exact lookup did not.
       const corrections = items
         .map((i) => ({ itemId: i.itemId, foodId: i.food_id, name: i.food_name, grams: i.grams }));
