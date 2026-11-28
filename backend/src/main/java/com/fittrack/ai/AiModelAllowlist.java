@@ -1,5 +1,6 @@
 package com.fittrack.ai;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -62,6 +63,21 @@ public class AiModelAllowlist {
             @Value("${app.ai-vision-model}") String visionModel,
             @Value("${app.ai-text-model}") String textModel,
             @Value("${app.ai-supported-models:gpt-4o-mini}") String supportedModels) {
+        this(visionModel, textModel, supportedModels, null);
+    }
+
+    /**
+     * Same guard, with the optional transient-error fallback model included.
+     *
+     * <p>A fallback that is not on the allowlist would turn a temporary provider outage into a
+     * second, permanent configuration error, so it is checked at startup with the primary models.
+     */
+    @Autowired
+    public AiModelAllowlist(
+            @Value("${app.ai-vision-model}") String visionModel,
+            @Value("${app.ai-text-model}") String textModel,
+            @Value("${app.ai-supported-models:gpt-4o-mini}") String supportedModels,
+            @Value("${app.ai-fallback-model:}") String fallbackModel) {
 
         Set<String> allowed = parse(supportedModels);
         if (allowed.isEmpty()) {
@@ -70,9 +86,12 @@ public class AiModelAllowlist {
         }
         // Both properties are checked before anything is thrown, so a misconfigured deployment is
         // fixed in one pass instead of revealing a second bad property only after the next redeploy.
-        List<String> problems = new ArrayList<>(2);
+        List<String> problems = new ArrayList<>(3);
         reject(allowed, visionModel, "app.ai-vision-model", problems);
         reject(allowed, textModel, "app.ai-text-model", problems);
+        if (fallbackModel != null && !fallbackModel.isBlank()) {
+            reject(allowed, fallbackModel, "app.ai-fallback-model", problems);
+        }
         if (!problems.isEmpty()) {
             throw new IllegalStateException("Unsupported AI model configuration. "
                     + String.join(" ", problems)

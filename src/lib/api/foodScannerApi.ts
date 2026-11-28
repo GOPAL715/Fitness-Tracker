@@ -24,6 +24,8 @@ export type FoodScan = {
   status: string;
   model?: string | null;
   meal_id?: string | null;
+  /** Closed-set safe code from the server, e.g. configuration / provider / no_food_detected. */
+  errorCode?: string | null;
   error?: string | null;
   items: ScanItem[];
   totalCalories?: number;

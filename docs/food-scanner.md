@@ -140,6 +140,35 @@ daily rings immediately, and are included in the weekly coach's context via
 | No nutrition match | item remains uncorrected and the user can choose/correct a food |
 | Session expired | API returns 401; client clears its token state |
 
+## Model configuration (Gemini)
+
+The model is **configuration, never a code constant**. Google retires model ids and `*-latest`
+aliases move, so a hard-coded id turns into a permanent 404. Set these on the backend only:
+
+```dotenv
+AI_PROVIDER=gemini
+GEMINI_API_KEY=<your-key>     # server-side only; never in frontend code or VITE_* variables
+AI_MODEL=your-current-model   # used for both food vision and Coach
+AI_SUPPORTED_MODELS=your-current-model,optional-fallback-model
+AI_FALLBACK_MODEL=            # optional second model
+AI_MAX_RETRIES=2              # bounded retries per model
+AI_RETRY_DELAY_MS=500         # first backoff; doubles, capped by AI_RETRY_MAX_DELAY_MS
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+```
+
+Startup validates every configured model against `AI_SUPPORTED_MODELS`. A 400/401/403/404 is a
+configuration/request error: it fails immediately, is never retried, and never triggers the
+fallback. Only transient 429/503 responses retry with exponential backoff; after the retries for
+the primary model are exhausted, the explicitly configured `AI_FALLBACK_MODEL` (if any) is tried
+once with the same bounded policy. There is no implicit fallback chain.
+
+The scan response keeps the existing 201 contract and adds `errorCode`, a closed set of safe values:
+`not_configured`, `configuration`, `provider_request`, `provider_rate_limited`, `provider`,
+`malformed`, `no_food_detected`. The `error` text is a fixed server-side message. Provider bodies,
+headers, keys and exception text are never returned to the browser. The modal maps these to four
+distinct user-facing states: temporary provider unavailability, invalid credentials/configuration,
+invalid image/request, and no food detected.
+
 ## Verification status
 
 The Spring flow is implemented: upload validation, private storage, persistence, provider abstraction and

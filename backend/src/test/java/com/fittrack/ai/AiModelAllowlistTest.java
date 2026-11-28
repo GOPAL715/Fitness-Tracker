@@ -90,6 +90,27 @@ class AiModelAllowlistTest {
     }
 
     @Test
+    @DisplayName("a configured fallback model must also be on the allowlist")
+    void fallbackModelIsValidated() {
+        AiModelAllowlist allowlist = new AiModelAllowlist(
+                "primary", "primary", "primary,fallback", "fallback");
+
+        assertThat(allowlist.isSupported("fallback")).isTrue();
+
+        assertThatThrownBy(() -> new AiModelAllowlist("primary", "primary", "primary", "fallback"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.ai-fallback-model")
+                .hasMessageContaining("fallback");
+    }
+
+    @Test
+    @DisplayName("an empty fallback needs no allowlist entry")
+    void emptyFallbackIsIgnored() {
+        AiModelAllowlist allowlist = new AiModelAllowlist("primary", "primary", "primary", "  ");
+        assertThat(allowlist.supported()).containsExactly("primary");
+    }
+
+    @Test
     @DisplayName("parsing tolerates spacing and drops blanks")
     void parseIsForgiving() {
         assertThat(AiModelAllowlist.parse(" a , b ,, c "))

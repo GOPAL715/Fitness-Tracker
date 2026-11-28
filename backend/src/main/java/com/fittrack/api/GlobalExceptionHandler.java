@@ -143,10 +143,30 @@ public class GlobalExceptionHandler {
                 .body(body(429, "Too Many Requests", "ai_quota_exceeded", "AI request limit exceeded"));
     }
 
+    /**
+     * AI provider faults keep the existing 502 envelope but carry only a closed-set safe code and
+     * message. The provider's own message/body is discarded: it may contain request data or a key.
+     */
     @ExceptionHandler(com.fittrack.ai.AiProviderException.class)
     ResponseEntity<?> provider(com.fittrack.ai.AiProviderException e) {
         return ResponseEntity.status(502)
-                .body(body(502, "Bad Gateway", "ai_provider_unavailable", "AI provider unavailable"));
+                .body(body(502, "Bad Gateway", aiProviderCode(e.category()), aiProviderMessage(e.category())));
+    }
+
+    private static String aiProviderCode(String category) {
+        if ("configuration".equals(category) || "not_configured".equals(category))
+            return "ai_configuration_error";
+        if ("provider_request".equals(category) || "malformed".equals(category))
+            return "ai_invalid_request";
+        if ("no_food_detected".equals(category)) return "no_food_detected";
+        return "ai_provider_unavailable";
+    }
+
+    private static String aiProviderMessage(String category) {
+        for (com.fittrack.ai.AiErrorCategory value : com.fittrack.ai.AiErrorCategory.values()) {
+            if (value.code().equals(category)) return value.userMessage();
+        }
+        return "AI provider unavailable";
     }
 
     @ExceptionHandler(com.fittrack.health.HealthProviderException.class)
@@ -157,7 +177,6 @@ public class GlobalExceptionHandler {
                 "health_provider_" + category, "Health provider " + category));
     }
 
-    /**
     /**
      * Unexpected failures are logged server-side and returned as an opaque 500.
      *

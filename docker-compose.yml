@@ -44,13 +44,23 @@ services:
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:-fittrack_local_development_jwt_secret_change_me_32_bytes}
       STORAGE_PATH: /data/private
+      # No colon: an unset key is omitted rather than injected as "", so application.yml can fall
+      # back from GEMINI_API_KEY to OPENAI_API_KEY. Never put a real key in this file.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Nested defaults keep the OpenAI fallback working and let AI_MODEL drive both models when
+      # AI_VISION_MODEL / AI_TEXT_MODEL are not explicitly set.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-${OPENAI_API_KEY:-}}
       AI_PROVIDER: ${AI_PROVIDER:-openai}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
-      AI_VISION_MODEL: ${AI_VISION_MODEL:-gpt-4o-mini}
-      AI_TEXT_MODEL: ${AI_TEXT_MODEL:-gpt-4o-mini}
-      AI_SUPPORTED_MODELS: ${AI_SUPPORTED_MODELS:-gpt-4o-mini}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-${AI_MODEL:-gpt-4o-mini}}
+      AI_TEXT_MODEL: ${AI_TEXT_MODEL:-${AI_MODEL:-gpt-4o-mini}}
+      AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+      AI_RETRY_DELAY_MS: ${AI_RETRY_DELAY_MS:-500}
+      AI_RETRY_MAX_DELAY_MS: ${AI_RETRY_MAX_DELAY_MS:-4000}
+      AI_SUPPORTED_MODELS: ${AI_SUPPORTED_MODELS:-${AI_MODEL:-gpt-4o-mini}}
       # Web Push (Phase 13/14). Passed through by reference so the local stack can exercise a real
       # push service without a secret ever being written into this file. Every value defaults to
       # empty and push defaults to false, so a developer with no VAPID pair gets exactly the previous
