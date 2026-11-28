@@ -29,8 +29,8 @@ function canonicalFoodName(value: string) {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, " ")
-    .replace(/\\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|scrambled|sliced|slice|pieces|piece)\\b/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|scrambled|sliced|slice|pieces|piece)\b/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .split(" ")
     .filter(Boolean)
