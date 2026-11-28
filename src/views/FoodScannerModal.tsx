@@ -17,6 +17,7 @@ type DraftItem = {
   grams: number;
   confidence: number | null;
   user_edited: boolean;
+  needs_sync: boolean;
 };
 
 type Props = { foods: Food[]; onClose: () => void; onSaved: () => void };
@@ -142,6 +143,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
           grams: Number(row.grams ?? 100),
           confidence: row.confidence == null ? null : Number(row.confidence),
           user_edited: false,
+          needs_sync: !row.foodId && Boolean(matched),
         };
       }));
       setStage("review");
@@ -195,6 +197,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       // created before the client catalog fallback resolved their names. The browser may have matched a
       // provider name to the catalog even when the initial server-side exact lookup did not.
       const corrections = items
+        .filter((i) => i.user_edited || i.needs_sync)
         .map((i) => ({ itemId: i.itemId, foodId: i.food_id, name: i.food_name, grams: i.grams }));
       if (corrections.length > 0) await correctScanItems(scanId, corrections);
       await confirmFoodScan(scanId, { mealDate: todayISO(), mealType: mealType.toUpperCase() });
