@@ -36,20 +36,41 @@ public class JwtService {
      * session is still open, which is why callers build the token inside a transaction.
      */
     public String access(User user) {
+        return access(user, null);
+    }
+
+    /**
+     * As {@link #access(User)}, additionally carrying the refresh-token family id as the
+     * {@code fid} claim, so the server can tell which session this access token belongs to
+     * (session management: marking the current session, sparing it on password change).
+     */
+    public String access(User user, UUID familyId) {
         List<String> roles = List.copyOf(user.getRoles());
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("roles", roles)
                 .issuedAt(Date.from(Instant.now()))
-                .expiration(Date.from(Instant.now().plus(access)))
-                .signWith(key)
-                .compact();
+                .expiration(Date.from(Instant.now().plus(access)));
+        if (familyId != null) {
+            builder.claim("fid", familyId.toString());
+        }
+        return builder.signWith(key).compact();
     }
 
     /** The subject (user id) carried by a valid, unexpired, correctly signed token. */
     public String subject(String token) {
         return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject();
+    }
+
+    /** The refresh-token family id carried by a valid token, or null when the token has none. */
+    public String familyId(String token) {
+        try {
+            Object fid = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().get("fid");
+            return fid instanceof String s && !s.isBlank() ? s : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }

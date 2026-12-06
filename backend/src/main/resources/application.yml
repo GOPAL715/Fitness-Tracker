@@ -58,6 +58,7 @@ app:
       price-id: ${STRIPE_PRICE_ID:}
       webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
   admin-emails: ${ADMIN_EMAILS:}
+  require-email-verification: ${APP_REQUIRE_EMAIL_VERIFICATION:false}
   ai-provider: ${AI_PROVIDER:openai}
   jwt-secret: ${JWT_SECRET:change-this-development-secret-to-at-least-32-bytes}
   access-ttl: PT15M

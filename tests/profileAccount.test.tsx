@@ -7,10 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Profile } from "../src/lib/domain";
 
+const authMocks = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock("../src/lib/auth", () => ({
   useAuth: () => ({
     session: { user: { id: "u1", email: "sam@example.test", emailVerified: false } },
     user: { id: "u1", email: "sam@example.test", emailVerified: false },
+    signOut: authMocks.signOut,
   }),
 }));
 vi.mock("../src/components/HealthIntegrationsPanel", () => ({
@@ -40,14 +42,27 @@ const profile: Profile = {
 type Call = { url: string; method: string };
 let calls: Call[] = [];
 
+type RecordedCall = { url: string; method: string; body?: any };
+let richCalls: RecordedCall[] = [];
+
 function stubFetch() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    calls.push({ url, method: init?.method ?? "GET" });
-    const body = url.includes("/billing/checkout")
-      ? { url: "https://checkout.stripe.test/x" }
-      : {};
-    return { ok: true, status: 200, json: async () => body } as Response;
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, method });
+    richCalls.push({ url, method, body });
+    let payload: unknown = {};
+    if (url.includes("/billing/checkout")) payload = { url: "https://checkout.stripe.test/x" };
+    else if (url.includes("/auth/sessions") && method === "GET") {
+      payload = [
+        { familyId: "f1", userAgent: "ThisBrowser", current: true, lastUsedAt: "2026-12-06T10:00:00Z" },
+        { familyId: "f2", userAgent: "PhoneAgent", current: false, lastUsedAt: "2026-12-05T10:00:00Z" },
+      ];
+    } else if (url.includes("/auth/2fa/setup")) {
+      payload = { secret: "JBSWY3DPEHPK3PXP", otpauthUrl: "otpauth://totp/AI%20FitTrack:sam%40example.test?secret=JBSWY3DPEHPK3PXP" };
+    }
+    return { ok: true, status: 200, json: async () => payload } as Response;
   });
 }
 
@@ -69,6 +84,8 @@ function renderProfile(
 
 beforeEach(() => {
   calls = [];
+  richCalls = [];
+  authMocks.signOut.mockReset();
   setAuthTokens("test-access-token");
   (globalThis as any).URL.createObjectURL = vi.fn(() => "blob:export");
   (globalThis as any).URL.revokeObjectURL = vi.fn();
@@ -132,5 +149,48 @@ describe("ProfileView account", () => {
         value: originalLocation,
       });
     }
+  });
+});
+
+describe("ProfileView security", () => {
+  it("changes the password through the authenticated endpoint", async () => {
+    stubFetch();
+    renderProfile();
+
+    fireEvent.change(screen.getByLabelText(/^current password$/i), { target: { value: "OldStrong123!" } });
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "NewStrong123!" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "NewStrong123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /^change password$/i }));
+
+    await screen.findByText(/Password changed\. Other sessions were signed out\./);
+    const call = richCalls.find((c) => c.url.includes("/auth/change-password"));
+    expect(call?.body).toEqual({ currentPassword: "OldStrong123!", newPassword: "NewStrong123!" });
+  });
+
+  it("lists sessions and revokes another device's session", async () => {
+    stubFetch();
+    renderProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: /show active sessions/i }));
+    expect(await screen.findByText(/PhoneAgent/)).toBeTruthy();
+    expect(screen.getByText(/\(this device\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^revoke$/i }));
+
+    await waitFor(() => expect(screen.queryByText(/PhoneAgent/)).toBeNull());
+    expect(richCalls.some((c) => c.method === "DELETE" && c.url.includes("/auth/sessions/f2"))).toBe(true);
+  });
+
+  it("enrols in two-factor authentication through setup and confirm", async () => {
+    stubFetch();
+    renderProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: /set up two-factor/i }));
+    expect(await screen.findByText("JBSWY3DPEHPK3PXP")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/authentication code/i), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /confirm and turn on/i }));
+
+    await screen.findByText(/You will be asked for a code at sign-in/);
+    const call = richCalls.find((c) => c.url.includes("/auth/2fa/confirm"));
+    expect(call?.body).toEqual({ code: "123456" });
   });
 });

@@ -1,6 +1,6 @@
 import { apiClient, json, setAuthTokens, getRefreshToken, ApiError } from "./apiClient";
 
-export type AuthUser = { id: string; email: string; enabled?: boolean; emailVerified?: boolean; roles?: string[]; [key: string]: unknown };
+export type AuthUser = { id: string; email: string; enabled?: boolean; emailVerified?: boolean; roles?: string[]; totpEnabled?: boolean; hasAvatar?: boolean; authProvider?: string; [key: string]: unknown };
 export type AuthSession = { accessToken: string; refreshToken?: string | null; user: AuthUser };
 type AuthResponse = { access_token: string; refresh_token: string; expires_at?: string; token_type?: string; user?: AuthUser };
 
@@ -8,7 +8,42 @@ function session(value: AuthResponse): AuthSession {
   return { accessToken: value.access_token, refreshToken: value.refresh_token, user: value.user ?? { id: "", email: "" } };
 }
 export async function register(email: string, password: string) { const value = await apiClient<AuthResponse>("/auth/register", { method: "POST", ...json({ email, password }) }); const result = session(value); setAuthTokens(result.accessToken, result.refreshToken); return result; }
-export async function login(email: string, password: string) { const value = await apiClient<AuthResponse>("/auth/login", { method: "POST", ...json({ email, password }) }); const result = session(value); setAuthTokens(result.accessToken, result.refreshToken); return result; }
+export type LoginResult = AuthSession | { requiresTotp: true; tempToken: string };
+export async function login(email: string, password: string): Promise<LoginResult> {
+  const value = await apiClient<any>("/auth/login", { method: "POST", ...json({ email, password }) });
+  if (value?.requiresTotp) return { requiresTotp: true, tempToken: value.tempToken };
+  const result = session(value);
+  setAuthTokens(result.accessToken, result.refreshToken);
+  return result;
+}
+export async function loginTotp(tempToken: string, code: string) {
+  const value = await apiClient<AuthResponse>("/auth/login/totp", { method: "POST", ...json({ tempToken, code }) });
+  const result = session(value);
+  setAuthTokens(result.accessToken, result.refreshToken);
+  return result;
+}
+export async function changePassword(currentPassword: string, newPassword: string) {
+  return apiClient<{ changed: boolean }>("/auth/change-password", { method: "POST", ...json({ currentPassword, newPassword }) });
+}
+export async function setupTotp() {
+  return apiClient<{ secret: string; otpauthUrl: string }>("/auth/2fa/setup", { method: "POST", ...json({}) });
+}
+export async function confirmTotp(code: string) {
+  return apiClient<{ totpEnabled: boolean }>("/auth/2fa/confirm", { method: "POST", ...json({ code }) });
+}
+export async function disableTotp(password: string, code: string) {
+  return apiClient<{ totpEnabled: boolean }>("/auth/2fa/disable", { method: "POST", ...json({ password, code }) });
+}
+export type AuthSessionInfo = {
+  familyId: string; userAgent?: string | null; createdAt?: string | null;
+  lastUsedAt?: string | null; expiresAt?: string | null; current: boolean;
+};
+export async function listSessions() {
+  return apiClient<AuthSessionInfo[]>("/auth/sessions");
+}
+export async function revokeSession(familyId: string) {
+  return apiClient<{ revoked: boolean }>(`/auth/sessions/${familyId}`, { method: "DELETE" });
+}
 export async function refresh(refreshToken: string) { return apiClient<AuthResponse>("/auth/refresh", { method: "POST", ...json({ refreshToken }) }); }
 export async function me(): Promise<AuthUser> { return apiClient<AuthUser>("/auth/me"); }
 export async function logout() { const currentRefreshToken = getRefreshToken(); try { await apiClient<void>("/auth/logout", { method: "POST", ...json({ refreshToken: currentRefreshToken }) }); } finally { setAuthTokens(null, null); } }
@@ -56,6 +91,7 @@ export function authError(error: unknown): string {
   const m = message.toLowerCase();
   if (m.includes("invalid") || m.includes("credentials") || m.includes("unauthorized")) return "That email or password is not correct.";
   if (m.includes("already") || m.includes("exists")) return "An account already exists with that email. Try signing in instead.";
+  if (m.includes("verif")) return "Please verify your email first — check your inbox for the verification link.";
   if (m.includes("password")) return "Your password must be at least 8 characters.";
   if (m.includes("email")) return "Please enter a valid email address.";
   if (!message || m.includes("network") || m.includes("fetch") || m.includes("reach")) return "We could not reach the server. Check your connection and try again.";

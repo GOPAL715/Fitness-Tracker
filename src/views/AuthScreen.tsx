@@ -4,7 +4,8 @@ import { useAuth } from "../lib/auth";
 import { getGoogleConfig, googleSignInUrl, requestPasswordReset } from "../lib/api/auth";
 
 export default function AuthScreen() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithTotp, cancelTotp, totpPending } = useAuth();
+  const [totpCode, setTotpCode] = useState("");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
 
@@ -28,6 +29,14 @@ export default function AuthScreen() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+
+    if (totpPending) {
+      setBusy(true);
+      const totpResult = await signInWithTotp(totpCode.trim());
+      setBusy(false);
+      if (totpResult.error) setError(totpResult.error);
+      return;
+    }
 
     if (!email.trim() || !email.includes("@")) {
       setError("Please enter a valid email address.");
@@ -82,13 +91,15 @@ export default function AuthScreen() {
           </span>
         </div>
 
-        <h1 className="auth-title">{mode === "signin" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Create your account"}</h1>
+        <h1 className="auth-title">{totpPending ? "Check your authenticator" : mode === "signin" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Create your account"}</h1>
         <p className="auth-sub">
-          {mode === "signin"
-            ? "Sign in to view your training, nutrition and recovery."
-            : mode === "forgot"
-              ? "Enter your account email and we will send you a link to choose a new password."
-              : "Your workouts, meals and health data stay private to you."}
+          {totpPending
+            ? "Enter the 6-digit code from your authenticator app to finish signing in."
+            : mode === "signin"
+              ? "Sign in to view your training, nutrition and recovery."
+              : mode === "forgot"
+                ? "Enter your account email and we will send you a link to choose a new password."
+                : "Your workouts, meals and health data stay private to you."}
         </p>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -100,6 +111,24 @@ export default function AuthScreen() {
           )}
           {notice && <div className="info-note" role="status">{notice}</div>}
 
+          {totpPending ? (
+            <div className="form-group">
+              <label className="form-label" htmlFor="totp-code">Authentication code</label>
+              <div className="input-with-icon">
+                <Lock size={16} color="#64748b" />
+                <input
+                  id="totp-code"
+                  className="form-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                />
+              </div>
+            </div>
+          ) : (
           <div className="form-group">
             <label className="form-label" htmlFor="email">Email address</label>
             <div className="input-with-icon">
@@ -115,8 +144,9 @@ export default function AuthScreen() {
               />
             </div>
           </div>
+          )}
 
-          {mode !== "forgot" && (
+          {mode !== "forgot" && !totpPending && (
           <div className="form-group">
             <label className="form-label" htmlFor="password">Password</label>
             <div className="input-with-icon">
@@ -153,12 +183,12 @@ export default function AuthScreen() {
           )}
 
           <button className="btn auth-submit" type="submit" disabled={busy}>
-            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Create account"}
+            {busy ? "Please wait…" : totpPending ? "Verify and sign in" : mode === "signin" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Create account"}
             {!busy && <ArrowRight size={16} />}
           </button>
         </form>
 
-        {mode === "signin" && (
+        {mode === "signin" && !totpPending && (
           <div className="auth-switch">
             <button type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>
               Forgot password?
@@ -166,7 +196,15 @@ export default function AuthScreen() {
           </div>
         )}
 
-        {googleClientId && mode !== "forgot" && (
+        {totpPending && (
+          <div className="auth-switch">
+            <button type="button" onClick={() => { cancelTotp(); setTotpCode(""); }}>
+              Use a different account
+            </button>
+          </div>
+        )}
+
+        {googleClientId && mode !== "forgot" && !totpPending && (
           <button
             type="button"
             className="btn auth-submit"

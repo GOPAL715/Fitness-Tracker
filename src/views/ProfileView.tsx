@@ -27,8 +27,11 @@ import { SectionHeader, EmptyState } from "../components/ui";
 import { HealthIntegrationsPanel } from "../components/HealthIntegrationsPanel";
 import { useAuth } from "../lib/auth";
 import { apiData } from "../lib/api/dataAdapter";
-import { apiClient } from "../lib/api/apiClient";
-import { resendVerification } from "../lib/api/auth";
+import { apiClient, json } from "../lib/api/apiClient";
+import {
+  authError, changePassword, confirmTotp, disableTotp, listSessions, resendVerification,
+  revokeSession, setupTotp, type AuthSessionInfo,
+} from "../lib/api/auth";
 import { createCheckout } from "../lib/api/billingApi";
 
 type Props = {
@@ -160,7 +163,7 @@ export default function ProfileView({ profile, devices, notifications, onRefresh
 const [pushBusy, setPushBusy] = useState(false);
 /** Phase 18: the outcome of the last push action, in plain words, success or failure. */
 const [pushNotice, setPushNotice] = useState<string | null>(null);
-  const { session, user: authUser } = useAuth();
+  const { session, user: authUser, signOut } = useAuth();
   const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | null>(null);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -208,12 +211,13 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
     }
   }
 
+  const [deletePassword, setDeletePassword] = useState("");
   async function deleteMyAccount() {
     setAccountBusy("delete");
     setAccountError(null);
     setAccountNotice(null);
     try {
-      await apiClient("/me", { method: "DELETE" });
+      await apiClient("/me", { method: "DELETE", ...json({ password: deletePassword || undefined }) });
       if (onAccountDeleted) await onAccountDeleted();
       else window.location.assign("/");
     } catch {
@@ -236,6 +240,127 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setAccountBusy(null);
     }
   }
+
+  // Security: password change, two-factor authentication, and active sessions.
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const [securityBusy, setSecurityBusy] = useState<string | null>(null);
+  const [totpEnabledOverride, setTotpEnabledOverride] = useState<boolean | null>(null);
+  const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [totpUrl, setTotpUrl] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [disablePassword, setDisablePassword] = useState("");
+  const [disableCode, setDisableCode] = useState("");
+  const [sessions, setSessions] = useState<AuthSessionInfo[]>([]);
+  const totpEnabled = totpEnabledOverride ?? authUser?.totpEnabled ?? false;
+
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  async function loadSessions() {
+    try {
+      const rows = await listSessions();
+      setSessions(Array.isArray(rows) ? rows : []);
+    } catch {
+      setSessions([]);
+    }
+    setSessionsLoaded(true);
+  }
+
+  async function submitChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSecurityError(null);
+    setSecurityNotice(null);
+    if (newPassword.length < 8) {
+      setSecurityError("Your new password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setSecurityError("Those passwords do not match.");
+      return;
+    }
+    setSecurityBusy("password");
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setSecurityNotice("Password changed. Other sessions were signed out.");
+    } catch (err) {
+      setSecurityError(authError(err));
+    } finally {
+      setSecurityBusy(null);
+    }
+  }
+
+  async function startTotpSetup() {
+    setSecurityBusy("totp-setup");
+    setSecurityError(null);
+    setSecurityNotice(null);
+    try {
+      const setup = await setupTotp();
+      setTotpSecret(setup.secret);
+      setTotpUrl(setup.otpauthUrl);
+    } catch {
+      setSecurityError("Two-factor setup could not be started. Please try again.");
+    } finally {
+      setSecurityBusy(null);
+    }
+  }
+
+  async function confirmTotpSetup() {
+    setSecurityBusy("totp-confirm");
+    setSecurityError(null);
+    try {
+      await confirmTotp(totpCode.trim());
+      setTotpEnabledOverride(true);
+      setTotpSecret(null);
+      setTotpUrl(null);
+      setTotpCode("");
+      setSecurityNotice("Two-factor authentication is on. You will be asked for a code at sign-in.");
+    } catch {
+      setSecurityError("That authentication code is not correct. Try again.");
+    } finally {
+      setSecurityBusy(null);
+    }
+  }
+
+  async function disableTotpSubmit() {
+    setSecurityBusy("totp-disable");
+    setSecurityError(null);
+    setSecurityNotice(null);
+    try {
+      await disableTotp(disablePassword, disableCode.trim());
+      setTotpEnabledOverride(false);
+      setDisablePassword("");
+      setDisableCode("");
+      setSecurityNotice("Two-factor authentication is off.");
+    } catch (err) {
+      setSecurityError(authError(err).includes("not correct") ? "That authentication code is not correct. Try again." : authError(err));
+    } finally {
+      setSecurityBusy(null);
+    }
+  }
+
+  async function revokeOneSession(familyId: string, isCurrent: boolean) {
+    setSecurityBusy(`revoke-${familyId}`);
+    setSecurityError(null);
+    try {
+      await revokeSession(familyId);
+      if (isCurrent) {
+        await signOut?.();
+        return;
+      }
+      setSessions((rows) => rows.filter((r) => r.familyId !== familyId));
+      setSecurityNotice("That session was signed out.");
+    } catch {
+      setSecurityError("That session could not be signed out. Please try again.");
+    } finally {
+      setSecurityBusy(null);
+    }
+  }
+
   const [coachError, setCoachError] = useState<string | null>(null);
   /** Phase 20: a failed coach-message read, reported beside the messages rather than beside devices. */
   const [coachReadError, setCoachReadError] = useState<string | null>(null);
@@ -643,6 +768,17 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
             <span style={{ flex: 1 }}>
               This permanently deletes your account and all of its data. This cannot be undone.
             </span>
+            {authUser?.authProvider !== "google" && (
+              <input
+                type="password"
+                className="form-input"
+                aria-label="Current password"
+                placeholder="Current password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                style={{ maxWidth: 180 }}
+              />
+            )}
             <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(false)} disabled={accountBusy !== null}>
               Cancel
             </button>
@@ -656,6 +792,114 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
             </button>
           </div>
         )}
+      </div>
+
+      {/* Security: password change, two-factor authentication, active sessions */}
+      <div className="card">
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Security</div>
+        {securityNotice && <div className="info-note" role="status">{securityNotice}</div>}
+        {securityError && (
+          <div className="form-error" role="alert">
+            <AlertTriangle size={16} />
+            <span>{securityError}</span>
+          </div>
+        )}
+
+        <form onSubmit={(e) => void submitChangePassword(e)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="form-group">
+            <label className="form-label" htmlFor="current-password">Current password</label>
+            <input id="current-password" className="form-input" type="password" autoComplete="current-password"
+              value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="new-password">New password</label>
+            <input id="new-password" className="form-input" type="password" autoComplete="new-password"
+              placeholder="At least 8 characters"
+              value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="confirm-new-password">Confirm new password</label>
+            <input id="confirm-new-password" className="form-input" type="password" autoComplete="new-password"
+              value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+          </div>
+          <div>
+            <button className="btn btn-secondary btn-sm" type="submit" disabled={securityBusy !== null}>
+              {securityBusy === "password" ? "Changing…" : "Change password"}
+            </button>
+          </div>
+        </form>
+
+        <div style={{ borderTop: "1px solid rgba(148,163,184,0.15)", marginTop: 16, paddingTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 6 }}>Two-factor authentication</div>
+          <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+            {totpEnabled
+              ? "Two-factor authentication is on. Sign-in asks for a code from your authenticator app after your password."
+              : "Add an authenticator-app code as a second sign-in step."}
+          </p>
+          {!totpEnabled && !totpSecret && (
+            <button className="btn btn-secondary btn-sm" onClick={() => void startTotpSetup()} disabled={securityBusy !== null} style={{ marginTop: 8 }}>
+              {securityBusy === "totp-setup" ? "Preparing…" : "Set up two-factor authentication"}
+            </button>
+          )}
+          {totpSecret && (
+            <div style={{ marginTop: 10 }}>
+              <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+                Add this key to your authenticator app (or paste the setup link):
+              </p>
+              <p style={{ fontFamily: "monospace", fontSize: 13, color: "#f0f6fc", wordBreak: "break-all" }}>{totpSecret}</p>
+              <p style={{ fontFamily: "monospace", fontSize: 11, color: "#64748b", wordBreak: "break-all" }}>{totpUrl}</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                <input className="form-input" style={{ maxWidth: 180 }} aria-label="Authentication code"
+                  inputMode="numeric" placeholder="123456" value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)} />
+                <button className="btn btn-secondary btn-sm" onClick={() => void confirmTotpSetup()} disabled={securityBusy !== null}>
+                  {securityBusy === "totp-confirm" ? "Confirming…" : "Confirm and turn on"}
+                </button>
+              </div>
+            </div>
+          )}
+          {totpEnabled && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              <input className="form-input" style={{ maxWidth: 180 }} type="password" aria-label="Password to disable two-factor"
+                placeholder="Password" value={disablePassword} onChange={(e) => setDisablePassword(e.target.value)} />
+              <input className="form-input" style={{ maxWidth: 150 }} aria-label="Authentication code to disable"
+                inputMode="numeric" placeholder="Code" value={disableCode} onChange={(e) => setDisableCode(e.target.value)} />
+              <button className="btn btn-secondary btn-sm" onClick={() => void disableTotpSubmit()} disabled={securityBusy !== null}>
+                {securityBusy === "totp-disable" ? "Turning off…" : "Turn off two-factor"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div style={{ borderTop: "1px solid rgba(148,163,184,0.15)", marginTop: 16, paddingTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 6 }}>Active sessions</div>
+          {!sessionsLoaded ? (
+            <button className="btn btn-secondary btn-sm" onClick={() => void loadSessions()}>
+              Show active sessions
+            </button>
+          ) : sessions.length === 0 ? (
+            <p style={{ fontSize: 13, color: "#94a3b8" }}>No active sessions found.</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {sessions.map((s) => (
+                <div key={s.familyId} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 13, color: "#e2e8f0" }}>
+                    {s.userAgent || "Unknown device"}
+                    {s.current ? " (this device)" : ""}
+                    {s.lastUsedAt ? ` · last used ${s.lastUsedAt.slice(0, 16).replace("T", " ")}` : ""}
+                  </span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => void revokeOneSession(s.familyId, s.current)}
+                    disabled={securityBusy !== null}
+                  >
+                    {s.current ? "Sign out here" : "Revoke"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {billing?.enabled && (

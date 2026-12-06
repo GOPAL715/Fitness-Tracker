@@ -34,7 +34,7 @@ class AccountDeletionAcceptanceTest extends AbstractAcceptanceTest {
                         + "values (?,?,?,now(),60)",
                 workout, java.util.UUID.fromString(user.id()), "ToBeDeleted");
 
-        MvcResult result = call(user, delete("/api/v1/me"));
+        MvcResult result = call(user, delete("/api/v1/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"StrongPass123!\"}"));
         assertThat(result.getResponse().getStatus()).isIn(200, 204);
         assertThat(json(result).path("deleted").asBoolean()).isTrue();
 
@@ -52,7 +52,7 @@ class AccountDeletionAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=CAST(? as uuid)",
                 Integer.class, java.util.UUID.fromString(user.id()))).isPositive();
 
-        call(user, delete("/api/v1/me"));
+        call(user, delete("/api/v1/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"StrongPass123!\"}"));
 
         assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=CAST(? as uuid)",
                 Integer.class, java.util.UUID.fromString(user.id())))
@@ -70,7 +70,7 @@ class AccountDeletionAcceptanceTest extends AbstractAcceptanceTest {
         Session attacker = register("del-attacker-");
 
         // There is no endpoint that accepts a target user id, so this only deletes the caller.
-        call(attacker, delete("/api/v1/me"));
+        call(attacker, delete("/api/v1/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"StrongPass123!\"}"));
         assertThat(jdbc.queryForObject("select count(*) from workout_sessions where id=?", Integer.class, victimWorkout))
                 .as("the victim's data must survive another user's deletion").isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from app_users where id=CAST(? as uuid)",
@@ -81,7 +81,7 @@ class AccountDeletionAcceptanceTest extends AbstractAcceptanceTest {
     @DisplayName("Phase 16 deletion - deleting an already-deleted account is idempotent")
     void deletionIsIdempotent() throws Exception {
         Session user = register("del-idem-");
-        MvcResult first = call(user, delete("/api/v1/me"));
+        MvcResult first = call(user, delete("/api/v1/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"StrongPass123!\"}"));
         assertThat(json(first).path("deleted").asBoolean()).isTrue();
 
         // A second attempt is a safe no-op rather than an error or a crash.

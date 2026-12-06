@@ -58,6 +58,10 @@ public class AccountDeletionService {
             if (deleteStoredObject(user, String.valueOf(image.get("image_path")))) removed++;
             else failed++;
         }
+        String avatarKey = jdbc.query("select avatar_storage_key from app_users where id=CAST(? as uuid)",
+                (rs, n) -> rs.getString("avatar_storage_key"), user)
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        if (avatarKey != null && deleteStoredObject(user, avatarKey)) removed++;
 
         // Sessions are revoked before the user row goes away.
         int sessions = jdbc.update("delete from refresh_tokens where user_id=CAST(? as uuid)", user);

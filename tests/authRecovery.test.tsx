@@ -30,6 +30,10 @@ function stubAuthApi() {
     if (url.includes("/auth/forgot-password")) return { status: 200, body: { accepted: true } };
     if (url.includes("/auth/reset-password")) return { status: 200, body: { reset: true } };
     if (url.includes("/auth/verify-email")) return { status: 200, body: { verified: true } };
+    if (url.includes("/auth/login/totp")) {
+      return { status: 200, body: { access_token: "at2", refresh_token: "rt2", user: { id: "u1", email: "sam@example.test" } } };
+    }
+    if (url.includes("/auth/login")) return { status: 200, body: { requiresTotp: true, tempToken: "tmp123" } };
     if (url.includes("/auth/oauth/google")) {
       return {
         status: 200,
@@ -69,6 +73,30 @@ describe("forgot password", () => {
     const call = calls.find((c) => c.url.includes("/auth/forgot-password"));
     expect(call?.method).toBe("POST");
     expect(call?.body).toEqual({ email: "sam@example.test" });
+  });
+});
+
+describe("two-factor login", () => {
+  it("parks after the password and completes with the authenticator code", async () => {
+    stubAuthApi();
+    render(
+      <AuthProvider>
+        <AuthScreen />
+      </AuthProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "sam@example.test" } });
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: "StrongPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    const codeInput = await screen.findByLabelText(/authentication code/i);
+    fireEvent.change(codeInput, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /verify and sign in/i }));
+
+    await waitFor(() => expect(screen.queryByLabelText(/authentication code/i)).toBeNull());
+    const call = calls.find((c) => c.url.includes("/auth/login/totp"));
+    expect(call?.body).toEqual({ tempToken: "tmp123", code: "123456" });
+    expect(screen.getByLabelText(/email address/i)).toBeTruthy();
   });
 });
 

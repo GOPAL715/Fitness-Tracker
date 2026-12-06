@@ -53,6 +53,26 @@ public class AuthActionTokenService {
      * expired — raises the same {@link IllegalArgumentException} so callers cannot tell them apart.
      */
     public UUID consume(String rawToken, String purpose) {
+        TokenRow row = findValid(rawToken, purpose);
+        int spent = jdbc.update(
+                "update auth_action_tokens set used_at=? where id=? and used_at is null",
+                java.sql.Timestamp.from(Instant.now()), row.id());
+        if (spent != 1) {
+            throw new IllegalArgumentException("Invalid or expired token");
+        }
+        return row.userId();
+    }
+
+    /**
+     * Validates a token without spending it. For multi-step challenges (2FA login) where a
+     * wrong second factor must not burn the challenge: peek first, verify, then consume —
+     * the consume remains the atomic single-use gate.
+     */
+    public UUID peek(String rawToken, String purpose) {
+        return findValid(rawToken, purpose).userId();
+    }
+
+    private TokenRow findValid(String rawToken, String purpose) {
         if (rawToken == null || rawToken.isBlank()) {
             throw new IllegalArgumentException("Invalid or expired token");
         }
@@ -71,13 +91,7 @@ public class AuthActionTokenService {
         if (row.usedAt() != null || row.expiresAt().isBefore(Instant.now())) {
             throw new IllegalArgumentException("Invalid or expired token");
         }
-        int spent = jdbc.update(
-                "update auth_action_tokens set used_at=? where id=? and used_at is null",
-                java.sql.Timestamp.from(Instant.now()), row.id());
-        if (spent != 1) {
-            throw new IllegalArgumentException("Invalid or expired token");
-        }
-        return row.userId();
+        return row;
     }
 
     /** Spends every outstanding token for a user+purpose (e.g. when a newer one is issued). */
