@@ -43,6 +43,7 @@ app:
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:no-reply@fittrack.local}
+    log-links: ${MAIL_LOG_LINKS:false}
   frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
   oauth:
     google:
