@@ -234,7 +234,12 @@ export default function AuthScreen() {
         </div>
       </div>
 
-      <p className="auth-footnote">Your health data is protected and only visible to your account.</p>
+      <p className="auth-footnote">
+        Your health data is protected and only visible to your account.{" "}
+        <a href="/privacy" style={{ color: "#38bdf8" }}>Privacy Policy</a>
+        {" · "}
+        <a href="/terms" style={{ color: "#38bdf8" }}>Terms of Service</a>
+      </p>
     </div>
   );
 }

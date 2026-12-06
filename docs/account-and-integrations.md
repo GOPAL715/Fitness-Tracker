@@ -57,6 +57,23 @@ No secret belongs in `VITE_*` variables — Vite inlines those into the browser 
 lines. Set `FITTRACK_PUSH_ENABLED=true` plus the keys and `FITTRACK_VAPID_SUBJECT`;
 delivery also needs HTTPS and browser notification permission.
 
+## Native companion apps — decision (2026-12-07): NO-GO for now
+
+Android Health Connect and Apple Health companions are **deferred**, deliberately:
+
+- They are separate native codebases (Kotlin/Health Connect, Swift/HealthKit) with their own
+  toolchains, store accounts and review processes — none of which exists in this repo or this
+  environment (no Android SDK/Xcode, no Apple Developer account).
+- The server halves are done and contract-tested: device registration, record ingest
+  (`POST /health/devices/{id}/records`: steps, active calories, weight, body fat for Health
+  Connect), timezone handling and sync. A future companion app only has to implement that
+  contract; nothing server-side is waiting on it.
+- Fitbit (implemented) covers the "automatic sync" need for users who have one; manual entry
+  remains the universal fallback.
+
+Revisit when there is a funded separate project for the companion apps. Until then the
+integrations catalogue keeps describing them honestly as needing a mobile app.
+
 ## Not implementable inside this repo (external prerequisites)
 
 | Feature | Blocker |

@@ -53,6 +53,8 @@ app:
     client-id: ${FITBIT_CLIENT_ID:}
     client-secret: ${FITBIT_CLIENT_SECRET:}
   billing:
+    free-scan-limit-per-day: ${FREE_SCAN_LIMIT_PER_DAY:5}
+    free-coach-limit-per-day: ${FREE_COACH_LIMIT_PER_DAY:5}
     stripe:
       secret-key: ${STRIPE_SECRET_KEY:}
       price-id: ${STRIPE_PRICE_ID:}

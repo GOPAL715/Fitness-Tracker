@@ -289,8 +289,10 @@ frontend type-check + tests + build on every push.
 
 ## 14. Deployment
 
-Build with `npm run build` and serve `dist/`. The app is a static SPA; ensure unknown routes fall
-back to `index.html` (`dist/_redirects` is included for that).
+Build with `npm run build` and serve `dist/`. The app is a static SPA; unknown routes fall back to
+`index.html` (`public/_redirects`, plus `vercel.json` rewrites for Vercel). For the supported
+Vercel (frontend) + Render (backend/Postgres) deployment, see
+[docs/DEPLOYMENT_VERCEL_RENDER.md](docs/DEPLOYMENT_VERCEL_RENDER.md).
 
 ## 15. Troubleshooting
 
@@ -360,4 +362,4 @@ parent/child writes atomic; a few workflows still make multiple requests.
 **Every mutation refetches everything.** `useAppData.reload()` re-reads all 20 queries after any change.
 Simple and always correct, but more work than a targeted refresh.
 
-**Bundle size.** The main JS chunk is about 572 kB before gzip. Route-level code splitting would help.
+**Bundle size.** The main JS chunk is about 450 kB before gzip (~120 kB gzipped). Route-level code splitting would help further.

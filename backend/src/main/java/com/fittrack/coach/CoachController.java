@@ -55,16 +55,18 @@ public class CoachController {
     private final AiProvider provider;
     private final AiUsageService usage;
     private final IdempotencyService idempotency;
+    private final com.fittrack.billing.EntitlementService entitlements;
 
     public CoachController(CoachContextService contextService, CoachPromptBuilder prompts,
             CoachInsightParser parser, AiProvider provider, AiUsageService usage,
-            IdempotencyService idempotency) {
+            IdempotencyService idempotency, com.fittrack.billing.EntitlementService entitlements) {
         this.contextService = contextService;
         this.prompts = prompts;
         this.parser = parser;
         this.provider = provider;
         this.usage = usage;
         this.idempotency = idempotency;
+        this.entitlements = entitlements;
     }
 
     @PostMapping("/insights")
@@ -84,6 +86,7 @@ public class CoachController {
         if (!CoachDtos.ALLOWED_WINDOW_DAYS.contains(window)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "window_days must be 7, 30 or 90");
         }
+        entitlements.assertCoachAllowed(user);
 
         // Replay protection. The key is claimed atomically, so two concurrent duplicates cannot both
         // reach the provider: exactly one insert wins the row and the loser is refused even while

@@ -34,10 +34,13 @@ public class ScannerService {
     private final AiProvider ai;
     private final AiUsageService usage;
     private final NutritionCalculator nutrition;
+    private final com.fittrack.billing.EntitlementService entitlements;
 
     public ScannerService(JdbcTemplate jdbc, PrivateObjectStorage storage, AiProvider ai,
-                          AiUsageService usage, NutritionCalculator nutrition) {
+                          AiUsageService usage, NutritionCalculator nutrition,
+                          com.fittrack.billing.EntitlementService entitlements) {
         this.jdbc = jdbc; this.storage = storage; this.ai = ai; this.usage = usage; this.nutrition = nutrition;
+        this.entitlements = entitlements;
     }
 
     @Transactional
@@ -51,6 +54,7 @@ public class ScannerService {
         try { bytes = file.getBytes(); } catch (Exception e) { throw bad("Image could not be read"); }
         String detected = detect(bytes);
         if (detected == null || !detected.equals(declared)) throw bad("File content does not match its declared image type");
+        entitlements.assertScanAllowed(user);
         StoredObject stored;
         try { stored = storage.put(user.toString(), new ByteArrayInputStream(bytes), detected); }
         catch (Exception e) { throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Image could not be stored", e); }
