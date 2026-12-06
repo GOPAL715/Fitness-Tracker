@@ -134,3 +134,32 @@ describe("TemplatesView atomic edit", () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 });
+
+describe("TemplatesView duplicate", () => {
+  it("duplicates in one composite request that carries the exercises", async () => {
+    stubFetch(200);
+    const { onRefresh } = renderTemplates();
+
+    fireEvent.click(screen.getByRole("button", { name: /duplicate template/i }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].url).toContain("/workout-templates/complete");
+    expect(calls[0].body.template.name).toBe("Push Day (copy)");
+    expect(calls[0].body.template.favorite).toBe(false);
+    expect(calls[0].body.exercises).toHaveLength(1);
+    expect(calls[0].body.exercises[0].exercise_id).toBe("e1");
+    expect(calls[0].body.exercises[0].target_reps).toBe("8-12");
+    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+  });
+
+  it("reports a rejected duplicate instead of leaving an empty copy behind", async () => {
+    stubFetch(404);
+    const { onRefresh } = renderTemplates();
+
+    fireEvent.click(screen.getByRole("button", { name: /duplicate template/i }));
+
+    await screen.findByText("That template could not be duplicated.");
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+});

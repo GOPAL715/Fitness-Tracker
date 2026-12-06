@@ -21,6 +21,8 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<TemplateWithItems | null>(null);
+  /** List-level failures (duplicate), shown outside the editor modal which owns `error`. */
+  const [listError, setListError] = useState<string | null>(null);
 
   const [form, setForm] = useState({ name: "", description: "", workout_type: "Strength", estimated_minutes: 45 });
   const [picked, setPicked] = useState<{ exercise: Exercise; target_sets: number; target_reps: string }[]>([]);
@@ -90,26 +92,30 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
   }
 
   async function duplicate(t: TemplateWithItems) {
-    const { data: created } = await apiData
-      .from("workout_templates")
-      .insert({
-        name: `${t.name} (copy)`,
-        description: t.description,
-        workout_type: t.workout_type,
-        estimated_minutes: t.estimated_minutes,
-      })
-      .select("id")
-      .maybeSingle();
-    if (!created) return;
-    const rows = t.items.map((i, idx) => ({
-      template_id: created.id,
-      exercise_id: i.exercise_id,
-      order_index: idx,
-      target_sets: i.target_sets,
-      target_reps: i.target_reps,
-      target_weight: i.target_weight,
-    }));
-    if (rows.length) await apiData.from("workout_template_exercises").insert(rows);
+    // One atomic composite request, exactly like saveTemplate: the old two-step version created
+    // the template, then posted its exercises to a collection the API does not accept writes on —
+    // and ignored the failure, so the "copy" silently had no exercises at all.
+    try {
+      await completeWorkoutTemplate({
+        template: {
+          name: `${t.name} (copy)`,
+          description: t.description,
+          workout_type: t.workout_type,
+          estimated_minutes: t.estimated_minutes,
+          favorite: false,
+        },
+        exercises: t.items.map((i, idx) => ({
+          exercise_id: i.exercise_id,
+          order_index: idx,
+          target_sets: i.target_sets,
+          target_reps: i.target_reps,
+          target_weight: i.target_weight ?? null,
+        })),
+      });
+    } catch {
+      setListError("That template could not be duplicated.");
+      return;
+    }
     onRefresh();
   }
 
@@ -132,6 +138,8 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
           <Plus size={16} /> New template
         </button>
       </div>
+
+      {listError && <div className="form-error" role="alert"><span>{listError}</span></div>}
 
       {templates.length === 0 ? (
         <div className="card">

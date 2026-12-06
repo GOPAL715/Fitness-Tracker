@@ -27,6 +27,8 @@ import { SectionHeader, EmptyState } from "../components/ui";
 import { HealthIntegrationsPanel } from "../components/HealthIntegrationsPanel";
 import { useAuth } from "../lib/auth";
 import { apiData } from "../lib/api/dataAdapter";
+import { apiClient } from "../lib/api/apiClient";
+import { resendVerification } from "../lib/api/auth";
 
 type Props = {
   profile: Profile | null;
@@ -40,6 +42,8 @@ type Props = {
    * the link rather than offering a dead button.
    */
   onOpenNotificationSettings?: () => void;
+  /** Called after the account is deleted (App wires sign-out). */
+  onAccountDeleted?: () => void | Promise<unknown>;
 };
 
 const kindIcon = {
@@ -145,7 +149,7 @@ export function validateForm(form: ProfileForm): string | null {
   return null;
 }
 
-export default function ProfileView({ profile, devices, notifications, onRefresh, onOpenNotificationSettings }: Props) {
+export default function ProfileView({ profile, devices, notifications, onRefresh, onOpenNotificationSettings, onAccountDeleted }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -153,7 +157,61 @@ export default function ProfileView({ profile, devices, notifications, onRefresh
 const [pushBusy, setPushBusy] = useState(false);
 /** Phase 18: the outcome of the last push action, in plain words, success or failure. */
 const [pushNotice, setPushNotice] = useState<string | null>(null);
-  const { session } = useAuth();
+  const { session, user: authUser } = useAuth();
+  const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | null>(null);
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  async function exportMyData() {
+    setAccountBusy("export");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      const data = await apiClient<unknown>("/me/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "ai-fittrack-export.json";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setAccountNotice("Your data export has downloaded.");
+    } catch {
+      setAccountError("Your data export could not be prepared. Please try again.");
+    } finally {
+      setAccountBusy(null);
+    }
+  }
+
+  async function deleteMyAccount() {
+    setAccountBusy("delete");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      await apiClient("/me", { method: "DELETE" });
+      if (onAccountDeleted) await onAccountDeleted();
+      else window.location.assign("/");
+    } catch {
+      setAccountError("Your account could not be deleted. Please try again.");
+      setAccountBusy(null);
+      setShowDeleteConfirm(false);
+    }
+  }
+
+  async function resendVerificationEmail() {
+    setAccountBusy("verify");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      await resendVerification();
+      setAccountNotice("A new verification link is on its way to your email.");
+    } catch {
+      setAccountError("The verification email could not be sent. Please try again.");
+    } finally {
+      setAccountBusy(null);
+    }
+  }
   const [coachError, setCoachError] = useState<string | null>(null);
   /** Phase 20: a failed coach-message read, reported beside the messages rather than beside devices. */
   const [coachReadError, setCoachReadError] = useState<string | null>(null);
@@ -511,6 +569,67 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
                 </div>
               </button>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* Account: email verification, data export, and account deletion */}
+      <div className="card">
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Account</div>
+
+        {authUser && authUser.emailVerified === false && (
+          <div className="info-note" role="status" style={{ marginBottom: 12 }}>
+            <span>Your email is not verified yet. </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void resendVerificationEmail()}
+              disabled={accountBusy !== null}
+            >
+              {accountBusy === "verify" ? "Sending…" : "Resend verification email"}
+            </button>
+          </div>
+        )}
+
+        {accountNotice && <div className="info-note" role="status">{accountNotice}</div>}
+        {accountError && (
+          <div className="form-error" role="alert">
+            <AlertTriangle size={16} />
+            <span>{accountError}</span>
+          </div>
+        )}
+
+        <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+          Download everything AI FitTrack holds about you, or permanently delete your account and all of its data.
+        </p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+          <button className="btn btn-secondary btn-sm" onClick={() => void exportMyData()} disabled={accountBusy !== null}>
+            {accountBusy === "export" ? "Preparing…" : "Export my data"}
+          </button>
+          {!showDeleteConfirm && (
+            <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(true)} disabled={accountBusy !== null}>
+              Delete account
+            </button>
+          )}
+        </div>
+
+        {showDeleteConfirm && (
+          <div className="form-error" role="alert" style={{ marginTop: 12 }}>
+            <AlertTriangle size={16} />
+            <span style={{ flex: 1 }}>
+              This permanently deletes your account and all of its data. This cannot be undone.
+            </span>
+            <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(false)} disabled={accountBusy !== null}>
+              Cancel
+            </button>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() => void deleteMyAccount()}
+              disabled={accountBusy !== null}
+              style={{ color: "#fca5a5", borderColor: "#fca5a5" }}
+            >
+              {accountBusy === "delete" ? "Deleting…" : "Delete my account"}
+            </button>
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, Bell, Dumbbell, TrendingUp, Utensils, Target, Repeat, User, CalendarDays, Sparkles,
+  Activity, Bell, Dumbbell, TrendingUp, Utensils, Target, Repeat, User, CalendarDays, Sparkles, Shield,
 } from "lucide-react";
 
 export type Tab =
@@ -13,7 +13,8 @@ export type Tab =
   | "reminders"
   | "coach"
   | "calendar"
-  | "profile";
+  | "profile"
+  | "admin";
 
 export type TabDefinition = {
   id: Tab;
@@ -34,6 +35,8 @@ export const TABS: TabDefinition[] = [
   { id: "coach", label: "Coach", icon: Sparkles },
   { id: "calendar", label: "History", icon: CalendarDays },
   { id: "profile", label: "Profile", icon: User },
+  // Rendered only for deployment admins (see AppShell's isAdmin filter); the server re-checks.
+  { id: "admin", label: "Admin", icon: Shield },
 ];
 
 export const DEFAULT_TAB: Tab = "today";

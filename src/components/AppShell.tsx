@@ -42,6 +42,8 @@ type AppShellProps = {
   onSignOut: () => void;
   /** Offline / sync indicator state, rendered in the header. */
   syncStatus?: SyncStatus;
+  /** Shows the Admin tab. The server is the real gate; this only hides the entry point. */
+  isAdmin?: boolean;
   children: React.ReactNode;
 };
 
@@ -74,8 +76,10 @@ export function AppShell({
   email,
   onSignOut,
   syncStatus,
+  isAdmin = false,
   children,
 }: AppShellProps) {
+  const visibleTabs = TABS.filter((t) => t.id !== "admin" || isAdmin);
   return (
     <div className="app">
       <header className="header">
@@ -89,7 +93,7 @@ export function AppShell({
         </div>
 
         <nav className="nav">
-          {TABS.map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               onClick={() => onSelectTab(t.id)}
@@ -120,7 +124,7 @@ export function AppShell({
 
       {menuOpen && (
         <div className="mobile-nav">
-          {TABS.map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               onClick={() => onSelectTab(t.id)}

@@ -1,6 +1,6 @@
 import { apiClient, json, setAuthTokens, getRefreshToken, ApiError } from "./apiClient";
 
-export type AuthUser = { id: string; email: string; enabled?: boolean; [key: string]: unknown };
+export type AuthUser = { id: string; email: string; enabled?: boolean; emailVerified?: boolean; roles?: string[]; [key: string]: unknown };
 export type AuthSession = { accessToken: string; refreshToken?: string | null; user: AuthUser };
 type AuthResponse = { access_token: string; refresh_token: string; expires_at?: string; token_type?: string; user?: AuthUser };
 
@@ -12,12 +12,51 @@ export async function login(email: string, password: string) { const value = awa
 export async function refresh(refreshToken: string) { return apiClient<AuthResponse>("/auth/refresh", { method: "POST", ...json({ refreshToken }) }); }
 export async function me(): Promise<AuthUser> { return apiClient<AuthUser>("/auth/me"); }
 export async function logout() { const currentRefreshToken = getRefreshToken(); try { await apiClient<void>("/auth/logout", { method: "POST", ...json({ refreshToken: currentRefreshToken }) }); } finally { setAuthTokens(null, null); } }
+/** Enumeration-safe: the server answers the same whether or not the email has an account. */
+export async function requestPasswordReset(email: string) {
+  return apiClient<{ accepted: boolean }>("/auth/forgot-password", { method: "POST", ...json({ email }) });
+}
+export async function resetPassword(token: string, password: string) {
+  return apiClient<{ reset: boolean }>("/auth/reset-password", { method: "POST", ...json({ token, password }) });
+}
+export async function verifyEmailToken(token: string) {
+  return apiClient<{ verified: boolean }>("/auth/verify-email", { method: "POST", ...json({ token }) });
+}
+export async function resendVerification() {
+  return apiClient<{ sent: boolean }>("/auth/resend-verification", { method: "POST", ...json({}) });
+}
+export type GoogleConfig = { enabled: boolean; clientId: string };
+export async function getGoogleConfig(): Promise<GoogleConfig> {
+  return apiClient<GoogleConfig>("/auth/oauth/google/config");
+}
+export async function loginWithGoogle(code: string, redirectUri: string) {
+  const value = await apiClient<AuthResponse>("/auth/oauth/google", { method: "POST", ...json({ code, redirectUri }) });
+  const result = session(value);
+  setAuthTokens(result.accessToken, result.refreshToken);
+  return result;
+}
+/** The Google consent URL. The matching redirect URI must be registered in the Google console. */
+export function googleSignInUrl(clientId: string): string {
+  const redirectUri = `${window.location.origin}/auth/callback`;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: "openid email profile",
+    access_type: "online",
+    prompt: "select_account",
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+export function googleRedirectUri(): string {
+  return `${window.location.origin}/auth/callback`;
+}
 export function authError(error: unknown): string {
   const message = error instanceof ApiError ? error.message : (error as Error)?.message ?? "";
   const m = message.toLowerCase();
   if (m.includes("invalid") || m.includes("credentials") || m.includes("unauthorized")) return "That email or password is not correct.";
   if (m.includes("already") || m.includes("exists")) return "An account already exists with that email. Try signing in instead.";
-  if (m.includes("password")) return "Your password must be at least 6 characters.";
+  if (m.includes("password")) return "Your password must be at least 8 characters.";
   if (m.includes("email")) return "Please enter a valid email address.";
   if (!message || m.includes("network") || m.includes("fetch") || m.includes("reach")) return "We could not reach the server. Check your connection and try again.";
   return "Something went wrong. Please try again.";

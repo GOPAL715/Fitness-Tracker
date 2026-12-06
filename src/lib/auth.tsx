@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authError, login as apiLogin, logout as apiLogout, me, register as apiRegister, type AuthSession, type AuthUser } from "./api/auth";
+import { authError, login as apiLogin, loginWithGoogle as apiGoogleLogin, logout as apiLogout, me, register as apiRegister, type AuthSession, type AuthUser } from "./api/auth";
 import { getAccessToken, setUnauthorizedHandler } from "./api/client";
-type AuthState = { session: AuthSession | null; user: AuthUser | null; loading: boolean; signIn: (email: string, password: string) => Promise<{ error: string | null }>; signUp: (email: string, password: string) => Promise<{ error: string | null }>; signOut: () => Promise<void> };
+type AuthState = { session: AuthSession | null; user: AuthUser | null; loading: boolean; signIn: (email: string, password: string) => Promise<{ error: string | null }>; signUp: (email: string, password: string) => Promise<{ error: string | null }>; signInWithGoogleCode: (code: string, redirectUri: string) => Promise<{ error: string | null }>; signOut: () => Promise<void> };
 const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
  const [session,setSession]=useState<AuthSession|null>(null); const [loading,setLoading]=useState(true);
@@ -17,7 +17,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  },[]);
  async function result(action:()=>Promise<AuthSession>){try{setSession(await action());return{error:null}}catch(e){return{error:authError(e)}}}
  const signIn=(email:string,password:string)=>result(()=>apiLogin(email,password)); const signUp=(email:string,password:string)=>result(()=>apiRegister(email,password));
- async function signOut(){await apiLogout();setSession(null)} return <AuthContext.Provider value={{session,user:session?.user??null,loading,signIn,signUp,signOut}}>{children}</AuthContext.Provider>;
+ const signInWithGoogleCode=(code:string,redirectUri:string)=>result(()=>apiGoogleLogin(code,redirectUri));
+ async function signOut(){await apiLogout();setSession(null)} return <AuthContext.Provider value={{session,user:session?.user??null,loading,signIn,signUp,signInWithGoogleCode,signOut}}>{children}</AuthContext.Provider>;
 }
 export function useAuth():AuthState{const ctx=useContext(AuthContext);if(!ctx)throw new Error("useAuth must be used inside AuthProvider");return ctx}
 

@@ -21,6 +21,9 @@ import ReminderDetailView from "./views/ReminderDetailView";
 import RemindersView from "./views/RemindersView";
 import ReminderFormModal from "./views/ReminderFormModal";
 import SessionLogger from "./views/SessionLogger";
+import AdminView from "./views/AdminView";
+import { GoogleCallbackScreen, PasswordResetScreen, VerifyEmailScreen } from "./views/AuthTokenScreens";
+import { getAdminAccess } from "./lib/api/adminApi";
 import type { Reminder } from "./lib/api/reminderApi";
 
 /**
@@ -70,6 +73,21 @@ export default function App() {
   // live instead of leaving them as inert placeholders.
   const [quickLogOpen, setQuickLogOpen] = useState(false);
 
+  // Deployment admins get an extra tab. The probe is a 403 for everyone else; the server
+  // re-checks on every admin read regardless of what this flag says.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!user) {
+      setIsAdmin(false);
+      return;
+    }
+    let active = true;
+    getAdminAccess()
+      .then(() => { if (active) setIsAdmin(true); })
+      .catch(() => { if (active) setIsAdmin(false); });
+    return () => { active = false; };
+  }, [user]);
+
   useEffect(() => {
     const sync = () => setReminderId(reminderIdFromLocation());
     window.addEventListener("focus", sync);
@@ -113,6 +131,16 @@ export default function App() {
     setMenuOpen(false);
   }
 
+  // Emailed-link and OAuth-return screens own the URL before the auth gate: a signed-out user
+  // following a reset/verify link (or returning from Google) must land on the action screen,
+  // not bounced to a sign-in form that discards the token/code.
+  const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  if (path.startsWith("/reset-password")) return <PasswordResetScreen />;
+  if (path.startsWith("/verify-email")) return <VerifyEmailScreen />;
+  if (path.startsWith("/auth/callback")) {
+    return <GoogleCallbackScreen onDone={() => window.location.replace("/")} />;
+  }
+
   if (authLoading) return <LoadingScreen message="Starting AI FitTrack…" />;
   if (!user) return <AuthScreen />;
 
@@ -129,6 +157,7 @@ export default function App() {
         email={user.email}
         onSignOut={signOut}
         syncStatus={app.refreshing ? { ...sync.status, state: "syncing" } : sync.status}
+        isAdmin={isAdmin}
       >
         <ReminderDetailView id={reminderId} onBack={leaveReminder} onEdit={setEditingReminder} />
         {editingReminder && (
@@ -159,6 +188,7 @@ export default function App() {
       email={user.email}
       onSignOut={signOut}
       syncStatus={app.refreshing ? { ...sync.status, state: "syncing" } : sync.status}
+      isAdmin={isAdmin}
     >
       {tab === "today" && (
         <TodayView
@@ -240,12 +270,15 @@ export default function App() {
           notifications={app.notifications}
           onRefresh={app.reload}
           onOpenNotificationSettings={() => setShowNotificationSettings(true)}
+          onAccountDeleted={signOut}
         />
       )}
 
       {tab === "profile" && showNotificationSettings && (
         <NotificationSettingsView onBack={() => setShowNotificationSettings(false)} />
       )}
+
+      {tab === "admin" && isAdmin && <AdminView />}
 
       {/* The dashboard's quick-log actions open the same structured logger the Workouts tab uses.
           Saved and queued sessions both reload so the dashboard streak, weekly progress and session

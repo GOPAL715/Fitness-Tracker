@@ -1,10 +1,22 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Mail, Lock, AlertTriangle, ArrowRight } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { getGoogleConfig, googleSignInUrl, requestPasswordReset } from "../lib/api/auth";
 
 export default function AuthScreen() {
   const { signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+
+  // Google sign-in is offered only when the deployment has it configured; a failed probe
+  // (older server, network error) simply leaves the button hidden.
+  useEffect(() => {
+    let active = true;
+    getGoogleConfig()
+      .then((config) => { if (active && config.enabled && config.clientId) setGoogleClientId(config.clientId); })
+      .catch(() => { /* hidden */ });
+    return () => { active = false; };
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -21,8 +33,20 @@ export default function AuthScreen() {
       setError("Please enter a valid email address.");
       return;
     }
-    if (password.length < 6) {
-      setError("Your password must be at least 6 characters.");
+    if (mode === "forgot") {
+      setBusy(true);
+      try {
+        await requestPasswordReset(email.trim());
+        setNotice("If an account exists for that email, a password reset link is on its way. Check your inbox (and spam folder).");
+      } catch {
+        setNotice("If an account exists for that email, a password reset link is on its way. Check your inbox (and spam folder).");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (password.length < 8) {
+      setError("Your password must be at least 8 characters.");
       return;
     }
     if (mode === "signup" && password !== confirm) {
@@ -58,11 +82,13 @@ export default function AuthScreen() {
           </span>
         </div>
 
-        <h1 className="auth-title">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
+        <h1 className="auth-title">{mode === "signin" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Create your account"}</h1>
         <p className="auth-sub">
           {mode === "signin"
             ? "Sign in to view your training, nutrition and recovery."
-            : "Your workouts, meals and health data stay private to you."}
+            : mode === "forgot"
+              ? "Enter your account email and we will send you a link to choose a new password."
+              : "Your workouts, meals and health data stay private to you."}
         </p>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -90,6 +116,7 @@ export default function AuthScreen() {
             </div>
           </div>
 
+          {mode !== "forgot" && (
           <div className="form-group">
             <label className="form-label" htmlFor="password">Password</label>
             <div className="input-with-icon">
@@ -99,12 +126,13 @@ export default function AuthScreen() {
                 className="form-input"
                 type="password"
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
           </div>
+          )}
 
           {mode === "signup" && (
             <div className="form-group">
@@ -125,10 +153,29 @@ export default function AuthScreen() {
           )}
 
           <button className="btn auth-submit" type="submit" disabled={busy}>
-            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Create account"}
             {!busy && <ArrowRight size={16} />}
           </button>
         </form>
+
+        {mode === "signin" && (
+          <div className="auth-switch">
+            <button type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>
+              Forgot password?
+            </button>
+          </div>
+        )}
+
+        {googleClientId && mode !== "forgot" && (
+          <button
+            type="button"
+            className="btn auth-submit"
+            style={{ marginTop: 10 }}
+            onClick={() => { window.location.assign(googleSignInUrl(googleClientId)); }}
+          >
+            Continue with Google
+          </button>
+        )}
 
         <div className="auth-switch">
           {mode === "signin" ? (
