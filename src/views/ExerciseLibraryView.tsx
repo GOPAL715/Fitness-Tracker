@@ -124,6 +124,17 @@ export function ExerciseLibraryView({ exercises }: Props) {
               {selected.is_compound && <span className="badge badge-done">Compound</span>}
             </div>
 
+            {selected.video_url && (
+              <div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>Demo</div>
+                {/.(mp4|webm|mov)(\?|$)/i.test(selected.video_url) ? (
+                  <video controls src={selected.video_url} style={{ width: "100%", borderRadius: 10 }} />
+                ) : (
+                  <img src={selected.video_url} alt={`${selected.name} demo`} style={{ width: "100%", borderRadius: 10 }} />
+                )}
+              </div>
+            )}
+
             <div>
               <div className="stat-label" style={{ marginBottom: 6 }}>How to perform it</div>
               <p style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.6, margin: 0 }}>

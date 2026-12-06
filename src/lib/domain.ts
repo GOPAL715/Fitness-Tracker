@@ -15,6 +15,8 @@ export type Profile = {
   protein_target_g: number;
   water_target_oz: number;
   target_weight_lb: number;
+  units?: string;
+  leaderboard_opt_in?: boolean;
 };
 
 export type DailyMetric = {

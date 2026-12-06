@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   TrendingUp,
   Trophy,
@@ -31,6 +31,11 @@ import {
   type SessionWithDetail,
 } from "../lib/workoutMetrics";
 import { computeGoalProgress } from "./GoalsView";
+import { apiClient } from "../lib/api/apiClient";
+import {
+  distanceUnit, formatLength, formatWeight, fromDisplayLength, fromDisplayWeight, lengthUnit,
+  normalizeUnits, toDisplayDistance, toDisplayLength, toDisplayWeight, weightUnit,
+} from "../lib/units";
 
 /** The API returns null for an unmeasured value; never let it become NaN or "null" on screen. */
 const num = (v: number | null | undefined) =>
@@ -44,11 +49,21 @@ type Props = {
   sessions: SessionWithDetail[];
   goals: Goal[];
   onRefresh: () => void;
+  units?: string;
 };
 
 type ChartKind = "readiness" | "sleep" | "steps" | "hrv";
 
-export default function ProgressView({ metrics, workouts, records, body, sessions, goals, onRefresh }: Props) {
+export default function ProgressView({ metrics, workouts, records, body, sessions, goals, onRefresh, units: unitsProp }: Props) {
+  const units = normalizeUnits(unitsProp);
+  const [leaderboard, setLeaderboard] = useState<{ name: string; sessions: number; minutes: number }[]>([]);
+  useEffect(() => {
+    let active = true;
+    apiClient<unknown>("/leaderboard/weekly")
+      .then((rows) => { if (active && Array.isArray(rows)) setLeaderboard(rows as typeof leaderboard); })
+      .catch(() => { /* opt-in surface: absence is fine */ });
+    return () => { active = false; };
+  }, []);
   const [chartKind, setChartKind] = useState<ChartKind>("readiness");
 
   /*
@@ -143,7 +158,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
   }
 
   const monthlyReview = buildMonthlyReview(metrics, workouts, records, weightChange);
-  const volumeSeries = weeklyVolumeSeries(sessions);
+  const volumeSeries = weeklyVolumeSeries(sessions).map((b) => ({ ...b, value: toDisplayWeight(b.value, units) }));
   const distribution = muscleDistribution(sessions);
   const lagging = underTrainedMuscles(distribution);
   const activeGoals = goals.filter((g) => g.status === "active");
@@ -314,7 +329,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
             message="Log a workout with sets and weights to see your weekly volume build up."
           />
         ) : (
-          <BarChart data={volumeSeries} color="#4ade80" unit=" lb" />
+          <BarChart data={volumeSeries} color="#4ade80" unit={` ${weightUnit(units)}`} />
         )}
       </div>
 
@@ -485,10 +500,10 @@ export default function ProgressView({ metrics, workouts, records, body, session
             <div className="grid-4" style={{ marginBottom: 16 }}>
               <div>
                 <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
-                  {latestBody.weight_lb} <span className="stat-unit">lb</span>
+                  {formatWeight(latestBody.weight_lb, units)} <span className="stat-unit">{weightUnit(units)}</span>
                 </div>
                 <span className="stat-meta">
-                  {weightChange === 0 ? "Unchanged" : `${weightChange > 0 ? "+" : ""}${weightChange} lb since start`}
+                  {weightChange === 0 ? "Unchanged" : `${weightChange > 0 ? "+" : weightChange < 0 ? "-" : ""}${formatWeight(Math.abs(weightChange), units)} ${weightUnit(units)} since start`}
                 </span>
               </div>
               <div>
@@ -499,13 +514,13 @@ export default function ProgressView({ metrics, workouts, records, body, session
               </div>
               <div>
                 <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
-                  {latestBody.waist_in} <span className="stat-unit">in</span>
+                  {formatLength(latestBody.waist_in, units)} <span className="stat-unit">{lengthUnit(units)}</span>
                 </div>
                 <span className="stat-meta">Waist</span>
               </div>
               <div>
                 <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
-                  {latestBody.arm_in} <span className="stat-unit">in</span>
+                  {formatLength(latestBody.arm_in, units)} <span className="stat-unit">{lengthUnit(units)}</span>
                 </div>
                 <span className="stat-meta">Arm</span>
               </div>
@@ -525,9 +540,27 @@ export default function ProgressView({ metrics, workouts, records, body, session
             <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Distance covered</span>
           </div>
           <div style={{ fontSize: 28, fontWeight: 800, color: "#f0f6fc" }}>
-            {round(totalDistance, 1)} <span className="stat-unit">miles</span>
+            {toDisplayDistance(totalDistance, units)} <span className="stat-unit">{distanceUnit(units)}</span>
           </div>
           <span className="stat-meta">Built up across {workouts.filter((w) => w.distance_miles).length} sessions</span>
+        </div>
+      )}
+
+      {leaderboard.length > 0 && (
+        <div className="card">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <Trophy size={18} color="#fbbf24" />
+            <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Weekly leaderboard</span>
+          </div>
+          <p className="stat-meta" style={{ margin: "0 0 10px" }}>Opt-in only — who chose to show this week’s training.</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {leaderboard.map((row, i) => (
+              <div key={`${row.name}-${i}`} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                <span style={{ color: "#e2e8f0" }}>{i + 1}. {row.name}</span>
+                <span className="stat-meta">{row.sessions} sessions · {row.minutes} min</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -541,8 +574,8 @@ export default function ProgressView({ metrics, workouts, records, body, session
             )}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Weight (lb)</label>
-                <input className="form-input" type="number" step="0.1" value={form.weight_lb} onChange={(e) => setForm({ ...form, weight_lb: Number(e.target.value) })} />
+                <label className="form-label">Weight ({weightUnit(units)})</label>
+                <input className="form-input" type="number" step="0.1" value={toDisplayWeight(form.weight_lb, units)} onChange={(e) => setForm({ ...form, weight_lb: fromDisplayWeight(Number(e.target.value), units) })} />
               </div>
               <div className="form-group">
                 <label className="form-label">Body fat (%)</label>
@@ -551,22 +584,22 @@ export default function ProgressView({ metrics, workouts, records, body, session
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Waist (in)</label>
-                <input className="form-input" type="number" step="0.1" value={form.waist_in} onChange={(e) => setForm({ ...form, waist_in: Number(e.target.value) })} />
+                <label className="form-label">Waist ({lengthUnit(units)})</label>
+                <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.waist_in, units)} onChange={(e) => setForm({ ...form, waist_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Chest (in)</label>
-                <input className="form-input" type="number" step="0.1" value={form.chest_in} onChange={(e) => setForm({ ...form, chest_in: Number(e.target.value) })} />
+                <label className="form-label">Chest ({lengthUnit(units)})</label>
+                <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.chest_in, units)} onChange={(e) => setForm({ ...form, chest_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Arm (in)</label>
-                <input className="form-input" type="number" step="0.1" value={form.arm_in} onChange={(e) => setForm({ ...form, arm_in: Number(e.target.value) })} />
+                <label className="form-label">Arm ({lengthUnit(units)})</label>
+                <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.arm_in, units)} onChange={(e) => setForm({ ...form, arm_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Thigh (in)</label>
-                <input className="form-input" type="number" step="0.1" value={form.thigh_in} onChange={(e) => setForm({ ...form, thigh_in: Number(e.target.value) })} />
+                <label className="form-label">Thigh ({lengthUnit(units)})</label>
+                <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.thigh_in, units)} onChange={(e) => setForm({ ...form, thigh_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>

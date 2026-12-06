@@ -43,3 +43,13 @@ export const saveNotificationPreferences = (preferences: NotificationPreferences
     method: "PUT",
     ...json(preferences),
   });
+
+/** Weekly summary email opt-in (separate endpoint, saved immediately). */
+export const getWeeklyDigest = () =>
+  apiClient<{ enabled: boolean }>("/notification-preferences/weekly-digest");
+
+export const setWeeklyDigest = (enabled: boolean) =>
+  apiClient<{ enabled: boolean }>("/notification-preferences/weekly-digest", {
+    method: "PUT",
+    ...json({ enabled }),
+  });

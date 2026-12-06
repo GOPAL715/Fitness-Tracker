@@ -250,6 +250,7 @@ export default function App() {
           sessions={app.sessions}
           goals={app.goals}
           onRefresh={app.reload}
+          units={app.profile?.units}
         />
       )}
 

@@ -95,6 +95,8 @@ describe("Profile save: request shape", () => {
       protein_target_g: 150,
       water_target_oz: 100,
       target_weight_lb: 175,
+      units: "imperial",
+      leaderboard_opt_in: false,
     });
   });
 

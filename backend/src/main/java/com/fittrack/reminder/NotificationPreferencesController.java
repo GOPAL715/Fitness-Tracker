@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -30,9 +31,34 @@ import java.util.UUID;
 public class NotificationPreferencesController {
 
     private final NotificationPreferencesService preferences;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public NotificationPreferencesController(NotificationPreferencesService preferences) {
+    public NotificationPreferencesController(NotificationPreferencesService preferences,
+                                             org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.preferences = preferences;
+        this.jdbc = jdbc;
+    }
+
+    /** The weekly digest opt-in (separate from reminder delivery preferences). */
+    @GetMapping("/weekly-digest")
+    public Map<String, Object> weeklyDigest(@AuthenticationPrincipal String principal) {
+        List<Boolean> rows = jdbc.query(
+                "select weekly_digest_enabled from user_notification_preferences where user_id=CAST(? AS uuid)",
+                (rs, n) -> rs.getBoolean("weekly_digest_enabled"), uuid(principal).toString());
+        return Map.of("enabled", !rows.isEmpty() && Boolean.TRUE.equals(rows.get(0)));
+    }
+
+    @PutMapping("/weekly-digest")
+    public Map<String, Object> setWeeklyDigest(@RequestBody Map<String, Object> body,
+                                               @AuthenticationPrincipal String principal) {
+        Object raw = body == null ? null : body.get("enabled");
+        if (!(raw instanceof Boolean enabled)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled must be true or false");
+        }
+        jdbc.update("insert into user_notification_preferences(user_id, weekly_digest_enabled) values (CAST(? AS uuid),?) "
+                        + "on conflict (user_id) do update set weekly_digest_enabled=excluded.weekly_digest_enabled, updated_at=now()",
+                uuid(principal).toString(), enabled);
+        return Map.of("enabled", enabled);
     }
 
     /**

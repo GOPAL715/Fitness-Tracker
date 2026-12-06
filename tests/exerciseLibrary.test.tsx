@@ -203,4 +203,14 @@ describe("Exercise library details", () => {
     fireEvent.click(within(modal).getByText("Close"));
     expect(screen.queryByText("Brace, then press.")).toBeNull();
   });
+
+  it("shows demo media when the catalog carries a video URL", () => {
+    renderLibrary([exercise({ id: "e9", name: "Deadlift", video_url: "https://example.test/deadlift.mp4" })]);
+    fireEvent.click(within(results()).getByText("Deadlift"));
+
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+    const video = modal.querySelector("video");
+    expect(video).toBeTruthy();
+    expect(video?.getAttribute("src")).toBe("https://example.test/deadlift.mp4");
+  });
 });

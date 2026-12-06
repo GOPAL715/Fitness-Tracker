@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, BadgeCheck, Bell, Camera, DollarSign, Dumbbell, RefreshCw, Sparkles, Users, Utensils } from "lucide-react";
 import { SectionHeader, StatTile } from "../components/ui";
-import { getAdminOverview, listAdminUsers, type AdminOverview, type AdminUser } from "../lib/api/adminApi";
+import {
+  deleteAdminUser, downloadAdminBackup, getAdminOverview, listAdminUsers, updateAdminUser,
+  type AdminOverview, type AdminUser,
+} from "../lib/api/adminApi";
 
 /**
  * Deployment administration: aggregate counts and the account list.
@@ -14,6 +17,38 @@ export default function AdminView() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  async function act(user: AdminUser, work: () => Promise<unknown>) {
+    setBusyId(user.id);
+    setError(null);
+    try {
+      await work();
+      setConfirmDeleteId(null);
+      await load();
+    } catch {
+      setError("That admin action could not be completed. Nothing was changed for this account.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function downloadBackup() {
+    setError(null);
+    try {
+      const data = await downloadAdminBackup();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "ai-fittrack-backup.json";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("The backup could not be prepared. Please try again.");
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,9 +71,12 @@ export default function AdminView() {
   return (
     <div className="flex-col">
       <SectionHeader title="Admin" subtitle="Deployment-wide accounts and usage" />
-      <div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button className="btn btn-secondary btn-sm" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={14} /> Refresh
+        </button>
+        <button className="btn btn-secondary btn-sm" onClick={() => void downloadBackup()}>
+          Download backup (JSON)
         </button>
       </div>
 
@@ -76,8 +114,11 @@ export default function AdminView() {
                   <th style={{ padding: "6px 8px" }}>Email</th>
                   <th style={{ padding: "6px 8px" }}>Verified</th>
                   <th style={{ padding: "6px 8px" }}>Enabled</th>
+                  <th style={{ padding: "6px 8px" }}>Plan</th>
+                  <th style={{ padding: "6px 8px" }}>Admin</th>
                   <th style={{ padding: "6px 8px" }}>Sessions</th>
                   <th style={{ padding: "6px 8px" }}>Meals</th>
+                  <th style={{ padding: "6px 8px" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -86,8 +127,43 @@ export default function AdminView() {
                     <td style={{ padding: "6px 8px" }}>{user.email}</td>
                     <td style={{ padding: "6px 8px" }}>{user.emailVerified ? "Yes" : "No"}</td>
                     <td style={{ padding: "6px 8px" }}>{user.enabled ? "Yes" : "No"}</td>
+                    <td style={{ padding: "6px 8px" }}>{user.plan ?? "free"}</td>
+                    <td style={{ padding: "6px 8px" }}>{user.admin ? "Yes" : "No"}</td>
                     <td style={{ padding: "6px 8px" }}>{user.workoutSessions}</td>
                     <td style={{ padding: "6px 8px" }}>{user.meals}</td>
+                    <td style={{ padding: "6px 8px" }}>
+                      {confirmDeleteId === user.id ? (
+                        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                          <span style={{ color: "#fca5a5" }}>Delete this account?</span>
+                          <button className="btn btn-secondary btn-sm" disabled={busyId !== null}
+                            onClick={() => void act(user, () => deleteAdminUser(user.id))}>
+                            Confirm delete
+                          </button>
+                          <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteId(null)}>
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                          <button className="btn btn-secondary btn-sm" disabled={busyId !== null}
+                            onClick={() => void act(user, () => updateAdminUser(user.id, { enabled: !user.enabled }))}>
+                            {user.enabled ? "Disable" : "Enable"}
+                          </button>
+                          <button className="btn btn-secondary btn-sm" disabled={busyId !== null}
+                            onClick={() => void act(user, () => updateAdminUser(user.id, { admin: !user.admin }))}>
+                            {user.admin ? "Remove admin" : "Make admin"}
+                          </button>
+                          <button className="btn btn-secondary btn-sm" disabled={busyId !== null}
+                            onClick={() => void act(user, () => updateAdminUser(user.id, { plan: user.plan === "pro" ? "free" : "pro" }))}>
+                            {user.plan === "pro" ? "Set Free" : "Set Pro"}
+                          </button>
+                          <button className="btn btn-secondary btn-sm" disabled={busyId !== null}
+                            onClick={() => setConfirmDeleteId(user.id)}>
+                            Delete
+                          </button>
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

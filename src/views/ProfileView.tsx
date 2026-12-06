@@ -33,6 +33,7 @@ import {
   revokeSession, setupTotp, type AuthSessionInfo,
 } from "../lib/api/auth";
 import { createCheckout } from "../lib/api/billingApi";
+import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
 
 type Props = {
   profile: Profile | null;
@@ -74,6 +75,8 @@ type ProfileForm = {
   protein_target_g: number;
   water_target_oz: number;
   target_weight_lb: number;
+  units: string;
+  leaderboard_opt_in: boolean;
 };
 
 /**
@@ -97,6 +100,8 @@ export function profileToForm(profile: Profile | null): ProfileForm {
     protein_target_g: profile?.protein_target_g ?? 150,
     water_target_oz: profile?.water_target_oz ?? 100,
     target_weight_lb: profile?.target_weight_lb ?? 175,
+    units: profile?.units ?? "imperial",
+    leaderboard_opt_in: profile?.leaderboard_opt_in ?? false,
   };
 }
 
@@ -113,8 +118,8 @@ const NUMERIC_FIELDS = [
 ] as const;
 
 /** The exact PUT body, matching the backend's writable column set. */
-export function formToPayload(form: ProfileForm): Record<string, string | number> {
-  const payload: Record<string, string | number> = { ...form };
+export function formToPayload(form: ProfileForm): Record<string, string | number | boolean> {
+  const payload: Record<string, string | number | boolean> = { ...form };
   for (const field of NUMERIC_FIELDS) payload[field] = Number(form[field]);
   return payload;
 }
@@ -627,8 +632,32 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               <input id="profile-water_target_oz" className="form-input" type="number" step="5" value={form.water_target_oz} onChange={(e) => edit("water_target_oz", Number(e.target.value))} />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-target_weight_lb">Target weight (lb)</label>
-              <input id="profile-target_weight_lb" className="form-input" type="number" step="1" value={form.target_weight_lb} onChange={(e) => edit("target_weight_lb", Number(e.target.value))} />
+              <label className="form-label" htmlFor="profile-target_weight_lb">Target weight ({weightUnit(normalizeUnits(form.units))})</label>
+              <input id="profile-target_weight_lb" className="form-input" type="number" step="1"
+                value={toDisplayWeight(form.target_weight_lb, normalizeUnits(form.units))}
+                onChange={(e) => edit("target_weight_lb", fromDisplayWeight(Number(e.target.value), normalizeUnits(form.units)))} />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="profile-units">Units</label>
+              <select id="profile-units" className="form-select" value={normalizeUnits(form.units)} onChange={(e) => edit("units", e.target.value)}>
+                <option value="imperial">Imperial (lb / in / miles)</option>
+                <option value="metric">Metric (kg / cm / km)</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="profile-leaderboard">Weekly leaderboard</label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#cbd5e1" }}>
+                <input
+                  id="profile-leaderboard"
+                  type="checkbox"
+                  checked={form.leaderboard_opt_in}
+                  onChange={(e) => edit("leaderboard_opt_in", e.target.checked)}
+                />
+                Show me on the weekly leaderboard
+              </label>
             </div>
           </div>
 

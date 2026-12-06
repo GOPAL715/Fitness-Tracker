@@ -13,8 +13,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * Admin panel backend: only a configured admin email (or an ADMIN role row) may read
@@ -29,6 +31,28 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "app.admin-emails=boss@example.test"
 })
 class AdminAcceptanceTest extends AbstractAcceptanceTest {
+
+    /** The configured boss, registered once across the class (the DB is shared): login after first create. */
+    private Session bossSession() throws Exception {
+        MvcResult login = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(
+                                Map.of("email", "boss@example.test", "password", "StrongPass123!"))))
+                .andReturn();
+        if (login.getResponse().getStatus() == 200) {
+            JsonNode body = json(login);
+            return new Session(body.path("user").path("id").asText(),
+                    body.path("access_token").asText(), body.path("refresh_token").asText(null));
+        }
+        return registerWithEmail("boss@example.test");
+    }
+
+    private MvcResult putJson(Session session, String path, Map<String, Object> body) throws Exception {
+        return mvc.perform(put(path).header("Authorization", "Bearer " + session.access())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(body)))
+                .andReturn();
+    }
 
     private Session registerWithEmail(String email) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/auth/register")
@@ -80,5 +104,46 @@ class AdminAcceptanceTest extends AbstractAcceptanceTest {
             }
         }
         assertThat(foundBoss).isTrue();
+    }
+
+    @Test
+    @DisplayName("admin writes: disable blocks login, grant elevates, plan overrides, delete removes, backup exports")
+    void adminWriteActions() throws Exception {
+        Session boss = bossSession();
+        Session plain = register("admin-write-");
+        String plainEmail = jdbc.queryForObject("select email from app_users where id=CAST(? AS uuid)",
+                String.class, java.util.UUID.fromString(plain.id()));
+
+        // Disable → login refused with a clear reason; re-enable → login works again.
+        assertStatus(putJson(boss, "/api/v1/admin/users/" + plain.id(), Map.of("enabled", false)), 200);
+        MvcResult blocked = mvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(
+                        Map.of("email", plainEmail, "password", "StrongPass123!")))).andReturn();
+        assertThat(blocked.getResponse().getStatus()).isEqualTo(400);
+        assertThat(blocked.getResponse().getContentAsString()).contains("disabled");
+        assertStatus(putJson(boss, "/api/v1/admin/users/" + plain.id(), Map.of("enabled", true)), 200);
+
+        // Grant admin → the granted user passes the admin gate; plan override mirrors to the row.
+        assertStatus(putJson(boss, "/api/v1/admin/users/" + plain.id(), Map.of("admin", true, "plan", "pro")), 200);
+        assertStatus(getAs(plain, "/api/v1/admin/access"), 200);
+        assertThat(jdbc.queryForObject("select plan from app_users where id=CAST(? AS uuid)",
+                String.class, java.util.UUID.fromString(plain.id()))).isEqualTo("pro");
+
+        // Self-lockout guards.
+        assertStatus(putJson(boss, "/api/v1/admin/users/" + boss.id(), Map.of("enabled", false)), 400);
+        assertStatus(putJson(boss, "/api/v1/admin/users/" + boss.id(), Map.of("admin", false)), 400);
+
+        // Backup contains every account export and no credential material.
+        MvcResult backup = getAs(boss, "/api/v1/admin/backup");
+        assertStatus(backup, 200);
+        assertThat(backup.getResponse().getContentAsString())
+                .contains("boss@example.test").doesNotContain("password_hash");
+
+        // Delete removes the account entirely.
+        Session doomed = register("admin-doomed-");
+        assertStatus(call(boss, delete("/api/v1/admin/users/" + doomed.id())), 200);
+        assertThat(jdbc.queryForObject("select count(*) from app_users where id=CAST(? AS uuid)",
+                Integer.class, java.util.UUID.fromString(doomed.id()))).isZero();
     }
 }

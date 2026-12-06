@@ -3,7 +3,9 @@ import { Check, Moon, Save, ShieldAlert } from "lucide-react";
 
 import {
   getNotificationPreferences,
+  getWeeklyDigest,
   saveNotificationPreferences,
+  setWeeklyDigest,
   type NotificationPreferences,
 } from "../lib/api/notificationPreferencesApi";
 
@@ -57,6 +59,22 @@ export function NotificationPreferencesPanel() {
   const [form, setForm] = useState<NotificationPreferences>(defaults);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [digestEnabled, setDigestEnabled] = useState<boolean | null>(null);
+  const [digestBusy, setDigestBusy] = useState(false);
+  const [digestError, setDigestError] = useState<string | null>(null);
+
+  async function onToggleDigest(value: boolean) {
+    setDigestBusy(true);
+    setDigestError(null);
+    try {
+      const result = await setWeeklyDigest(value);
+      setDigestEnabled(result.enabled);
+    } catch {
+      setDigestError("The weekly summary setting could not be saved.");
+    } finally {
+      setDigestBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     setStatus({ kind: "loading" });
@@ -65,6 +83,12 @@ export function NotificationPreferencesPanel() {
       setForm(loaded);
       setDirty(false);
       setStatus({ kind: "ready", message: null, error: null });
+      try {
+        const digest = await getWeeklyDigest();
+        setDigestEnabled(digest.enabled);
+      } catch {
+        setDigestEnabled(null);
+      }
     } catch {
       setStatus({ kind: "ready", message: null,
         error: "Could not load your notification preferences. Nothing was changed." });
@@ -114,6 +138,7 @@ export function NotificationPreferencesPanel() {
   }
 
   return (
+    <>
     <div className="card" style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
         <Moon size={18} color="#4ade80" />
@@ -173,6 +198,27 @@ export function NotificationPreferencesPanel() {
         )}
       </div>
     </div>
+
+    {digestEnabled !== null && (
+      <div className="card" style={{ marginBottom: 12 }}>
+        <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "#f0f6fc" }}>Weekly summary email</h3>
+        <p className="stat-meta" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
+          One email each Monday with last week's workouts, steps, sleep and habit check-ins.
+          Only sent when you turn this on, and only when this deployment has mail configured.
+        </p>
+        <Toggle
+          label="Weekly summary email"
+          hint="Saved immediately, separate from the preferences above."
+          checked={digestEnabled}
+          disabled={digestBusy}
+          onChange={(value) => void onToggleDigest(value)}
+        />
+        {digestError && (
+          <p role="status" style={{ fontSize: 13, color: "#f87171", margin: "12px 0 0" }}>{digestError}</p>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 
