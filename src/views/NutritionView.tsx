@@ -4,7 +4,8 @@ import {
   Camera, Search, X, Check, AlertTriangle,
 } from "lucide-react";
 import { apiData, MEAL_TYPES, type Meal, type Profile, type DailyMetric } from "../lib/api/dataAdapter";
-import { completeMeal } from "../lib/api/nutritionApi";
+import { completeMeal, lookupBarcode } from "../lib/api/nutritionApi";
+import { BarcodeScanner } from "./BarcodeScanner";
 import type { Food, MealItem } from "../lib/types";
 import { macroTotals } from "../lib/insights";
 import { calculateNutrition, sumNutrition } from "../lib/nutrition";
@@ -39,6 +40,10 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   const [foodPickerOpen, setFoodPickerOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<number | null>(null);
   const [foodSearch, setFoodSearch] = useState("");
+  const [barcodeCode, setBarcodeCode] = useState("");
+  const [barcodeError, setBarcodeError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [canScan] = useState(() => typeof window !== "undefined" && "BarcodeDetector" in window);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +96,23 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     setPickerTarget(null);
     setFoodPickerOpen(false);
     setFoodSearch("");
+  }
+
+  async function lookupBarcodeCode(code: string) {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    setBarcodeError(null);
+    try {
+      const food = await lookupBarcode<Food>(trimmed);
+      if (food && food.id) {
+        addDraft(food);
+        setBarcodeCode("");
+      } else {
+        setBarcodeError("No food found for that barcode.");
+      }
+    } catch {
+      setBarcodeError("No food found for that barcode. Check the digits and try again.");
+    }
   }
 
   function setGrams(key: string, grams: number) {
@@ -401,6 +423,33 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                       <X size={16} color="#94a3b8" />
                     </button>
                   </div>
+                  <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                    <input
+                      className="form-input"
+                      style={{ flex: 1 }}
+                      placeholder="Barcode (e.g. 012345678905)"
+                      aria-label="Barcode"
+                      inputMode="numeric"
+                      value={barcodeCode}
+                      onChange={(e) => setBarcodeCode(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") void lookupBarcodeCode(barcodeCode); }}
+                    />
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void lookupBarcodeCode(barcodeCode)}>
+                      Look up
+                    </button>
+                    {canScan && (
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScanning((v) => !v)}>
+                        {scanning ? "Stop scan" : "Scan"}
+                      </button>
+                    )}
+                  </div>
+                  {barcodeError && <p className="form-error" role="alert"><span>{barcodeError}</span></p>}
+                  {scanning && (
+                    <BarcodeScanner
+                      onDetected={(code) => { setScanning(false); setBarcodeCode(code); void lookupBarcodeCode(code); }}
+                      onClose={() => setScanning(false)}
+                    />
+                  )}
                   <div style={{ position: "relative", marginBottom: 12 }}>
                     <Search size={16} color="#64748b" style={{ position: "absolute", left: 12, top: 12 }} />
                     <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search the nutrition database" value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />

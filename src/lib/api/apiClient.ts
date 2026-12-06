@@ -57,3 +57,21 @@ export async function apiClient<T = unknown>(path: string, options: RequestInit 
 
 export const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
 
+/** Fetches a binary payload (e.g. the caller's avatar) with the same auth/refresh rules. */
+export async function apiClientBlob(path: string): Promise<Blob> {
+  const headers = new Headers();
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, { headers });
+  } catch {
+    throw new ApiError(0, "Unable to reach the server. Check your connection and try again.");
+  }
+  if (response.status === 401 && await refreshSession()) {
+    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+    response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, { headers });
+  }
+  if (!response.ok) throw new ApiError(response.status, "The request failed.");
+  return response.blob();
+}
+

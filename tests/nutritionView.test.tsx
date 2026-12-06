@@ -194,3 +194,33 @@ describe("deleting a meal", () => {
   });
 });
 
+describe("barcode lookup", () => {
+  it("adds the catalog food a barcode resolves to", async () => {
+    stubFetch((url) => url.includes("/foods/barcode/012345678905")
+      ? { status: 200, body: { ...food, barcode: "012345678905" } }
+      : { status: 200, body: {} });
+    renderNutrition();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /manual entry/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /add food/i }));
+    fireEvent.change(screen.getByLabelText(/barcode/i), { target: { value: "012345678905" } });
+    fireEvent.click(screen.getByRole("button", { name: /look up/i }));
+
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/foods/barcode/012345678905"))).toBe(true));
+    // Picker closes with the food drafted into the meal being composed.
+    expect(await screen.findByText("Cooked white rice")).toBeTruthy();
+  });
+
+  it("reports an unknown barcode without drafting anything", async () => {
+    stubFetch(() => ({ status: 404, body: { message: "No food found for that barcode" } }));
+    renderNutrition();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /manual entry/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /add food/i }));
+    fireEvent.change(screen.getByLabelText(/barcode/i), { target: { value: "999999999999" } });
+    fireEvent.click(screen.getByRole("button", { name: /look up/i }));
+
+    expect(await screen.findByText(/No food found for that barcode/)).toBeTruthy();
+  });
+});
+

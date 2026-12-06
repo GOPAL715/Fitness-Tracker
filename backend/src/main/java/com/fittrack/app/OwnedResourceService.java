@@ -74,7 +74,7 @@ public class OwnedResourceService {
     private static Spec child(String table, Scope scope, String cols) { return new Spec(table, scope, columns(cols), false); }
     /** Readable and deletable through the generic API, but never writable. */
     private static Spec readOnly(String table, String cols) { return new Spec(table, Scope.SERVER_OWNED, columns(cols), false); }
-    private static Spec profile() { return new Spec("fitness_profile", Scope.USER, columns("display_name,goal,fitness_level,equipment,limitations,activity_target,weekly_minutes,sleep_target_hours,step_target,calorie_target,protein_target_g,water_target_oz,target_weight_lb"), true); }
+    private static Spec profile() { return new Spec("fitness_profile", Scope.USER, columns("display_name,goal,fitness_level,equipment,limitations,activity_target,weekly_minutes,sleep_target_hours,step_target,calorie_target,protein_target_g,water_target_oz,target_weight_lb,units,leaderboard_opt_in"), true); }
 
     /**
      * Child scopes whose table also stores {@code user_id} on the child row.
@@ -223,8 +223,8 @@ public class OwnedResourceService {
                 columns("next_occurrence_at,delivery_status"))),
         Map.entry("health-devices", owned("health_devices", "device_name,device_type,status,last_sync")),
         Map.entry("coach-notifications", owned("coach_notifications", "title,message,kind,is_read")),
-        Map.entry("exercises", catalog("exercises", "name,description,muscle_group,secondary_muscles,equipment,difficulty,instructions,is_compound")),
-        Map.entry("foods", catalog("foods", "name,category,serving_size,serving_unit,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source")),
+        Map.entry("exercises", catalog("exercises", "name,description,muscle_group,secondary_muscles,equipment,difficulty,instructions,is_compound,video_url")),
+        Map.entry("foods", catalog("foods", "name,category,serving_size,serving_unit,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,barcode")),
         Map.entry("workout-exercises", child("workout_exercises", Scope.WORKOUT_EXERCISE, "workout_session_id,exercise_id,order_index,notes")),
         Map.entry("exercise-sets", child("exercise_sets", Scope.EXERCISE_SET, "workout_exercise_id,set_number,reps,weight,weight_unit,duration_seconds,distance,distance_unit,rpe,completed")),
         Map.entry("workout-template-exercises", child("workout_template_exercises", Scope.TEMPLATE_EXERCISE, "template_id,exercise_id,order_index,target_sets,target_reps,target_weight")),

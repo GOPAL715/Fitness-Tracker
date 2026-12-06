@@ -10,6 +10,8 @@ export type Exercise = {
   difficulty: string;
   instructions: string;
   is_compound: boolean;
+  /** Optional demo media URL (video file or GIF) when the catalog carries one. */
+  video_url?: string | null;
 };
 
 export type WorkoutSession = {
@@ -98,6 +100,7 @@ export type Food = {
   sugar_g: number;
   sodium_mg: number;
   source: string;
+  barcode?: string | null;
 };
 
 export type MealItem = {

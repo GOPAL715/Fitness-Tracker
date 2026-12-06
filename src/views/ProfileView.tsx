@@ -27,7 +27,7 @@ import { SectionHeader, EmptyState } from "../components/ui";
 import { HealthIntegrationsPanel } from "../components/HealthIntegrationsPanel";
 import { useAuth } from "../lib/auth";
 import { apiData } from "../lib/api/dataAdapter";
-import { apiClient, json } from "../lib/api/apiClient";
+import { apiClient, apiClientBlob, json } from "../lib/api/apiClient";
 import {
   authError, changePassword, confirmTotp, disableTotp, listSessions, resendVerification,
   revokeSession, setupTotp, type AuthSessionInfo,
@@ -164,7 +164,71 @@ const [pushBusy, setPushBusy] = useState(false);
 /** Phase 18: the outcome of the last push action, in plain words, success or failure. */
 const [pushNotice, setPushNotice] = useState<string | null>(null);
   const { session, user: authUser, signOut } = useAuth();
-  const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | null>(null);
+  const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | "avatar" | "import" | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authUser?.hasAvatar) return;
+    let active = true;
+    apiClientBlob("/me/avatar")
+      .then((blob) => { if (active) setAvatarUrl(URL.createObjectURL(blob)); })
+      .catch(() => { /* no preview; initials placeholder stays */ });
+    return () => { active = false; };
+  }, [authUser?.hasAvatar]);
+
+  async function uploadAvatar(file: File) {
+    setAccountBusy("avatar");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      await apiClient("/me/avatar", { method: "PUT", body: form });
+      setAvatarUrl(URL.createObjectURL(file));
+      setAccountNotice("Your avatar has been updated.");
+    } catch {
+      setAccountError("That image could not be used as an avatar (images up to 2 MB).");
+    } finally {
+      setAccountBusy(null);
+    }
+  }
+
+  async function removeAvatar() {
+    setAccountBusy("avatar");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      await apiClient("/me/avatar", { method: "DELETE" });
+      if (avatarUrl) URL.revokeObjectURL(avatarUrl);
+      setAvatarUrl(null);
+      setAccountNotice("Your avatar was removed.");
+    } catch {
+      setAccountError("Your avatar could not be removed. Please try again.");
+    } finally {
+      setAccountBusy(null);
+    }
+  }
+
+  async function importMetricsCsv(file: File) {
+    setAccountBusy("import");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const result = await apiClient<{ imported: number; skipped: number; errors?: { row: number; message: string }[] }>(
+        "/me/import/metrics", { method: "POST", body: form });
+      const firstError = result.errors?.[0];
+      setAccountNotice(
+        `Imported ${result.imported} day(s), skipped ${result.skipped}.` +
+        (firstError ? ` First problem (row ${firstError.row}): ${firstError.message}` : ""));
+      onRefresh();
+    } catch {
+      setAccountError("That CSV could not be imported. Check the header row and try again.");
+    } finally {
+      setAccountBusy(null);
+    }
+  }
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -726,6 +790,37 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       <div className="card">
         <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Account</div>
 
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="Your avatar" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }} />
+          ) : (
+            <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#1e293b", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontWeight: 700 }}>
+              {(authUser?.email?.[0] ?? "?").toUpperCase()}
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+              {accountBusy === "avatar" ? "Uploading…" : "Upload avatar"}
+              <input
+                type="file"
+                accept="image/*"
+                aria-label="Upload avatar"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadAvatar(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {avatarUrl && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void removeAvatar()} disabled={accountBusy !== null}>
+                Remove avatar
+              </button>
+            )}
+          </div>
+        </div>
+
         {authUser && authUser.emailVerified === false && (
           <div className="info-note" role="status" style={{ marginBottom: 12 }}>
             <span>Your email is not verified yet. </span>
@@ -760,6 +855,26 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               Delete account
             </button>
           )}
+        </div>
+
+        <div style={{ marginTop: 14 }}>
+          <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+            {accountBusy === "import" ? "Importing…" : "Import daily metrics (CSV)"}
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Import metrics CSV"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void importMetricsCsv(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <p style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>
+            Columns: metric_date, steps, sleep_hours, water_oz, calories_burned, resting_heart_rate, hrv, active_minutes
+          </p>
         </div>
 
         {showDeleteConfirm && (

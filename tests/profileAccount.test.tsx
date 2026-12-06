@@ -49,7 +49,8 @@ function stubFetch() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    let body: unknown;
+    try { body = init?.body ? JSON.parse(String(init.body)) : undefined; } catch { body = undefined; }
     calls.push({ url, method });
     richCalls.push({ url, method, body });
     let payload: unknown = {};
@@ -59,6 +60,8 @@ function stubFetch() {
         { familyId: "f1", userAgent: "ThisBrowser", current: true, lastUsedAt: "2026-12-06T10:00:00Z" },
         { familyId: "f2", userAgent: "PhoneAgent", current: false, lastUsedAt: "2026-12-05T10:00:00Z" },
       ];
+    } else if (url.includes("/me/import/metrics")) {
+      payload = { imported: 2, skipped: 1, errors: [{ row: 3, message: "metric_date is not a date" }] };
     } else if (url.includes("/auth/2fa/setup")) {
       payload = { secret: "JBSWY3DPEHPK3PXP", otpauthUrl: "otpauth://totp/AI%20FitTrack:sam%40example.test?secret=JBSWY3DPEHPK3PXP" };
     }
@@ -149,6 +152,30 @@ describe("ProfileView account", () => {
         value: originalLocation,
       });
     }
+  });
+});
+
+describe("ProfileView avatar and CSV import", () => {
+  it("uploads an avatar image", async () => {
+    stubFetch();
+    renderProfile();
+
+    const input = screen.getByLabelText(/upload avatar/i);
+    fireEvent.change(input, { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+
+    await screen.findByText(/avatar has been updated/i);
+    expect(richCalls.some((c) => c.method === "PUT" && c.url.includes("/me/avatar"))).toBe(true);
+  });
+
+  it("imports daily metrics CSV and reports counts and the first row problem", async () => {
+    stubFetch();
+    renderProfile();
+
+    const input = screen.getByLabelText(/import metrics csv/i);
+    fireEvent.change(input, { target: { files: [new File(["metric_date,steps\n2026-12-01,9000"], "m.csv", { type: "text/csv" })] } });
+
+    await screen.findByText(/Imported 2 day\(s\), skipped 1/);
+    expect(richCalls.some((c) => c.method === "POST" && c.url.includes("/me/import/metrics"))).toBe(true);
   });
 });
 
