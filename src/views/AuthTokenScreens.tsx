@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Activity, AlertTriangle, Check, Lock } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { googleRedirectUri, resetPassword, verifyEmailToken } from "../lib/api/auth";
+import { completeFitbitConnect, syncFitbit } from "../lib/api/healthIntegrationsApi";
 
 /**
  * Full-page screens reached by emailed links and the Google OAuth return.
@@ -174,6 +175,48 @@ export function VerifyEmailScreen() {
           </div>
           <button className="btn auth-submit" type="button" onClick={goHome}>
             Go to AI FitTrack
+          </button>
+        </>
+      )}
+    </ScreenShell>
+  );
+}
+
+export function FitbitCallbackScreen({ onDone }: { onDone: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const attempted = useRef(false);
+
+  useEffect(() => {
+    if (attempted.current) return;
+    attempted.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const state = params.get("state");
+    if (!code || !state) {
+      setError("Fitbit sign-in was cancelled or did not return the expected parameters.");
+      return;
+    }
+    const redirectUri = `${window.location.origin}/health/fitbit/callback`;
+    completeFitbitConnect(code, state, redirectUri)
+      .then(async () => {
+        // First sync right away so the panel shows real data, then back to the app.
+        try { await syncFitbit(); } catch { /* connected is enough; the panel Sync button retries */ }
+        onDone();
+      })
+      .catch(() => setError("Fitbit could not be connected. Please try again from your profile."));
+  }, [onDone]);
+
+  return (
+    <ScreenShell title="Connecting Fitbit">
+      {!error && <div className="info-note" role="status">Connecting your Fitbit account and syncing recent activity…</div>}
+      {error && (
+        <>
+          <div className="form-error" role="alert">
+            <AlertTriangle size={16} />
+            <span>{error}</span>
+          </div>
+          <button className="btn auth-submit" type="button" onClick={goHome}>
+            Back to AI FitTrack
           </button>
         </>
       )}

@@ -64,8 +64,11 @@ public class HealthIntegrationController {
 
     private final JdbcTemplate jdbc;
 
-    public HealthIntegrationController(JdbcTemplate jdbc) {
+    private final FitbitService fitbit;
+
+    public HealthIntegrationController(JdbcTemplate jdbc, FitbitService fitbit) {
         this.jdbc = jdbc;
+        this.fitbit = fitbit;
     }
 
     @GetMapping("/integrations")
@@ -75,6 +78,10 @@ public class HealthIntegrationController {
         List<HealthIntegrationResponse> integrations = new ArrayList<>();
         for (HealthProviderCatalog.ProviderDescriptor descriptor : HealthProviderCatalog.clientVisible()) {
             List<HealthDeviceResponse> connections = byProvider.getOrDefault(descriptor.key(), List.of());
+            // Fitbit becomes connectable only when this deployment actually carries Fitbit
+            // OAuth credentials; the catalogue's static "no application shipped" stance is the
+            // default, and the override below is what a configured deployment advertises.
+            boolean fitbitLive = "fitbit".equals(descriptor.key()) && fitbit.isEnabled();
             integrations.add(new HealthIntegrationResponse(
                     descriptor.key(),
                     descriptor.label(),
@@ -82,8 +89,11 @@ public class HealthIntegrationController {
                     descriptor.authModel(),
                     descriptor.credentialModel(),
                     descriptor.supportedMetrics(),
-                    descriptor.connectable(),
-                    descriptor.boundary(),
+                    descriptor.connectable() || fitbitLive,
+                    fitbitLive
+                            ? "Connect your Fitbit account with OAuth. FitTrack reads activity and sleep "
+                                    + "with your permission and stores only the resulting daily metrics."
+                            : descriptor.boundary(),
                     HealthConnectionState.aggregate(
                             connections.stream().map(HealthDeviceResponse::connectionState).toList()),
                     connections));

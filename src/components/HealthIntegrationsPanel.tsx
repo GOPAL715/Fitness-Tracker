@@ -6,7 +6,10 @@ import { relativeTime } from "../lib/utils";
 import { deleteHealthDevice, healthErrorMessage, syncFailureExplanation, syncHealthDevice } from "../lib/api/healthApi";
 import {
   connectHealthProvider,
+  disconnectFitbit,
   getHealthIntegrations,
+  startFitbitConnect,
+  syncFitbit,
   availabilityLabel,
   connectionStateLabel,
   type ConnectionState,
@@ -141,17 +144,29 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
               integration={integration}
               busy={busy && busy.provider === integration.provider ? busy : null}
               onConnect={() =>
-                void run(integration.provider, "connect", () =>
-                  connectHealthProvider({
+                void run(integration.provider, "connect", async () => {
+                  // Fitbit connects by OAuth redirect, not by registering a device row: the
+                  // server mints the authorize URL (with a per-user state token), the browser
+                  // leaves for Fitbit, and returns to /health/fitbit/callback afterwards.
+                  if (integration.provider === "fitbit") {
+                    const redirectUri = `${window.location.origin}/health/fitbit/callback`;
+                    const { url } = await startFitbitConnect(redirectUri);
+                    window.location.assign(url);
+                    return;
+                  }
+                  await connectHealthProvider({
                     provider: integration.provider,
                     device_name: integration.label,
-                  }))
+                  });
+                })
               }
               onSync={(connection) =>
-                void run(integration.provider, "sync", () => syncHealthDevice(connection.id))
+                void run(integration.provider, "sync", () =>
+                  integration.provider === "fitbit" ? syncFitbit() : syncHealthDevice(connection.id))
               }
               onDisconnect={(connection) =>
-                void run(integration.provider, "disconnect", () => deleteHealthDevice(connection.id))
+                void run(integration.provider, "disconnect", () =>
+                  integration.provider === "fitbit" ? disconnectFitbit() : deleteHealthDevice(connection.id))
               }
             />
           ))

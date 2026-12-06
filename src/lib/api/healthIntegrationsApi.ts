@@ -89,6 +89,21 @@ export const getHealthIntegrations = () =>
  * Registers a connection. Credentials are not accepted and are not part of the payload type, so the
  * client cannot offer a field the server would reject.
  */
+/** Fitbit OAuth: the authorize URL is minted server-side (state token bound to this user). */
+export const startFitbitConnect = (redirectUri: string) =>
+  apiClient<{ url: string }>(`/health/fitbit/authorize?redirectUri=${encodeURIComponent(redirectUri)}`);
+
+export const completeFitbitConnect = (code: string, state: string, redirectUri: string) =>
+  apiClient<{ connected: boolean; deviceId: string }>("/health/fitbit/callback", {
+    method: "POST", ...json({ code, state, redirectUri }),
+  });
+
+export const syncFitbit = () =>
+  apiClient<{ daysSynced: number }>("/health/fitbit/sync", { method: "POST", ...json({}) });
+
+export const disconnectFitbit = () =>
+  apiClient<{ disconnected: boolean }>("/health/fitbit", { method: "DELETE" });
+
 export const connectHealthProvider = (payload: {
   provider: string;
   device_name?: string;

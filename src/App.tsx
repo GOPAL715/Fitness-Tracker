@@ -22,7 +22,7 @@ import RemindersView from "./views/RemindersView";
 import ReminderFormModal from "./views/ReminderFormModal";
 import SessionLogger from "./views/SessionLogger";
 import AdminView from "./views/AdminView";
-import { GoogleCallbackScreen, PasswordResetScreen, VerifyEmailScreen } from "./views/AuthTokenScreens";
+import { FitbitCallbackScreen, GoogleCallbackScreen, PasswordResetScreen, VerifyEmailScreen } from "./views/AuthTokenScreens";
 import { getAdminAccess } from "./lib/api/adminApi";
 import type { Reminder } from "./lib/api/reminderApi";
 
@@ -139,6 +139,9 @@ export default function App() {
   if (path.startsWith("/verify-email")) return <VerifyEmailScreen />;
   if (path.startsWith("/auth/callback")) {
     return <GoogleCallbackScreen onDone={() => window.location.replace("/")} />;
+  }
+  if (path.startsWith("/health/fitbit/callback")) {
+    return <FitbitCallbackScreen onDone={() => window.location.replace("/")} />;
   }
 
   if (authLoading) return <LoadingScreen message="Starting AI FitTrack…" />;
