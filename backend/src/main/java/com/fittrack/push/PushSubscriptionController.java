@@ -74,6 +74,7 @@ public class PushSubscriptionController {
     public Map<String, Object> register(@RequestBody Map<String, Object> body,
             @AuthenticationPrincipal String principal) {
         UUID userId = uuid(principal);
+        if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
         String endpoint = validatedEndpoint(body.get("endpoint"));
         String p256dh = string(body.get("p256dh"));
         String auth = string(body.get("auth"));

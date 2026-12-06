@@ -81,6 +81,10 @@ public class ScannerService {
         } catch (AiUsageService.QuotaExceededException e) {
             usage.quotaRejected(principal, "food_scan", "quota");
             jdbc.update("UPDATE food_scans SET status='failed',error=? WHERE id=? AND user_id=?", "AI request limit exceeded", id, user);
+            // The scan row was written before the quota check and rolls back with this exception;
+            // remove the stored image too so a rejected request leaves no orphaned object.
+            try { storage.delete(user.toString(), stored.key()); }
+            catch (Exception ignored) { }
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "AI request limit exceeded");
         }
         ScanView view = get(id, user.toString());
@@ -106,6 +110,9 @@ public class ScannerService {
         for (ItemCorrection c : corrections) {
             String name = c.name() == null ? null : c.name().trim();
             FoodMatch m = c.foodId() == null ? (name == null ? null : match(name)) : byId(c.foodId());
+            // An id the client believes exists must fail loudly. Falling back to an unmatched row
+            // silently stored zero nutrition for a food the user thought they had selected.
+            if (c.foodId() != null && m == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Food not found");
             if (name == null && m == null) throw bad("A corrected name or foodId is required");
             if (name == null) name = jdbc.queryForObject("SELECT name FROM foods WHERE id=?", String.class, m.id());
             // Zeroed first, then recomputed from the canonical calculator, so a correction can never
@@ -117,6 +124,22 @@ public class ScannerService {
             }
         }
         return get(id, principal);
+    }
+
+    /**
+     * Removes one detected item from a completed scan.
+     *
+     * <p>The review UI used to remove an item locally only, so confirmation still inserted it into
+     * the meal from the server's rows. Deleting server-side here keeps the review and the stored
+     * meal in agreement.
+     */
+    @Transactional
+    public void removeItem(UUID scanId, String principal, UUID itemId) {
+        ScanView scan = get(scanId, principal);
+        if (!"completed".equals(scan.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only completed scans can be corrected");
+        if (jdbc.update("DELETE FROM food_scan_items WHERE id=? AND scan_id=?", itemId, scanId) == 0)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Food scan item not found");
     }
 
     @Transactional

@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { Camera, Upload, Sparkles, Check, Trash2, Search, Plus, AlertTriangle, RefreshCw, X } from "lucide-react";
 import { MEAL_TYPES } from "../lib/domain";
-import { analyzeFoodPhoto, correctScanItems, confirmFoodScan } from "../lib/api/foodScannerApi";
+import { analyzeFoodPhoto, correctScanItems, confirmFoodScan, deleteScanItem } from "../lib/api/foodScannerApi";
 import type { Food } from "../lib/types";
 import { Modal } from "../components/ui";
 import { calculateNutrition, isValidImageFile, compressImage, sumNutrition } from "../lib/nutrition";
 import { confidenceLabel, needsReview } from "../lib/foodScan";
+import { findCatalogFood } from "../lib/foodMatch";
 import { mapScanError, type ScanErrorKind } from "../lib/foodScanErrors";
 import { todayISO, round } from "../lib/utils";
 
@@ -25,36 +26,6 @@ type Stage = "choose" | "preview" | "analyzing" | "review";
 
 let counter = 0;
 const nextKey = () => `i${++counter}`;
-
-function canonicalFoodName(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, " ")
-    .replace(/\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|scrambled|sliced|slice|pieces|piece)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .split(" ")
-    .filter(Boolean)
-    .map((word) => word.length > 3 && word.endsWith("ies")
-      ? `${word.slice(0, -3)}y`
-      : word.length > 3 && word.endsWith("s") && !word.endsWith("ss")
-        ? word.slice(0, -1)
-        : word)
-    .join(" ");
-}
-
-function findCatalogFood(detectedName: string, foods: Food[]) {
-  const detected = canonicalFoodName(detectedName);
-  if (!detected) return null;
-  const exact = foods.find((food) => canonicalFoodName(food.name) === detected);
-  if (exact) return exact;
-  const detectedTokens = new Set(detected.split(" ").filter((token) => token.length >= 3));
-  const partial = foods
-    .map((food) => ({ food, tokens: canonicalFoodName(food.name).split(" ").filter(Boolean) }))
-    .filter(({ tokens }) => tokens.some((token) => detectedTokens.has(token)))
-    .sort((a, b) => b.tokens.length - a.tokens.length)[0];
-  return partial?.food ?? null;
-}
 
 export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
   
@@ -163,7 +134,23 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     );
   }
 
-  function removeItem(key: string) {
+  async function removeItem(key: string) {
+    const item = items.find((i) => i.key === key);
+    if (!item) return;
+    // The server owns the detected rows and inserts every remaining one into the meal. Delete
+    // there first, otherwise a locally removed item would silently reappear in the saved meal.
+    if (scanId && item.itemId) {
+      setSaving(true);
+      try {
+        await deleteScanItem(scanId, item.itemId);
+      } catch (e) {
+        setErrorKind(null);
+        setError(e instanceof Error ? e.message : "That item could not be removed. Please try again.");
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
+    }
     setItems((prev) => prev.filter((i) => i.key !== key));
   }
 
@@ -319,7 +306,8 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
                           {item.user_edited && <span className="conf conf-edited">Edited by you</span>}
                         </div>
                       </div>
-                      <button className="icon-btn" onClick={() => removeItem(item.key)} aria-label={`Remove ${item.food_name}`}>
+                      <button className="icon-btn" onClick={() => void removeItem(item.key)}
+                              disabled={saving} aria-label={`Remove ${item.food_name}`}>
                         <Trash2 size={15} color="#f87171" />
                       </button>
                     </div>

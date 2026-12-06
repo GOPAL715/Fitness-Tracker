@@ -32,6 +32,12 @@ public class ScannerController {
     public ScannerService.ScanView items(@PathVariable UUID id, @Valid @RequestBody List<@Valid ItemCorrection> items, @AuthenticationPrincipal String userId) {
         return service.correct(id, userId, items);
     }
+    @DeleteMapping("/{id}/items/{itemId}")
+    public ResponseEntity<Void> removeItem(@PathVariable UUID id, @PathVariable UUID itemId,
+                                           @AuthenticationPrincipal String userId) {
+        service.removeItem(id, userId, itemId);
+        return ResponseEntity.noContent().build();
+    }
     @PostMapping("/{id}/confirm")
     public ScannerService.ScanView confirm(@PathVariable UUID id, @RequestBody(required = false) ConfirmRequest request, @AuthenticationPrincipal String userId) {
         return service.confirm(id, userId, request == null ? new ConfirmRequest(null, null, null) : request);

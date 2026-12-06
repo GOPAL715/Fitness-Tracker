@@ -128,7 +128,7 @@ export default function App() {
         onToggleMenu={() => setMenuOpen((v) => !v)}
         email={user.email}
         onSignOut={signOut}
-        syncStatus={sync.status}
+        syncStatus={app.refreshing ? { ...sync.status, state: "syncing" } : sync.status}
       >
         <ReminderDetailView id={reminderId} onBack={leaveReminder} onEdit={setEditingReminder} />
         {editingReminder && (
@@ -158,7 +158,7 @@ export default function App() {
       onToggleMenu={() => setMenuOpen((v) => !v)}
       email={user.email}
       onSignOut={signOut}
-      syncStatus={sync.status}
+      syncStatus={app.refreshing ? { ...sync.status, state: "syncing" } : sync.status}
     >
       {tab === "today" && (
         <TodayView

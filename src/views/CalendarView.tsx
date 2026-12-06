@@ -230,7 +230,7 @@ export default function CalendarView() {
           <DayRow
             icon={<HeartPulse size={16} color="#f87171" />}
             label="Daily health"
-            value={`Readiness ${summaryPanel.dayMetric.readiness}/100`}
+            value={`Readiness ${summaryPanel.dayMetric.readiness ?? 0}/100`}
             detail={`${summaryPanel.dayMetric.sleep_hours ?? 0}h sleep · ${(summaryPanel.dayMetric.steps ?? 0).toLocaleString()} steps · ${summaryPanel.dayMetric.water_oz ?? 0} oz water`}
           />
         )}

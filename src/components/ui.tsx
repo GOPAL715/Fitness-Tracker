@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 type RingProps = {
@@ -121,12 +121,34 @@ type ModalProps = {
 };
 
 export function Modal({ title, onClose, children }: ModalProps) {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Callbacks are often inline arrows; keep the latest one without re-running the effect on every
+  // parent render, which would steal focus back from whatever the user is typing into.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previous?.focus?.();
+    };
+  }, []);
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay" onClick={() => onCloseRef.current()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}
+           onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2 className="modal-title">{title}</h2>
-          <button className="icon-btn modal-close" type="button" onClick={onClose} aria-label={`Close ${title}`}>
+          <h2 id={titleId} className="modal-title">{title}</h2>
+          <button ref={closeRef} className="icon-btn modal-close" type="button"
+                  onClick={() => onCloseRef.current()} aria-label={`Close ${title}`}>
             <X size={18} />
           </button>
         </div>

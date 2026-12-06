@@ -118,6 +118,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
         exercises: usable.map((d, i) => ({ exercise_id: d.exercise.id, order_index: i, notes: null, sets: d.sets.filter((s) => Number(s.reps) > 0 || Number(s.weight) > 0).map((s, idx) => ({ set_number: idx + 1, reps: Number(s.reps) > 0 ? Number(s.reps) : null, weight: Number(s.weight) > 0 ? Number(s.weight) : null, rpe: Number(s.rpe) > 0 ? Number(s.rpe) : null, completed: true })) }))
       });
       if (result.mode === "offline") onQueued?.();
+      else onSaved();
     } catch {
       setSaving(false);
       setError("That session could not be saved. Please try again.");
@@ -125,7 +126,6 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
     }
 
     setSaving(false);
-    onSaved();
     onClose();
   }
   return (

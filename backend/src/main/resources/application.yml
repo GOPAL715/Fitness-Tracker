@@ -113,7 +113,7 @@ app:
   production: ${APP_PRODUCTION:false}
   cors:
     # Explicit origins only. A wildcard is never valid here because credentials are enabled.
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000}
     health-connect:
       # D7. The initial sync window, in local days. Bounds how far back ingestion will accept, so a
       # bridge cannot make the server retain unbounded history and the aggregation window stays the

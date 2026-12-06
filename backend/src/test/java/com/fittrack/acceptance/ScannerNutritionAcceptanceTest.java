@@ -217,4 +217,75 @@ class ScannerNutritionAcceptanceTest extends AbstractAcceptanceTest {
                 .isEqualByComparingTo("0.00");
     }
 
+    @Test
+    @DisplayName("a removed detection is not inserted into the confirmed meal")
+    void removedItemIsNotSavedIntoTheMeal() throws Exception {
+        Session user = register("scan-remove-item-");
+        catalogFood("Scan Keep Me");
+        catalogFood("Scan Drop Me");
+        org.mockito.Mockito.doReturn(new AiProvider.FoodAnalysis("test-model", List.of(
+                new AiProvider.FoodItem("Scan Keep Me", 100, 0.9),
+                new AiProvider.FoodItem("Scan Drop Me", 100, 0.9))))
+                .when(aiProvider).analyzeFood(any(byte[].class), anyString());
+
+        MvcResult up = upload(user);
+        String scanId = json(up).path("id").asText();
+        // Item rows are ordered by id, not insertion order; pick by name.
+        String dropId = null;
+        for (com.fasterxml.jackson.databind.JsonNode item : json(up).path("items")) {
+            if ("Scan Drop Me".equals(item.path("name").asText())) dropId = item.path("id").asText();
+        }
+        assertThat(dropId).isNotNull();
+        assertStatus(mvc.perform(delete("/api/v1/food-scans/" + scanId + "/items/" + dropId)
+                .header("Authorization", "Bearer " + user.access())).andReturn(), 204);
+        assertStatus(postAs(user, "/api/v1/food-scans/" + scanId + "/confirm", "{}"), 200);
+
+        UUID mealId = jdbc.queryForObject("select meal_id from food_scans where id=CAST(? as uuid)",
+                UUID.class, UUID.fromString(scanId));
+        assertThat(jdbc.queryForObject("select count(*) from meal_items where meal_id=?",
+                Integer.class, mealId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select food_name from meal_items where meal_id=?",
+                String.class, mealId)).isEqualTo("Scan Keep Me");
+    }
+
+    @Test
+    @DisplayName("an unknown food id in a correction is a 404, never a silent zero-nutrition item")
+    void unknownFoodIdIsRejected() throws Exception {
+        Session user = register("scan-bad-food-id-");
+        catalogFood("Scan Brown Rice");
+        detect("Scan Brown Rice", 100, 0.9);
+        MvcResult up = upload(user);
+        String scanId = json(up).path("id").asText();
+        String itemId = json(up).path("items").get(0).path("id").asText();
+
+        assertStatus(mvc.perform(put("/api/v1/food-scans/" + scanId + "/items")
+                .header("Authorization", "Bearer " + user.access())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"itemId\":\"" + itemId + "\",\"foodId\":\""
+                        + UUID.randomUUID() + "\",\"grams\":100}]")).andReturn(), 404);
+    }
+
+    @Test
+    @DisplayName("common vision names resolve conservatively against the real catalog shape")
+    void canonicalVisionNamesResolve() throws Exception {
+        Session user = register("scan-canonical-");
+        // Names that canonicalise exactly, so the seeded USDA catalog cannot make the match
+        // ambiguous. This pins the matching contract, not a particular seed row.
+        catalogFood("Banana");
+        catalogFood("Egg white");
+        catalogFood("Blueberry");
+
+        detect("banana slices", 100, 0.9);
+        MvcResult up = upload(user);
+        assertThat(json(up).path("items").get(0).path("foodId").isNull()).isFalse();
+
+        detect("egg white", 100, 0.9);
+        MvcResult egg = upload(user);
+        assertThat(json(egg).path("items").get(0).path("foodId").isNull()).isFalse();
+
+        detect("blueberries", 100, 0.9);
+        MvcResult berries = upload(user);
+        assertThat(json(berries).path("items").get(0).path("foodId").isNull()).isFalse();
+    }
+
 }

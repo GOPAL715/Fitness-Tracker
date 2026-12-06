@@ -104,6 +104,9 @@ public class ReminderController {
             @AuthenticationPrincipal String user) {
         UUID owner = uuid(user);
         owned(id, owner);
+        // No paging validation here: ReminderDeliveryService.history already bounds limit to
+        // [1, 100] and offset to >= 0, and the acceptance contract pins that clamp (a request
+        // for limit=9999 is answered with limit=100, not rejected).
         return deliveries.history(id, owner, limit, offset);
     }
 

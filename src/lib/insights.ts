@@ -1,6 +1,10 @@
 import type { DailyMetric, Workout, Meal, Profile, PersonalRecord } from "./domain";
 import { clamp, round, todayISO, dateOffset } from "./utils";
 
+/** The API returns null for an unmeasured field; never let it leak into arithmetic or text. */
+const num = (v: number | null | undefined) =>
+  typeof v === "number" && Number.isFinite(v) ? v : 0;
+
 export type Insight = {
   title: string;
   detail: string;
@@ -98,6 +102,7 @@ export function buildInsights(
   const insights: Insight[] = [];
   const week = workouts.filter((w) => w.workout_date >= dateOffset(6) && w.completed);
 
+
   if (recent.length >= 4) {
     const thisWeek = recent.slice(0, 3);
     const lastWeek = recent.slice(3, 7);
@@ -121,17 +126,20 @@ export function buildInsights(
   }
 
   if (profile && todayMetric) {
-    const sleepGap = round(profile.sleep_target_hours - todayMetric.sleep_hours, 1);
+    const loggedSleep = num(todayMetric.sleep_hours);
+    const sleepGap = round(num(profile.sleep_target_hours) - loggedSleep, 1);
     if (sleepGap > 1) {
       insights.push({
-        title: `${sleepGap} hours short on sleep`,
-        detail: `You logged ${todayMetric.sleep_hours} hours against a target of ${profile.sleep_target_hours}. Sleep is the strongest driver of recovery and strength gains.`,
+        title: loggedSleep > 0 ? `${sleepGap} hours short on sleep` : "No sleep logged today",
+        detail: loggedSleep > 0
+          ? `You logged ${loggedSleep} hours against a target of ${profile.sleep_target_hours}. Sleep is the strongest driver of recovery and strength gains.`
+          : `No sleep has been logged against a target of ${profile.sleep_target_hours} hours. Sleep is the strongest driver of recovery and strength gains.`,
         tone: "caution",
       });
     } else if (sleepGap <= 0.5) {
       insights.push({
         title: "Sleep on target",
-        detail: `You hit ${todayMetric.sleep_hours} hours, right at your goal. Expect better recovery and focus today.`,
+        detail: `You hit ${loggedSleep} hours, right at your goal. Expect better recovery and focus today.`,
         tone: "positive",
       });
     }
@@ -202,10 +210,11 @@ export function buildRecommendation(
     };
   }
 
-  if (todayMetric && profile && todayMetric.water_oz < profile.water_target_oz * 0.6) {
+  const loggedWater = num(todayMetric?.water_oz);
+  if (todayMetric && profile && loggedWater < num(profile.water_target_oz) * 0.6) {
     return {
       headline: "Hydration is behind pace",
-      body: `You are at ${todayMetric.water_oz} of ${profile.water_target_oz} ounces. Dehydration reduces strength output and slows recovery.`,
+      body: `You are at ${loggedWater} of ${profile.water_target_oz} ounces. Dehydration reduces strength output and slows recovery.`,
       action: "Log water",
       kind: "eat",
     };

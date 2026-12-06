@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -138,34 +137,20 @@ public class NutritionCalculator {
         UUID exact = findExactFoodId(normalized);
         if (exact != null) return exact;
 
-        String canonical = canonicalFoodName(normalized);
+        String canonical = FoodNameMatcher.canonical(normalized);
         if (!canonical.equals(normalized)) {
             exact = findExactFoodId(canonical);
             if (exact != null) return exact;
         }
 
-        // Vision models often return descriptors/plurals that are not literal catalog names.
-        // Compare canonical tokens in Java so "scrambled eggs", "blueberries", "banana slices",
-        // and "greek yogurt" can resolve without inventing nutrition values.
-        List<Object[]> catalog = jdbc.query(
+        // Vision models return descriptive names ("banana slices", "egg white", "blueberries").
+        // Match conservatively: only a unique candidate with no guessed nutrition-significant
+        // qualifier wins. An ambiguous or unknown name stays unmatched so the user chooses it.
+        List<FoodNameMatcher.Candidate> catalog = jdbc.query(
                 "SELECT id, name FROM foods",
-                (rs, n) -> new Object[]{rs.getObject("id", UUID.class), rs.getString("name")});
-        Set<String> detectedTokens = new HashSet<>(
-                java.util.Arrays.asList(canonical.split(" ")));
-        for (Object[] row : catalog) {
-            String catalogCanonical = canonicalFoodName(normalizeFoodName((String) row[1]));
-            if (catalogCanonical.equals(canonical)) return (UUID) row[0];
-
-            // Permit a descriptive phrase to resolve only to a single, real catalog food.
-            // Requiring a full token prevents unknown phrases from matching arbitrary foods
-            // that merely share one generic word.
-            if (!catalogCanonical.contains(" ")
-                    && catalogCanonical.length() >= 4
-                    && detectedTokens.contains(catalogCanonical)) {
-                return (UUID) row[0];
-            }
-        }
-        return null;
+                (rs, n) -> new FoodNameMatcher.Candidate(
+                        rs.getObject("id", UUID.class), rs.getString("name")));
+        return FoodNameMatcher.match(name, catalog);
     }
 
     private UUID findExactFoodId(String normalized) {
@@ -180,20 +165,6 @@ public class NutritionCalculator {
                 .replaceAll("[^a-z0-9 ]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
-    }
-
-    static String canonicalFoodName(String normalized) {
-        String value = normalized;
-        value = value.replaceAll("\\b(whole wheat|whole grain|white|brown|plain|fresh|cooked|grilled|roasted|steamed|scrambled|sliced|slice|pieces|piece)\\b", " ");
-        value = value.replaceAll("\\s+", " ").trim();
-        String[] words = value.split(" ");
-        for (int i = 0; i < words.length; i++) {
-            String word = words[i];
-            if (word.length() > 3 && word.endsWith("ies")) word = word.substring(0, word.length() - 3) + "y";
-            else if (word.length() > 3 && word.endsWith("s") && !word.endsWith("ss")) word = word.substring(0, word.length() - 1);
-            words[i] = word;
-        }
-        return String.join(" ", words);
     }
 
     /**
