@@ -224,4 +224,19 @@ export function StatTile({
   );
 }
 
+/** Inline undo affordance shown after a delete (see useUndoDelete). */
+export function UndoBanner({ message, onUndo, onDismiss }: {
+  message: string;
+  onUndo: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="form-error" role="status" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <span style={{ flex: 1 }}>{message}</span>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={onUndo}>Undo</button>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={onDismiss}>Dismiss</button>
+    </div>
+  );
+}
+
 

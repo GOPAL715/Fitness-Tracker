@@ -1,3 +1,5 @@
+import { enqueue, newOpId } from "../offline/mutationQueue";
+
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "http://localhost:8080/api/v1";
 
 const storage = typeof localStorage === "undefined" ? null : localStorage;
@@ -47,7 +49,15 @@ export async function apiClient<T = unknown>(path: string, options: RequestInit 
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   let response: Response;
   try { response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, { ...options, headers }); }
-  catch { throw new ApiError(0, "Unable to reach the server. Check your connection and try again."); }
+  catch {
+    // Network failure on a mutation: persist it in the offline queue (the same IndexedDB
+    // queue workout sessions use) instead of losing the user's change. Auth calls and
+    // multipart uploads never queue — they cannot be replayed verbatim safely.
+    if (await tryQueueOffline(path, options)) {
+      throw new ApiError(0, "You are offline. This change was queued and will sync when you reconnect.", "queued_offline");
+    }
+    throw new ApiError(0, "Unable to reach the server. Check your connection and try again.");
+  }
   if (response.status === 401 && options.retry !== false && await refreshSession()) return apiClient<T>(path, { ...options, retry: false });
   if (response.status === 401) { setAuthTokens(null, null); onUnauthorized?.(); }
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
@@ -56,6 +66,35 @@ export async function apiClient<T = unknown>(path: string, options: RequestInit 
 }
 
 export const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
+
+type QueueMethod = "POST" | "PUT" | "PATCH" | "DELETE";
+
+/**
+ * Persists a failed mutation for replay on reconnect. Returns false when the request is not
+ * queueable: reads, auth endpoints (credentials must never be queued/replayed), multipart
+ * uploads, already-handled workout-session submissions (workoutSync owns its queue), and
+ * non-JSON bodies. The idempotency key rides along on replay via the existing drain path.
+ */
+async function tryQueueOffline(path: string, options: RequestInit): Promise<boolean> {
+  const rawMethod = (options.method ?? "GET").toUpperCase();
+  if (rawMethod === "GET" || rawMethod === "HEAD") return false;
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(rawMethod)) return false;
+  const method = rawMethod as QueueMethod;
+  if (path.startsWith("/auth/") || path.includes("/workout-sessions/complete")) return false;
+  if (options.body instanceof FormData) return false;
+  let payload: unknown;
+  if (typeof options.body === "string") {
+    try { payload = JSON.parse(options.body); } catch { return false; }
+  } else if (options.body != null) {
+    return false;
+  }
+  try {
+    await enqueue({ opId: newOpId(), resource: path.startsWith("/") ? path : `/${path}`, method, payload });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Fetches a binary payload (e.g. the caller's avatar) with the same auth/refresh rules. */
 export async function apiClientBlob(path: string): Promise<Blob> {

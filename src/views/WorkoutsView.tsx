@@ -7,7 +7,9 @@ import { apiData, WORKOUT_TYPES, INTENSITY_LEVELS, DAY_LABELS, type Workout, typ
 import type { Exercise, WorkoutTemplate, TemplateExercise } from "../lib/types";
 import type { SessionWithDetail } from "../lib/workoutMetrics";
 import { computeSessionMetrics, templateSummary } from "../lib/workoutMetrics";
-import { Modal, EmptyState, SectionHeader } from "../components/ui";
+import { Modal, EmptyState, SectionHeader, UndoBanner } from "../components/ui";
+import { useUndoDelete } from "../lib/useUndoDelete";
+import { completeWorkoutSession } from "../lib/api/workoutApi";
 import { formatDate, todayISO, dayIndex, round } from "../lib/utils";
 import { ExerciseLibraryView } from "./ExerciseLibraryView";
 import SessionLogger from "./SessionLogger";
@@ -80,11 +82,13 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
       const { error: mutationError } = await action();
       if (mutationError) {
         setError(failure);
-        return;
+        return false;
       }
       onRefresh();
+      return true;
     } catch {
       setError(failure);
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -135,16 +139,73 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
     );
   }
 
-  function deleteWorkout(id: string) {
-    return runRowMutation(id, "That workout could not be deleted. Please try again.", () =>
+  const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
+
+  async function deleteWorkout(id: string) {
+    const snapshot = workouts.find((w) => w.id === id);
+    const removed = await runRowMutation(id, "That workout could not be deleted. Please try again.", () =>
       apiData.from("workouts").delete().eq("id", id)
     );
+    if (removed && snapshot) {
+      offerUndo(`Deleted ${snapshot.title}`, async () => {
+        const { error: restoreError } = await apiData.from("workouts").insert({
+          title: snapshot.title,
+          workout_type: snapshot.workout_type,
+          duration_minutes: snapshot.duration_minutes,
+          calories_burned: snapshot.calories_burned,
+          intensity: snapshot.intensity,
+          perceived_effort: snapshot.perceived_effort,
+          distance_miles: snapshot.distance_miles,
+          notes: snapshot.notes,
+          workout_date: snapshot.workout_date,
+          completed: snapshot.completed,
+        });
+        if (restoreError) {
+          setError("That workout could not be restored.");
+          return;
+        }
+        onRefresh();
+      });
+    }
   }
 
-  function deleteSession(id: string) {
-    return runRowMutation(id, "That session could not be deleted. Please try again.", () =>
+  async function deleteSession(id: string) {
+    const snapshot = sessions.find((s) => s.id === id);
+    const removed = await runRowMutation(id, "That session could not be deleted. Please try again.", () =>
       apiData.from("workout_sessions").delete().eq("id", id)
     );
+    if (removed && snapshot) {
+      offerUndo(`Deleted ${snapshot.title}`, async () => {
+        try {
+          await completeWorkoutSession({
+            session: {
+              title: snapshot.title,
+              workout_type: snapshot.workout_type,
+              session_date: (snapshot.started_at ?? "").slice(0, 10) || todayISO(),
+              duration_minutes: snapshot.duration_minutes ?? 0,
+              perceived_effort: snapshot.perceived_effort ?? 6,
+              notes: snapshot.notes ?? null,
+              completed: snapshot.completed,
+            },
+            exercises: snapshot.exercises.map((e, idx) => ({
+              exercise_id: e.exercise_id,
+              order_index: idx,
+              notes: e.notes ?? null,
+              sets: e.sets.map((st) => ({
+                set_number: st.set_number,
+                reps: st.reps,
+                weight: st.weight,
+                rpe: st.rpe,
+                completed: st.completed,
+              })),
+            })),
+          });
+          onRefresh();
+        } catch {
+          setError("That session could not be restored.");
+        }
+      });
+    }
   }
 
   return (
@@ -165,6 +226,11 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
       {error && !quickLogOpen && (
         <div className="form-error" role="alert" style={{ marginBottom: 12 }}>
           <span>{error}</span>
+        </div>
+      )}
+      {undoOffer && !quickLogOpen && (
+        <div style={{ marginBottom: 12 }}>
+          <UndoBanner message={undoOffer.message} onUndo={() => void runUndo()} onDismiss={dismissUndo} />
         </div>
       )}
 

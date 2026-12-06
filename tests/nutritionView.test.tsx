@@ -192,6 +192,20 @@ describe("deleting a meal", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
     expect(onRefresh).not.toHaveBeenCalled();
   });
+
+  it("offers undo after a delete and restores the meal through the composite endpoint", async () => {
+    stubFetch();
+    renderNutrition({ meals: [meal()], mealItems: [item()] });
+    fireEvent.click(screen.getByLabelText(/delete/i));
+
+    const undo = await screen.findByRole("button", { name: /^undo$/i });
+    fireEvent.click(undo);
+
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.includes("/meals/complete"))).toBe(true));
+    const restore = calls.find((c) => c.url.includes("/meals/complete"));
+    expect(restore?.body.meal.name).toBe("Rice bowl");
+    expect(restore?.body.items).toEqual([{ food_id: "f1", grams: 200, quantity: 1 }]);
+  });
 });
 
 describe("barcode lookup", () => {

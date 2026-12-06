@@ -3,7 +3,8 @@ import { Plus, Play, Trash2, Copy, Star, Search, X, ClipboardList } from "lucide
 import { apiData, WORKOUT_TYPES } from "../lib/api/dataAdapter";
 import { completeWorkoutTemplate, updateWorkoutTemplate } from "../lib/api/workoutApi";
 import type { Exercise, WorkoutTemplate, TemplateExercise } from "../lib/types";
-import { EmptyState, Modal, SectionHeader } from "../components/ui";
+import { EmptyState, Modal, SectionHeader, UndoBanner } from "../components/ui";
+import { useUndoDelete } from "../lib/useUndoDelete";
 import { templateSummary } from "../lib/workoutMetrics";
 
 type TemplateWithItems = WorkoutTemplate & { items: (TemplateExercise & { exercise: Exercise | null })[] };
@@ -21,6 +22,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<TemplateWithItems | null>(null);
+  const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
   /** List-level failures (duplicate), shown outside the editor modal which owns `error`. */
   const [listError, setListError] = useState<string | null>(null);
 
@@ -125,9 +127,36 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
   }
 
   async function doDelete(t: TemplateWithItems) {
-    await apiData.from("workout_templates").delete().eq("id", t.id);
+    const { error } = await apiData.from("workout_templates").delete().eq("id", t.id);
     setConfirmDelete(null);
+    if (error) {
+      setListError("That template could not be deleted.");
+      return;
+    }
     onRefresh();
+    offerUndo(`Deleted ${t.name}`, async () => {
+      try {
+        await completeWorkoutTemplate({
+          template: {
+            name: t.name,
+            description: t.description,
+            workout_type: t.workout_type,
+            estimated_minutes: t.estimated_minutes,
+            favorite: t.is_favorite,
+          },
+          exercises: t.items.map((i, idx) => ({
+            exercise_id: i.exercise_id,
+            order_index: idx,
+            target_sets: i.target_sets,
+            target_reps: i.target_reps,
+            target_weight: i.target_weight ?? null,
+          })),
+        });
+        onRefresh();
+      } catch {
+        setListError("That template could not be restored.");
+      }
+    });
   }
 
   return (
@@ -140,6 +169,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
       </div>
 
       {listError && <div className="form-error" role="alert"><span>{listError}</span></div>}
+      {undoOffer && <UndoBanner message={undoOffer.message} onUndo={() => void runUndo()} onDismiss={dismissUndo} />}
 
       {templates.length === 0 ? (
         <div className="card">

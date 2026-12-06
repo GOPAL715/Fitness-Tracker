@@ -7,7 +7,7 @@
  * single-request behaviour that replaced it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import TemplatesView from "../src/views/TemplatesView";
 import { setAuthTokens } from "../src/lib/api/apiClient";
 import type { Exercise, TemplateExercise, WorkoutTemplate } from "../src/lib/types";
@@ -161,5 +161,23 @@ describe("TemplatesView duplicate", () => {
 
     await screen.findByText("That template could not be duplicated.");
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it("offers undo after a delete and restores the template with its exercises", async () => {
+    stubFetch(200);
+    const { onRefresh } = renderTemplates();
+
+    fireEvent.click(screen.getByRole("button", { name: /delete template/i }));
+    const modal = screen.getByText(/will be removed/).closest(".modal") as HTMLElement;
+    fireEvent.click(within(modal).getByRole("button", { name: /^delete template$/i }));
+    const undo = await screen.findByRole("button", { name: /^undo$/i });
+    fireEvent.click(undo);
+
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.includes("/workout-templates/complete"))).toBe(true));
+    const restore = calls.find((c) => c.url.includes("/workout-templates/complete"));
+    expect(restore?.body.template.name).toBe("Push Day");
+    expect(restore?.body.exercises).toHaveLength(1);
+    expect(restore?.body.exercises[0].exercise_id).toBe("e1");
+    expect(onRefresh).toHaveBeenCalled();
   });
 });

@@ -9,7 +9,8 @@ import { BarcodeScanner } from "./BarcodeScanner";
 import type { Food, MealItem } from "../lib/types";
 import { macroTotals } from "../lib/insights";
 import { calculateNutrition, sumNutrition } from "../lib/nutrition";
-import { Modal, EmptyState, SectionHeader, ProgressRing } from "../components/ui";
+import { Modal, EmptyState, SectionHeader, ProgressRing, UndoBanner } from "../components/ui";
+import { useUndoDelete } from "../lib/useUndoDelete";
 import { todayISO, dateOffset, formatDate, round } from "../lib/utils";
 import FoodScannerModal from "./FoodScannerModal";
 
@@ -48,6 +49,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
   const [drafts, setDrafts] = useState<ComposeRow[]>([]);
   const [mealForm, setMealForm] = useState({ meal_type: "Breakfast" as string, name: "" });
 
@@ -144,6 +146,8 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     // The adapter reports a failure through { error } rather than throwing, so the result has to
     // be inspected. Refreshing on a rejected delete made the meal look removed until the next
     // reload, and silently discarded the error.
+    const meal = meals.find((m) => m.id === id);
+    const snapshot = itemsForMeal(id);
     const { error } = await apiData.from("meals").delete().eq("id", id);
     if (error) {
       setError("That meal could not be deleted. Please try again.");
@@ -151,6 +155,19 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     }
     setError(null);
     onRefresh();
+    if (meal && snapshot.length > 0 && snapshot.every((i) => i.food_id)) {
+      offerUndo(`Deleted ${meal.name}`, async () => {
+        try {
+          await completeMeal({
+            meal: { meal_date: meal.meal_date, meal_type: meal.meal_type, name: meal.name, source: "manual" },
+            items: snapshot.map((i) => ({ food_id: i.food_id, grams: i.grams ?? 100, quantity: i.quantity ?? 1 })),
+          });
+          onRefresh();
+        } catch {
+          setError("That meal could not be restored.");
+        }
+      });
+    }
   }
 
   /**
@@ -194,6 +211,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <SectionHeader title="Nutrition" subtitle="Calories, macros and hydration for today" />
+      {undoOffer && <UndoBanner message={undoOffer.message} onUndo={() => void runUndo()} onDismiss={dismissUndo} />}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn" onClick={() => setScannerOpen(true)}>
             <Camera size={16} /> Scan food with AI

@@ -31,6 +31,8 @@ export function useSyncStatus(): { status: SyncStatus; refresh: () => Promise<vo
       }
     };
     const onOffline = async () => setStatus(await currentStatus(false));
+    // Drain anything queued by a previous session now that we're online again.
+    if (typeof navigator === "undefined" || navigator.onLine !== false) void onOnline();
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     return () => {

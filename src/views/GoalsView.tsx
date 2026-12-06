@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Target, Plus, Check, Trash2, AlertTriangle } from "lucide-react";
 import { apiData, type Profile } from "../lib/api/dataAdapter";
 import { GOAL_TYPES, type Goal } from "../lib/types";
-import { EmptyState, Modal, ProgressRing, SectionHeader } from "../components/ui";
+import { EmptyState, Modal, ProgressRing, SectionHeader, UndoBanner } from "../components/ui";
+import { useUndoDelete } from "../lib/useUndoDelete";
 import { todayISO, round } from "../lib/utils";
 
 type Props = {
@@ -55,6 +56,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Goal | null>(null);
+  const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
 
   const [form, setForm] = useState({
     goal_type: "Build Strength",
@@ -165,6 +167,24 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       }
       setConfirmDelete(null);
       onRefresh();
+      offerUndo(`Deleted goal “${goal.title}”`, async () => {
+        const { error: restoreError } = await apiData.from("goals").insert({
+          goal_type: goal.goal_type,
+          title: goal.title,
+          description: goal.description,
+          start_value: goal.start_value,
+          target_value: goal.target_value,
+          current_value: goal.current_value,
+          unit: goal.unit,
+          target_date: goal.target_date,
+          status: goal.status,
+        });
+        if (restoreError) {
+          setError("That goal could not be restored.");
+          return;
+        }
+        onRefresh();
+      });
     } catch {
       setError("That goal could not be deleted. Please try again.");
     } finally {
@@ -297,6 +317,11 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       {error && !openNew && (
         <div className="form-error" role="alert" style={{ marginBottom: 12 }}>
           <span>{error}</span>
+        </div>
+      )}
+      {undoOffer && !openNew && (
+        <div style={{ marginBottom: 12 }}>
+          <UndoBanner message={undoOffer.message} onUndo={() => void runUndo()} onDismiss={dismissUndo} />
         </div>
       )}
 

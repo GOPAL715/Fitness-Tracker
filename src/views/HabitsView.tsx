@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import { apiData } from "../lib/api/dataAdapter";
 import { HABIT_PRESETS, REMINDER_TYPES, type Habit, type HabitLog, type Reminder } from "../lib/types";
-import { EmptyState, Modal, ProgressRing, SectionHeader } from "../components/ui";
+import { EmptyState, Modal, ProgressRing, SectionHeader, UndoBanner } from "../components/ui";
+import { useUndoDelete } from "../lib/useUndoDelete";
 import { habitStreak, habitWeeklyRate } from "../lib/workoutMetrics";
 import { todayISO, dateOffset, DAY_LABELS_MON } from "../lib/utils";
 
@@ -39,6 +40,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Habit | null>(null);
+  const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", icon: "check", color: "#38bdf8", target_per_week: 7 });
   const [reminderForm, setReminderForm] = useState({
@@ -192,10 +194,26 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
   async function deleteHabit(h: Habit) {
     // The dialog is only closed once the delete is known to have succeeded, so a failure leaves
     // the confirmation on screen with the error beside it rather than quietly discarding it.
+    const habitLogs = logs.filter((l) => l.habit_id === h.id);
     const removed = await runMutation(h.id, "That habit could not be removed. Please try again.", () =>
       apiData.from("habits").delete().eq("id", h.id),
     );
-    if (removed) setConfirmDelete(null);
+    if (removed) {
+      setConfirmDelete(null);
+      offerUndo(`Deleted habit ${h.name}`, async () => {
+        const { data, error: restoreError } = await apiData.from("habits").insert({
+          name: h.name, icon: h.icon, color: h.color, target_per_week: h.target_per_week,
+        }).select("id").maybeSingle();
+        if (restoreError || !data?.id) {
+          setError("That habit could not be restored.");
+          return;
+        }
+        for (const log of habitLogs) {
+          await apiData.from("habit_logs").insert({ habit_id: data.id, log_date: log.log_date, completed: log.completed });
+        }
+        onRefresh();
+      });
+    }
   }
 
   return (
@@ -367,6 +385,11 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
       {error && !openNew && !openReminder && !confirmDelete && (
         <div className="form-error" role="alert" style={{ marginBottom: 12 }}>
           <span>{error}</span>
+        </div>
+      )}
+      {undoOffer && !openNew && !openReminder && !confirmDelete && (
+        <div style={{ marginBottom: 12 }}>
+          <UndoBanner message={undoOffer.message} onUndo={() => void runUndo()} onDismiss={dismissUndo} />
         </div>
       )}
 
