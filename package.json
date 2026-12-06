@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "generate-vapid": "node scripts/generate-vapid-keys.mjs"
   },
   "dependencies": {
     

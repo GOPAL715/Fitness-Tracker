@@ -98,11 +98,16 @@ class AccountDeletionAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
-    @DisplayName("Phase 16 deletion - export is an explicit boundary, not a guessed payload")
+    @DisplayName("Phase 16 deletion - export returns the caller's own data document, never credentials")
     void exportBoundaryIsExplicit() throws Exception {
         Session user = register("del-export-");
         MvcResult result = getAs(user, "/api/v1/me/export");
-        // Export is documented as an operational procedure; it must not emit a partial payload.
-        assertThat(result.getResponse().getStatus()).isIn(404, 501);
+        // Export was an operational 501 procedure; it is now a real endpoint. The boundary that
+        // remains explicit: own data only, and no password/token material in the payload.
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).contains("exportedAt");
+        assertThat(body).doesNotContain("password_hash");
+        assertThat(body).doesNotContain("token_hash");
     }
 }

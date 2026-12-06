@@ -261,6 +261,26 @@ class ProductionConfigValidatorTest {
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
+    @Test
+    @DisplayName("Phase 16 config - a malformed ADMIN_EMAILS entry fails production startup")
+    void malformedAdminEmailFailsStartup() {
+        runner.withPropertyValues("app.production=true", "app.jwt-secret=" + GOOD_SECRET,
+                        "app.ai-limits.tokens-per-day=100000", "app.admin-emails=not-an-email")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(stackTraceOf(context)).contains("ADMIN_EMAILS");
+                });
+    }
+
+    @Test
+    @DisplayName("Phase 16 config - mail disabled warns but does not block a production start")
+    void mailDisabledStillStartsInProduction() {
+        runner.withPropertyValues("app.production=true", "app.jwt-secret=" + GOOD_SECRET,
+                        "app.ai-limits.tokens-per-day=100000", "app.admin-emails=boss@example.test",
+                        "app.mail.enabled=false")
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
     /** The full throwable chain, so a wrapped guard message can still be asserted. */
     private static String stackTraceOf(org.springframework.boot.test.context.assertj.AssertableApplicationContext context) {
         StringBuilder text = new StringBuilder();
@@ -281,9 +301,12 @@ class ProductionConfigValidatorTest {
                 @Value("${spring.datasource.username:}") String username,
                 @Value("${spring.datasource.password:}") String password,
                 @Value("${app.cors.allowed-origins:}") String origins,
-                @Value("${app.ai-limits.tokens-per-day:0}") int aiTokensPerDay) {
+                @Value("${app.ai-limits.tokens-per-day:0}") int aiTokensPerDay,
+                @Value("${app.admin-emails:}") String adminEmails,
+                @Value("${app.mail.enabled:false}") boolean mailEnabled,
+                @Value("${app.frontend-base-url:}") String frontendBaseUrl) {
             return new ProductionConfigValidator(production, jwt, url, username, password, origins,
-                    aiTokensPerDay);
+                    aiTokensPerDay, adminEmails, mailEnabled, frontendBaseUrl);
         }
     }
 }

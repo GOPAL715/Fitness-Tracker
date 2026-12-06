@@ -35,6 +35,9 @@ public class ProductionConfigValidator {
     private final String databasePassword;
     private final String corsAllowedOrigins;
     private final int aiTokensPerDay;
+    private final String adminEmails;
+    private final boolean mailEnabled;
+    private final String frontendBaseUrl;
 
     public ProductionConfigValidator(
             @Value("${app.production:false}") boolean production,
@@ -43,7 +46,10 @@ public class ProductionConfigValidator {
             @Value("${spring.datasource.username:}") String databaseUsername,
             @Value("${spring.datasource.password:}") String databasePassword,
             @Value("${app.cors.allowed-origins:}") String corsAllowedOrigins,
-            @Value("${app.ai-limits.tokens-per-day:0}") int aiTokensPerDay) {
+            @Value("${app.ai-limits.tokens-per-day:0}") int aiTokensPerDay,
+            @Value("${app.admin-emails:}") String adminEmails,
+            @Value("${app.mail.enabled:false}") boolean mailEnabled,
+            @Value("${app.frontend-base-url:}") String frontendBaseUrl) {
         this.production = production;
         this.jwtSecret = jwtSecret == null ? "" : jwtSecret;
         this.databaseUrl = databaseUrl == null ? "" : databaseUrl;
@@ -51,6 +57,9 @@ public class ProductionConfigValidator {
         this.databasePassword = databasePassword == null ? "" : databasePassword;
         this.corsAllowedOrigins = corsAllowedOrigins == null ? "" : corsAllowedOrigins;
         this.aiTokensPerDay = aiTokensPerDay;
+        this.adminEmails = adminEmails == null ? "" : adminEmails;
+        this.mailEnabled = mailEnabled;
+        this.frontendBaseUrl = frontendBaseUrl == null ? "" : frontendBaseUrl;
     }
 
     @PostConstruct
@@ -68,7 +77,33 @@ public class ProductionConfigValidator {
                     "AI_TOKENS_PER_DAY must be a positive token ceiling in production; 0 means "
                             + "unlimited, which is only acceptable outside production. Refusing to start.");
         }
+        validateAdminEmails();
+        // Degrade-don't-fail warnings, matching the push/AI posture: a deployment without mail
+        // still serves the app, but password-reset and verification links silently go nowhere —
+        // an operator-visible warning is the difference between knowing and finding out from users.
+        if (!mailEnabled) {
+            log.warn("mail_disabled_in_production: password-reset and email-verification links will "
+                    + "not be delivered until MAIL_ENABLED=true with a real SMTP server.");
+        }
+        if (frontendBaseUrl.contains("localhost") || frontendBaseUrl.contains("127.0.0.1")) {
+            log.warn("frontend_base_url_localhost_in_production: emailed links will point at localhost; "
+                    + "set FRONTEND_BASE_URL to the public origin.");
+        }
         log.info("production_configuration_validated");
+    }
+
+    /** A typo'd admin email silently locks the operator out of /admin; fail fast instead. */
+    private void validateAdminEmails() {
+        if (adminEmails.isBlank()) {
+            return;
+        }
+        for (String raw : adminEmails.split(",")) {
+            String entry = raw.trim();
+            if (!entry.isEmpty() && (!entry.contains("@") || entry.contains(" "))) {
+                throw new IllegalStateException(
+                        "ADMIN_EMAILS must list comma-separated email addresses in production. Refusing to start.");
+            }
+        }
     }
 
     private void validateJwtSecret() {

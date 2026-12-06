@@ -191,6 +191,9 @@ describe("tab configuration", () => {
       "reminders",
       // "coach" is new in Phase 9: the Coach has its own surface rather than living in Profile.
       "habits", "goals", "coach", "calendar", "profile",
+      // "admin" is deployment-admin only: it lives in the same list, and AppShell hides it
+      // unless the server confirmed admin access for this user.
+      "admin",
     ]);
   });
 
