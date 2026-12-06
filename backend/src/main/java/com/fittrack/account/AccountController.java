@@ -21,17 +21,23 @@ import java.util.Map;
 public class AccountController {
 
     private final AccountDeletionService deletion;
+    private final AccountExportService export;
 
-    public AccountController(AccountDeletionService deletion) {
+    public AccountController(AccountDeletionService deletion, AccountExportService export) {
         this.deletion = deletion;
+        this.export = export;
     }
 
+    /** The caller's own data as one JSON document (see {@link AccountExportService}). */
     @GetMapping("/export")
     public Map<String, Object> exportSummary(@AuthenticationPrincipal String user) {
-        // A full data export is intentionally not inlined here: the response would be unbounded.
-        // See README "Account lifecycle" for the operational export procedure.
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
-                "Export is an operational procedure; see the runbook");
+        java.util.UUID userId;
+        try {
+            userId = java.util.UUID.fromString(user);
+        } catch (RuntimeException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        return export.exportUser(userId);
     }
 
     @DeleteMapping
