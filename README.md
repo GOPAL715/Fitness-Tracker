@@ -9,18 +9,21 @@ health metrics, habits and goals — and turns all of it into explainable insigh
 
 ## 1. Project overview
 
-The app is organised around seven primary views:
+The app is organised around ten primary tabs (plus an admin-only tab):
 
 | View | Purpose |
 | --- | --- |
 | **Today** | Daily readiness, recommended action, vitals, nutrition and habit snapshot |
 | **Workouts** | Weekly plan, set-level logging, templates, exercise library, session history |
-| **Progress** | Readiness/sleep/step/HRV trends, training volume, muscle balance, PRs, body measurements, goal progress |
-| **Nutrition** | Macro rings, manual meal composition, AI photo scanner, macro breakdown, weekly summary |
+| **Progress** | Readiness/sleep/step/HRV trends, training volume, muscle balance, PRs, body measurements, goal progress, opt-in weekly leaderboard |
+| **Nutrition** | Macro rings, manual meal composition (incl. barcode lookup), AI photo scanner, macro breakdown, weekly summary |
+| **Reminders** | Recurring reminders with quiet hours, timezones and a per-occurrence delivery ledger |
 | **Habits** | Daily habit check-ins, streaks, weekly rates, configurable reminders |
 | **Goals** | Goal tracking with progress, trend and projected completion dates |
+| **Coach** | AI coaching insights (with a labelled local fallback when no provider is configured) |
 | **History** | Month calendar with per-day dots and full day summaries, plus a filterable timeline |
-| **Profile** | Goals and targets, device integration status, AI weekly coach, privacy information |
+| **Profile** | Goals and targets, units preference, security (password, 2FA, sessions), device integrations, account export/deletion, privacy |
+| **Admin** (admins only) | Deployment totals, account management and a full JSON backup download |
 
 ---
 
@@ -176,8 +179,15 @@ The active backend uses Flyway migrations in `backend/src/main/resources/db/migr
 
 Authentication uses the Spring Boot API: email/password registration and login return a short-lived JWT
 access token and a rotating opaque refresh token. The refresh token is stored by the client in localStorage
-for the current implementation; this is an acknowledged browser-security limitation. Password recovery,
-account recovery, and email verification are not implemented.
+for the current implementation; this is an acknowledged browser-security limitation.
+
+Account recovery is implemented: hashed, single-use, expiring tokens drive password reset (30 min,
+revokes every session) and email verification (24 h), delivered by SMTP when `MAIL_ENABLED=true`
+(see `docs/account-and-integrations.md`). Sessions are listed and revocable per device, passwords can be
+changed while signed in (other sessions are revoked), account deletion re-confirms the current password,
+and optional TOTP two-factor authentication (RFC 6238) can be enrolled from Profile. Google sign-in is
+available when `GOOGLE_CLIENT_ID/SECRET` are configured. `APP_REQUIRE_EMAIL_VERIFICATION=true` makes
+unverified password accounts unable to sign in until they verify.
 
 ---
 
@@ -188,7 +198,8 @@ Owned resources are scoped to the authenticated user in service queries; child r
 through their parent chain. Shared exercise and food catalogs are read-only. There is no active Supabase
 RLS layer in the Spring application.
 
-The complete security/ownership acceptance matrix remains Phase 12 work.
+The full security/ownership acceptance matrix is implemented as backend acceptance tests
+(`AuthorizationMatrixAcceptanceTest`, `AcceptanceHttpTest`, and the per-feature suites).
 
 ---
 
@@ -221,10 +232,12 @@ Key properties:
 
 ## 11. AI architecture
 
-The active backend exposes `/api/v1/coach/analyze` and `/api/v1/coach/weekly-review` through an
-`AiProvider` abstraction. Provider configuration and usage accounting are backend concerns; the browser
-never receives an API key. Complete AI usage accounting, provider quotas, and production error controls
-remain Phase 14 work.
+The active backend exposes `POST /api/v1/coach/insights` through an `AiProvider` abstraction with two
+selectable implementations: OpenAI-compatible (`AI_PROVIDER=openai`, the default) and a native Gemini
+provider (`AI_PROVIDER=gemini`). Provider configuration, bounded retries with an optional fallback model,
+usage accounting, per-user quotas and safe provider-error mapping are backend concerns; the browser
+never receives an API key. Without a configured key the coach endpoint returns a safe configuration
+error and the UI shows a clearly-labelled local fallback summary instead.
 
 ---
 
@@ -241,7 +254,10 @@ npm run preview     # preview the production build
 
 ## 13. Testing
 
-520 automated tests cover the pure business logic with Vitest:
+583 frontend tests (Vitest + Testing Library, 47 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 899 backend tests cover the API
+through MockMvc against a Testcontainers PostgreSQL (auth, ownership matrix, scanner, coach,
+health ingest/Fitbit, reminders, push, billing webhooks, admin, import/export). Highlights:
 
 - nutrition scaling, macro totals and food matching
 - AI response validation, malformed input, confidence tiers
@@ -265,8 +281,11 @@ A type error is a distinct failure from a failing test, so it is reported separa
 npm run type-check
 ```
 
-Not covered by the frontend unit suite: live AI provider calls and UI rendering. Backend acceptance
-coverage is documented in the backend test reports.
+Not covered by the automated suites: live calls to real AI/Google/Fitbit/Stripe/SMTP/push services
+(those paths are tested against fakes). `scripts/qa-live-providers.ps1` verifies a configured
+deployment end-to-end and reports ENABLED/DEGRADED/DOWN per integration; `tests/e2e/` holds manual
+browser harnesses. CI (`.github/workflows/backend-acceptance.yml`) runs the backend suite and the
+frontend type-check + tests + build on every push.
 
 ## 14. Deployment
 
@@ -285,7 +304,7 @@ back to `index.html` (`dist/_redirects` is included for that).
 
 - No secret is exposed through the frontend; backend secrets remain server-side.
 - Scan objects are stored privately and scoped to the authenticated owner.
-- Catalog writes are not exposed.
+- Shared catalog rows (foods/exercises) cannot be deleted by users; custom entries can be added.
 - CORS origins are configured explicitly and are never a wildcard, because credentials are enabled.
 - Rate limiting protects authentication, AI, scanner and general API traffic independently.
 
@@ -297,40 +316,46 @@ troubleshooting, incident response and rollback.
 
 ## 17. Known limitations
 
-**Device integrations are not live.** Apple Health and Google Health Connect are native-only APIs with
-no web access. Fitbit and Garmin need an OAuth application with server-side credentials. All four are
-described honestly in the Profile screen along with exactly what each would require. Since Phase 20 that
-list is served by `GET /api/v1/health/integrations` rather than hardcoded in the client, so what a
-person sees and what the backend would accept cannot drift. No provider is connected, and AI FitTrack
-holds no provider credential of any kind.
+**Device integrations need external apps or partner approval.** The integrations catalogue is served by
+`GET /api/v1/health/integrations`, so what a person sees and what the backend accepts cannot drift.
+Fitbit OAuth connect + 7-day activity/sleep sync is implemented and activates with
+`FITBIT_CLIENT_ID/SECRET`. Android Health Connect's server ingest (steps, active calories, weight,
+body fat) is ready, but the phone-side companion app is a separate project. Apple Health needs a native
+iOS app, and Garmin's API is partner-approved only — all three are described honestly in the Profile
+screen instead of being faked. See `docs/account-and-integrations.md`.
 
-**The PWA shell works offline, and workout logging now queues offline.** The service worker caches
-the app shell so AI FitTrack opens without a connection, and deliberately never caches private health
-data or intercepts writes. Logging a workout while offline stores the exact request in an
-IndexedDB queue and replays it through the normal REST API on reconnect, carrying a stable
-`Idempotency-Key` so a retried submission cannot create a duplicate session. The header shows a
-live Online / Offline / Syncing / pending / failed / conflict indicator.
+**Offline: shell cached, mutations queued, data online.** The service worker caches the app shell so
+AI FitTrack opens without a connection, and deliberately never caches private health data. Workout
+sessions queue through their dedicated path, and other JSON mutations that fail with a network error
+are now persisted in the same IndexedDB queue and replayed on reconnect with their idempotency key
+(auth, multipart uploads and reads never queue). The header shows a live
+Online / Offline / Syncing / pending / failed / conflict indicator.
 
-**Reminders are scheduled and accounted, but push delivery is an external deployment capability.**
+**Reminders are scheduled and accounted; push delivery needs VAPID keys.**
 Full schedule, recurring days, quiet hours and per-user timezones are persisted, and delivery runs
 through a `NotificationDeliveryProvider` with timezone-aware occurrences, per-occurrence database
-idempotency and bounded retries. No push provider is connected: without configured VAPID
-credentials the default provider reports a permanent failure rather than pretending to deliver.
-Browser push needs deployment-supplied VAPID keys and a browser subscription store, which are out
-of scope here.
+idempotency and bounded retries. Browser push is implemented end-to-end (subscription management,
+encrypted delivery, deep-link clicks) and activates with `npm run generate-vapid` keys plus
+`FITTRACK_PUSH_ENABLED=true`; without them the config endpoint reports disabled and the UI explains why.
 
-**AI features need a server key.** Without `OPENAI_API_KEY` the scanner and weekly coach return a clear
-not-configured message. Everything else works.
+**AI features need a server key.** Without `OPENAI_API_KEY` (or Gemini via `AI_PROVIDER=gemini`) the
+scanner returns a clear not-configured message and the Coach tab shows its labelled local fallback.
+Everything else works.
 
-**Not implemented at all:** social features and challenges, the admin/SaaS layer, and role-based
-authorization. I chose not to stub these rather than ship a facade.
+**Not implemented:** friends/social graph, challenges and comments (an opt-in weekly leaderboard
+exists), CSV *export* of metrics (import exists), light theme and localization (the UI is dark-only
+English; colours are largely hardcoded), an in-app database restore (operational scripts only, by
+design), and undo beyond the 10-second window on list deletions. Premium entitlements beyond the
+Pro plan mirror are not enforced feature-by-feature yet.
 
-**No visual verification.** I verified the build, types and business logic, but I have no browser tool in
-this environment, so no screen has been clicked through. If something looks wrong, tell me and I will fix it.
+**Verification status.** Backend acceptance (Testcontainers PostgreSQL) and frontend suites run in CI on
+every push. Integration code paths (Google, Fitbit, Stripe, SMTP, AI providers, web push) are tested
+against fakes/mocks; live-provider checks are a manual script (`scripts/qa-live-providers.ps1`) to run
+against a configured deployment, and browser click-through harnesses live in `tests/e2e/`.
 
 **Mutations use the Spring REST API.** Reads are centralized in `features/appData`; mutation modules call
-versioned `/api/v1` resources. Some workflows still make multiple HTTP requests for parent/child writes;
-composite transaction endpoints remain Phase 13 work.
+versioned `/api/v1` resources. Composite endpoints (workout sessions, templates, meals) make the main
+parent/child writes atomic; a few workflows still make multiple requests.
 
 **Every mutation refetches everything.** `useAppData.reload()` re-reads all 20 queries after any change.
 Simple and always correct, but more work than a targeted refresh.

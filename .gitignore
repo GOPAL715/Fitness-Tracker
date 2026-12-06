@@ -25,3 +25,6 @@ scripts/food-catalog/out/
 # OS
 .DS_Store
 Thumbs.db
+
+# Nested duplicate clones — never commit a repository inside the repository
+/Fitness-Tracker/

@@ -15,9 +15,11 @@ import java.util.Base64;
  * AES-GCM encryption for stored OAuth tokens.
  *
  * <p>OAuth access/refresh tokens are bearer credentials, so they must never rest in the database
- * as plaintext. The key is derived from the deployment JWT secret (SHA-256 → 256-bit AES key):
- * rotating the JWT secret therefore also invalidates stored provider tokens, which users simply
- * reconnect. Each ciphertext carries its own random 96-bit IV, prefixed before encryption output.
+ * as plaintext. The key is derived (SHA-256 → 256-bit AES key) from the dedicated
+ * {@code TOKEN_ENCRYPTION_SECRET} when set, falling back to the JWT secret — set the dedicated
+ * secret so rotating the JWT secret does not orphan stored provider tokens (users would
+ * otherwise simply reconnect). Each ciphertext carries its own random 96-bit IV, prefixed
+ * before the encryption output.
  */
 @Service
 public class TokenCipher {
@@ -28,7 +30,9 @@ public class TokenCipher {
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
 
-    public TokenCipher(@Value("${app.jwt-secret}") String secret) {
+    public TokenCipher(@Value("${app.token-encryption-secret:}") String dedicatedSecret,
+                       @Value("${app.jwt-secret}") String jwtSecret) {
+        String secret = dedicatedSecret != null && !dedicatedSecret.isBlank() ? dedicatedSecret : jwtSecret;
         try {
             byte[] derived = MessageDigest.getInstance("SHA-256")
                     .digest(secret.getBytes(StandardCharsets.UTF_8));

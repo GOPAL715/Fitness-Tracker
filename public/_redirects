@@ -1,0 +1,3 @@
+# SPA fallback: every unknown route serves the app shell (deep links like
+# /reset-password, /verify-email, /auth/callback and /reminders/{id} are client-routed).
+/*    /index.html   200

@@ -16,7 +16,17 @@ deployment, incident response and rollback.
 | `STORAGE_PATH` | yes | Directory for private scan images. Mount as a persistent volume. |
 | `REDIS_HOST` / `REDIS_PORT` | recommended | Shared rate-limit state when running more than one instance. |
 | `RATE_LIMIT_REDIS_ENABLED` | recommended | Set true to use Redis for rate limits across instances. |
-| `OPENAI_API_KEY` | optional | Enables the AI features. Absent means a clear "not configured" response. |
+| `OPENAI_API_KEY` | optional | Enables the AI features (with `AI_PROVIDER=openai`, the default). Absent means a clear "not configured" response and the Coach falls back locally. |
+| `GEMINI_API_KEY` + `AI_PROVIDER=gemini` | optional | Alternative AI provider. See `.env.example` for model/fallback settings. |
+| `TOKEN_ENCRYPTION_SECRET` | recommended | Encrypts stored Fitbit OAuth tokens. Falls back to `JWT_SECRET` when unset — set it so JWT rotation does not orphan provider tokens. |
+| `MAIL_ENABLED` + `MAIL_HOST`/`MAIL_PORT`/`MAIL_USERNAME`/`MAIL_PASSWORD`/`MAIL_FROM` | required for account mail | Delivers password-reset and email-verification links (`FRONTEND_BASE_URL` must be the public app origin). Disabled in production logs a startup warning. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | optional | Enables Continue-with-Google. Register redirect URI `<FRONTEND_BASE_URL>/auth/callback`. |
+| `FITBIT_CLIENT_ID` / `FITBIT_CLIENT_SECRET` | optional | Enables Fitbit connect/sync. Register redirect URI `<FRONTEND_BASE_URL>/health/fitbit/callback`. |
+| `STRIPE_SECRET_KEY` / `STRIPE_PRICE_ID` / `STRIPE_WEBHOOK_SECRET` | optional | Enables Pro billing; point the Stripe webhook at `<backend>/api/v1/billing/webhook`. |
+| `ADMIN_EMAILS` | optional | Comma-separated deployment admins for the Admin tab (or grant the `ADMIN` role row). Malformed entries fail startup. |
+| `APP_REQUIRE_EMAIL_VERIFICATION` | optional | When `true`, unverified password accounts cannot sign in (Google accounts exempt). |
+| `FITTRACK_PUSH_ENABLED` + `FITTRACK_VAPID_*` | optional | Web-push delivery. Generate keys with `npm run generate-vapid`. |
+| `DIGEST_ENABLED` / `DIGEST_CRON` | optional | Weekly summary email job (defaults on; only opted-in users receive mail). |
 
 Rate limits are tuned with `RATE_LIMIT_AUTH_REQUESTS`, `RATE_LIMIT_API_REQUESTS` and
 `RATE_LIMIT_AI_REQUESTS`, each with a matching `RATE_LIMIT_*_WINDOW` in seconds.

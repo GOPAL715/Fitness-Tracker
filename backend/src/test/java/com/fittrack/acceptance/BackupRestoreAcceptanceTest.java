@@ -58,12 +58,14 @@ class BackupRestoreAcceptanceTest extends AbstractAcceptanceTest {
         // row before it stays valid.
         // V17 adds email_verified and the auth_action_tokens table (password reset / email
         // verification). V18 adds provider_oauth_tokens for Fitbit. V19 mirrors the Stripe
-        // subscription onto app_users plan columns. All are additive/opt-in columns or new
-        // tables, so every row recorded before them stays valid.
+        // subscription onto app_users plan columns. V20 adds the account-feature columns
+        // (TOTP, avatar, refresh-token session metadata, food barcode, exercise video_url,
+        // profile units/leaderboard opt-in, weekly-digest opt-in). All are additive/opt-in
+        // columns or new tables, so every row recorded before them stays valid.
 
         assertThat(applied).extracting(row -> String.valueOf(row.get("version")))
         .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-                "17", "18", "19");
+                "17", "18", "19", "20");
     }
 
     /**

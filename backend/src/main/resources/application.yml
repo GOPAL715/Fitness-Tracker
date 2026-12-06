@@ -64,6 +64,7 @@ app:
     cron: ${DIGEST_CRON:0 0 8 * * MON}
   ai-provider: ${AI_PROVIDER:openai}
   jwt-secret: ${JWT_SECRET:change-this-development-secret-to-at-least-32-bytes}
+  token-encryption-secret: ${TOKEN_ENCRYPTION_SECRET:}
   access-ttl: PT15M
   refresh-ttl: P30D
   storage-path: ${STORAGE_PATH:./private-storage}
