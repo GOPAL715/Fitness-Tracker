@@ -28,7 +28,27 @@ spring:
       max-request-size: 9MB
   flyway:
     enabled: true
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:25}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
 app:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:no-reply@fittrack.local}
+  frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  oauth:
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+  admin-emails: ${ADMIN_EMAILS:}
   ai-provider: ${AI_PROVIDER:openai}
   jwt-secret: ${JWT_SECRET:change-this-development-secret-to-at-least-32-bytes}
   access-ttl: PT15M
