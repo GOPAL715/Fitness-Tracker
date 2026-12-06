@@ -32,6 +32,10 @@ import {
 } from "../lib/workoutMetrics";
 import { computeGoalProgress } from "./GoalsView";
 
+/** The API returns null for an unmeasured value; never let it become NaN or "null" on screen. */
+const num = (v: number | null | undefined) =>
+  typeof v === "number" && Number.isFinite(v) ? v : 0;
+
 type Props = {
   metrics: DailyMetric[];
   workouts: Workout[];
@@ -173,7 +177,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
             <div className="stat-icon" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}><Activity size={18} /></div>
           </div>
           <div className="stat-value">{latest?.readiness ?? 0}</div>
-          <span className="stat-meta">{first ? `Started at ${first.readiness}` : "No baseline yet"}</span>
+          <span className="stat-meta">{first ? `Started at ${num(first.readiness)}` : "No baseline yet"}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
@@ -181,7 +185,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
             <div className="stat-icon" style={{ background: "rgba(167,139,250,0.14)", color: "#a78bfa" }}><Moon size={18} /></div>
           </div>
           <div className="stat-value">
-            {chrono.length ? round(chrono.reduce((s, m) => s + m.sleep_hours, 0) / chrono.length, 1) : 0}
+            {chrono.length ? round(chrono.reduce((s, m) => s + num(m.sleep_hours), 0) / chrono.length, 1) : 0}
           </div>
           <span className="stat-meta">hours per night</span>
         </div>
@@ -191,7 +195,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
             <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "#4ade80" }}><Footprints size={18} /></div>
           </div>
           <div className="stat-value">
-            {chrono.length ? Math.round(chrono.reduce((s, m) => s + m.steps, 0) / chrono.length).toLocaleString() : 0}
+            {chrono.length ? Math.round(chrono.reduce((s, m) => s + num(m.steps), 0) / chrono.length).toLocaleString() : 0}
           </div>
           <span className="stat-meta">per day</span>
         </div>
@@ -393,7 +397,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24, flexWrap: "wrap" }}>
             <ProgressRing
-              value={metrics.length ? round((metrics.reduce((s, m) => s + m.steps, 0) / metrics.length / 10000) * 100) : 0}
+              value={metrics.length ? round((metrics.reduce((s, m) => s + num(m.steps), 0) / metrics.length / 10000) * 100) : 0}
               max={100}
               size={120}
               stroke={11}
@@ -401,7 +405,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
               sublabel="STEP GOAL"
             />
             <ProgressRing
-              value={chrono.length ? round((chrono.reduce((s, m) => s + m.sleep_hours, 0) / chrono.length / 8) * 100) : 0}
+              value={chrono.length ? round((chrono.reduce((s, m) => s + num(m.sleep_hours), 0) / chrono.length / 8) * 100) : 0}
               max={100}
               size={120}
               stroke={11}

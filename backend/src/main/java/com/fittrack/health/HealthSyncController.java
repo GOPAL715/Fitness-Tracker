@@ -63,6 +63,7 @@ public class HealthSyncController {
     public HealthDeviceResponse register(@RequestBody Map<String, Object> body,
                                          @AuthenticationPrincipal String user) {
         UUID owner = uuid(user);
+        if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
         if (body.containsKey("user_id")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "user_id is server controlled");
         }

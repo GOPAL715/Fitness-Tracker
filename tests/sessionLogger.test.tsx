@@ -194,12 +194,16 @@ describe("SessionLogger save", () => {
   it("queues the session and reports it when offline", async () => {
     Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
     const onQueued = vi.fn();
-    renderLogger({ initialTitle: "Push Day", onQueued });
+    const onSaved = vi.fn();
+    renderLogger({ initialTitle: "Push Day", onQueued, onSaved });
     fillSession();
 
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
+    // A queued save must not also trigger the online "saved" callback: App.tsx reloads data in
+    // both, so the old fall-through fetched everything twice.
+    expect(onSaved).not.toHaveBeenCalled();
     expect(calls).toHaveLength(0);
     const queued = await listAll();
     expect(queued).toHaveLength(1);

@@ -23,7 +23,7 @@ public class SecurityConfig {
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean("fittrackCorsSource") org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource(
-            @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000}") String configured,
+            @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000}") String configured,
             @org.springframework.beans.factory.annotation.Value("${app.production:false}") boolean production) {
         var c = new org.springframework.web.cors.CorsConfiguration();
         // Origins are explicit, never a wildcard: credentialed requests forbid "*".
@@ -44,7 +44,9 @@ public class SecurityConfig {
         }
         c.setAllowedOrigins(origins);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        c.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // Idempotency-Key is sent by the Coach and offline workout-sync clients. Without it the
+        // preflight is refused and those features fail in the browser before the request is made.
+        c.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"));
         c.setAllowCredentials(true);
         if (production) c.setMaxAge(3600L);
         var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();

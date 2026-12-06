@@ -285,3 +285,42 @@ describe("safe scan error states", () => {
   });
 });
 
+describe("catalog resolution and removal", () => {
+  const banana: Food = {
+    id: "f-banana", name: "Bananas, raw", category: "Fruits", serving_size: 100, serving_unit: "g",
+    calories: 89, protein_g: 1.09, carbs_g: 22.84, fat_g: 0.33, fiber_g: 2.6, sugar_g: 12.23,
+    sodium_mg: 1, source: "test",
+  };
+
+  it("syncs a conservatively matched catalog food before confirming", async () => {
+    stubFetch(() => ({
+      status: 201,
+      body: scan({ items: [{ id: "item-1", foodId: null, name: "banana slices", grams: 150, confidence: 0.8 }] }),
+    }));
+    renderModal({ foods: [food, banana] });
+    fireEvent.change(screen.getByTestId("scanner-file"), { target: { files: [jpeg()] } });
+    fireEvent.click(await screen.findByRole("button", { name: /analyze food/i }));
+    await screen.findByRole("button", { name: /confirm meal/i });
+    fireEvent.click(screen.getByRole("button", { name: /confirm meal/i }));
+
+    await waitFor(() => expect(callFor("/items")).toBeTruthy());
+    expect(callFor("/items")!.body[0].foodId).toBe("f-banana");
+  });
+
+  it("deletes a removed item on the server so it cannot reappear in the meal", async () => {
+    await reachReview(() => ({
+      status: 201,
+      body: scan({ items: [
+        { id: "item-1", foodId: "f1", name: "Cooked white rice", grams: 150, confidence: 0.9 },
+        { id: "item-2", foodId: "f1", name: "Cooked white rice", grams: 100, confidence: 0.7 },
+      ] }),
+    }));
+    expect(screen.getAllByRole("button", { name: /remove cooked white rice/i })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: /remove cooked white rice/i })[1]);
+
+    await waitFor(() => expect(callFor("/items/item-2")).toBeTruthy());
+    expect(callFor("/items/item-2")!.method).toBe("DELETE");
+    expect(screen.getAllByRole("button", { name: /remove cooked white rice/i })).toHaveLength(1);
+  });
+});
+

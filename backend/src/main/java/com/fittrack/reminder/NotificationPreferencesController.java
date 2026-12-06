@@ -56,6 +56,7 @@ public class NotificationPreferencesController {
     public Map<String, Object> put(@RequestBody Map<String, Object> body,
             @AuthenticationPrincipal String principal) {
         UUID userId = uuid(principal);
+        if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
         Preferences validated;
         try {
             validated = NotificationPreferencesService.validate(

@@ -53,6 +53,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
     ResponseEntity<?> methodNotSupported(org.springframework.web.HttpRequestMethodNotSupportedException e) {
+        // Deliberately 404, not 405: the acceptance suite pins this so an unsupported method
+        // cannot be used to enumerate which routes exist (see AuthorizationMatrixAcceptanceTest).
         return ResponseEntity.status(404).body(body(404, "Not Found", "not_found", "Resource endpoint not found"));
     }
 

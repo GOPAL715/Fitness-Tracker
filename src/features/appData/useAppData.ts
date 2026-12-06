@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { todayISO } from "../../lib/utils";
 import type { DailyMetric } from "../../lib/domain";
@@ -6,6 +6,8 @@ import { addWater, fetchAppData, needsOnboarding, EMPTY_APP_DATA, type AppData }
 
 export type UseAppData = AppData & {
   loading: boolean;
+  /** True while a background refresh is in flight; the existing UI stays mounted. */
+  refreshing: boolean;
   error: string | null;
   needsOnboarding: boolean;
   completeOnboarding: () => void;
@@ -29,12 +31,17 @@ export function useAppData(): UseAppData {
 
   const [data, setData] = useState<AppData>(EMPTY_APP_DATA);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasOnboarded, setHasOnboarded] = useState(true);
+  const hasLoaded = useRef(false);
 
   const reload = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
+    // Only the first fetch owns the full-screen loading state. Every later save used to flip
+    // loading back on, unmounting the active view (and any open modal) on every successful save.
+    if (hasLoaded.current) setRefreshing(true);
+    else setLoading(true);
     setError(null);
 
     try {
@@ -45,6 +52,8 @@ export function useAppData(): UseAppData {
       setError("AI FitTrack could not load your data. Check your connection and try again.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
+      hasLoaded.current = true;
     }
   }, [user]);
 
@@ -70,6 +79,7 @@ export function useAppData(): UseAppData {
   return {
     ...data,
     loading,
+    refreshing,
     error,
     needsOnboarding: !hasOnboarded,
     completeOnboarding: () => setHasOnboarded(true),

@@ -46,6 +46,9 @@ export const analyzeFoodPhoto = scanFood;
 export type ScanItemCorrection = { itemId: string; foodId?: string | null; name?: string; grams: number };
 
 /** Applies the user's corrections server-side, which recalculates the item's nutrition. */
+export const deleteScanItem = (scanId: string, itemId: string) =>
+  apiClient<void>(`/food-scans/${scanId}/items/${itemId}`, { method: "DELETE" });
+
 export const correctScanItems = (scanId: string, items: ScanItemCorrection[]) =>
   apiClient<FoodScan>(`/food-scans/${scanId}/items`, { method: "PUT", ...json(items) });
 
