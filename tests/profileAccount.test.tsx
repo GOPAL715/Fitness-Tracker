@@ -42,12 +42,19 @@ let calls: Call[] = [];
 
 function stubFetch() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({ url: String(input), method: init?.method ?? "GET" });
-    return { ok: true, status: 200, json: async () => ({}) } as Response;
+    const url = String(input);
+    calls.push({ url, method: init?.method ?? "GET" });
+    const body = url.includes("/billing/checkout")
+      ? { url: "https://checkout.stripe.test/x" }
+      : {};
+    return { ok: true, status: 200, json: async () => body } as Response;
   });
 }
 
-function renderProfile(onAccountDeleted = vi.fn()) {
+function renderProfile(
+  onAccountDeleted = vi.fn(),
+  billing?: { enabled: boolean; plan: string; status: string },
+) {
   return render(
     <ProfileView
       profile={profile}
@@ -55,6 +62,7 @@ function renderProfile(onAccountDeleted = vi.fn()) {
       notifications={[]}
       onRefresh={vi.fn()}
       onAccountDeleted={onAccountDeleted}
+      billing={billing ?? null}
     />,
   );
 }
@@ -101,5 +109,28 @@ describe("ProfileView account", () => {
     fireEvent.click(screen.getByRole("button", { name: /delete my account/i }));
     await waitFor(() => expect(onAccountDeleted).toHaveBeenCalled());
     expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/me"))).toBe(true);
+  });
+
+  it("upgrades to Pro through the hosted checkout when billing is enabled", async () => {
+    stubFetch();
+    const originalLocation = window.location;
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      writable: true,
+      value: { assign, origin: originalLocation.origin, pathname: "/", search: "", href: originalLocation.href },
+    });
+    try {
+      renderProfile(vi.fn(), { enabled: true, plan: "free", status: "none" });
+      fireEvent.click(screen.getByRole("button", { name: /upgrade to pro/i }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.stripe.test/x"));
+      expect(calls.some((c) => c.method === "POST" && c.url.includes("/billing/checkout"))).toBe(true);
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        writable: true,
+        value: originalLocation,
+      });
+    }
   });
 });

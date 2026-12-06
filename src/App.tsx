@@ -24,6 +24,7 @@ import SessionLogger from "./views/SessionLogger";
 import AdminView from "./views/AdminView";
 import { FitbitCallbackScreen, GoogleCallbackScreen, PasswordResetScreen, VerifyEmailScreen } from "./views/AuthTokenScreens";
 import { getAdminAccess } from "./lib/api/adminApi";
+import { getBillingConfig, getMyPlan, type MyPlan } from "./lib/api/billingApi";
 import type { Reminder } from "./lib/api/reminderApi";
 
 /**
@@ -85,6 +86,24 @@ export default function App() {
     getAdminAccess()
       .then(() => { if (active) setIsAdmin(true); })
       .catch(() => { if (active) setIsAdmin(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  // Billing is config-gated like admin: probe once per sign-in, hide the card when disabled.
+  const [billing, setBilling] = useState<{ enabled: boolean; plan: string; status: string; currentPeriodEnd?: string | null } | null>(null);
+  useEffect(() => {
+    if (!user) {
+      setBilling(null);
+      return;
+    }
+    let active = true;
+    getBillingConfig()
+      .then(async (config) => {
+        if (!active || !config.enabled) return;
+        const plan: MyPlan = await getMyPlan();
+        if (active) setBilling({ enabled: true, plan: plan.plan, status: plan.status, currentPeriodEnd: plan.currentPeriodEnd });
+      })
+      .catch(() => { if (active) setBilling(null); });
     return () => { active = false; };
   }, [user]);
 
@@ -274,6 +293,7 @@ export default function App() {
           onRefresh={app.reload}
           onOpenNotificationSettings={() => setShowNotificationSettings(true)}
           onAccountDeleted={signOut}
+          billing={billing}
         />
       )}
 

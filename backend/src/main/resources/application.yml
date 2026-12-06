@@ -52,6 +52,11 @@ app:
   fitbit:
     client-id: ${FITBIT_CLIENT_ID:}
     client-secret: ${FITBIT_CLIENT_SECRET:}
+  billing:
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      price-id: ${STRIPE_PRICE_ID:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
   admin-emails: ${ADMIN_EMAILS:}
   ai-provider: ${AI_PROVIDER:openai}
   jwt-secret: ${JWT_SECRET:change-this-development-secret-to-at-least-32-bytes}

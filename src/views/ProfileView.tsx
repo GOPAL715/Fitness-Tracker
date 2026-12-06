@@ -29,6 +29,7 @@ import { useAuth } from "../lib/auth";
 import { apiData } from "../lib/api/dataAdapter";
 import { apiClient } from "../lib/api/apiClient";
 import { resendVerification } from "../lib/api/auth";
+import { createCheckout } from "../lib/api/billingApi";
 
 type Props = {
   profile: Profile | null;
@@ -44,6 +45,8 @@ type Props = {
   onOpenNotificationSettings?: () => void;
   /** Called after the account is deleted (App wires sign-out). */
   onAccountDeleted?: () => void | Promise<unknown>;
+  /** Billing state from App (config-gated); absent hides the subscription card entirely. */
+  billing?: { enabled: boolean; plan: string; status: string; currentPeriodEnd?: string | null } | null;
 };
 
 const kindIcon = {
@@ -149,7 +152,7 @@ export function validateForm(form: ProfileForm): string | null {
   return null;
 }
 
-export default function ProfileView({ profile, devices, notifications, onRefresh, onOpenNotificationSettings, onAccountDeleted }: Props) {
+export default function ProfileView({ profile, devices, notifications, onRefresh, onOpenNotificationSettings, onAccountDeleted, billing }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -162,6 +165,27 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [billingNotice, setBillingNotice] = useState<string | null>(null);
+  const [billingBusy, setBillingBusy] = useState(false);
+
+  // Stripe returns to /profile?billing=success|cancelled; surface that outcome once.
+  useEffect(() => {
+    const outcome = new URLSearchParams(window.location.search).get("billing");
+    if (outcome === "success") setBillingNotice("Your Pro subscription is active. Welcome aboard!");
+    else if (outcome === "cancelled") setBillingNotice("Checkout was cancelled; your plan is unchanged.");
+  }, []);
+
+  async function upgradeToPro() {
+    setBillingBusy(true);
+    setBillingNotice(null);
+    try {
+      const { url } = await createCheckout();
+      window.location.assign(url);
+    } catch {
+      setBillingNotice("Checkout could not be started. Please try again.");
+      setBillingBusy(false);
+    }
+  }
 
   async function exportMyData() {
     setAccountBusy("export");
@@ -633,6 +657,23 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           </div>
         )}
       </div>
+
+      {billing?.enabled && (
+        <div className="card">
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Subscription</div>
+          {billingNotice && <div className="info-note" role="status">{billingNotice}</div>}
+          <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+            {billing.plan === "pro"
+              ? `You are on the Pro plan${billing.currentPeriodEnd ? ` (current period ends ${billing.currentPeriodEnd.slice(0, 10)})` : ""}.`
+              : "You are on the Free plan. Upgrade to Pro for advanced AI coaching, unlimited photo scans and priority support."}
+          </p>
+          {billing.plan !== "pro" && (
+            <button className="btn btn-secondary btn-sm" onClick={() => void upgradeToPro()} disabled={billingBusy} style={{ marginTop: 10 }}>
+              {billingBusy ? "Opening checkout…" : "Upgrade to Pro"}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Privacy */}
       <div className="card">
