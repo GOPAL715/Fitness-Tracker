@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -100,5 +101,24 @@ class AccountFeaturesAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(jdbc.queryForObject(
                 "select sleep_hours from daily_metrics where user_id=CAST(? AS uuid) and metric_date='2026-12-01'",
                 java.math.BigDecimal.class, session.id()).doubleValue()).isEqualTo(8.0);
+    }
+
+    @Test
+    @DisplayName("malformed multipart (no file part) is a 400, never a 500")
+    void malformedMultipartIs400() throws Exception {
+        Session session = register("multipart-");
+        MvcResult result = mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/v1/me/avatar")
+                        .header("Authorization", "Bearer " + session.access()))
+                .andReturn();
+        assertStatus(result, 400);
+
+        // A JSON body where multipart is required is a 415, also never a 500.
+        MvcResult wrongType = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/me/avatar")
+                        .header("Authorization", "Bearer " + session.access())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andReturn();
+        assertStatus(wrongType, 415);
     }
 }

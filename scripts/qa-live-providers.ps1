@@ -2,7 +2,7 @@
   Live provider verification for AI FitTrack.
 
   Checks every configure-to-activate integration against a REAL running backend and reports
-  ENABLED (credentials present and responding), DEGRADED (reachable but not configured — the
+  ENABLED (credentials present and responding), DEGRADED (reachable but not configured - the
   supported state), or DOWN (the backend/endpoint is not answering correctly). Creates one
   throwaway account; touches no existing data.
 
@@ -51,7 +51,7 @@ if ($reg.Status -ge 200 -and $reg.Status -lt 300 -and $reg.Body.access_token) {
   $token = $reg.Body.access_token
   Report "Backend account" "ENABLED" "$( $email ) registered"
 } else {
-  Report "Backend account" "DOWN" "register returned HTTP $($reg.Status) — is the backend running at $BaseUrl?"
+  Report "Backend account" "DOWN" "register returned HTTP $($reg.Status) - is the backend running at $BaseUrl?"
 }
 
 function Check-Config([string]$Name, [string]$Path, [string]$EnabledDetail) {
@@ -71,9 +71,9 @@ if ($token) {
   # Actuator liveness (origin derived from BaseUrl host).
   $origin = ([uri]$BaseUrl).Scheme + "://" + ([uri]$BaseUrl).Authority
   try {
-    $h = Invoke-WebRequest -Uri "$origin/actuator/health" -UseBasicParsing -TimeoutSec 10
+    $h = Invoke-WebRequest -Uri "$origin/actuator/health/liveness" -UseBasicParsing -TimeoutSec 10
     Report "Actuator health" "ENABLED" "HTTP $([int]$h.StatusCode)"
-  } catch { Report "Actuator health" "DOWN" "no response at $origin/actuator/health" }
+  } catch { Report "Actuator health" "DOWN" "no response at $origin/actuator/health/liveness" }
 
   Check-Config "Google sign-in" "/auth/oauth/google/config" "Google OAuth client configured"
   Check-Config "Web push" "/push/config" "VAPID keys configured and push enabled"

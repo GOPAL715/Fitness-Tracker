@@ -46,6 +46,26 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body(400, "Bad Request", "invalid_request", e.getMessage()));
     }
 
+    /** A malformed multipart body (missing file part, wrong boundary) is a client error, not a 500. */
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    ResponseEntity<?> missingPart(org.springframework.web.multipart.support.MissingServletRequestPartException e) {
+        return ResponseEntity.badRequest().body(body(400, "Bad Request", "invalid_request",
+                "Upload is missing the required file part"));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    ResponseEntity<?> multipart(org.springframework.web.multipart.MultipartException e) {
+        return ResponseEntity.badRequest().body(body(400, "Bad Request", "invalid_request",
+                "Upload could not be read"));
+    }
+
+    /** Wrong content type for an upload endpoint (e.g. JSON instead of multipart) is a 415, not a 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<?> mediaType(org.springframework.web.HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(415).body(body(415, "Unsupported Media Type", "unsupported_media_type",
+                "Content-Type is not supported"));
+    }
+
     @ExceptionHandler(java.util.NoSuchElementException.class)
     ResponseEntity<?> missing(java.util.NoSuchElementException e) {
         return ResponseEntity.status(404).body(body(404, "Not Found", "not_found", e.getMessage()));

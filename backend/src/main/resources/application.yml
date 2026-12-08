@@ -213,6 +213,11 @@ management:
       # optional here (the limiter falls back to in-process state), so it is disabled and the
       # Phase 16 RedisHealthIndicator reports UNKNOWN until RATE_LIMIT_REDIS_ENABLED=true.
       enabled: false
+    mail:
+      # Same degrade-don't-fail posture as Redis above: the mail starter auto-configures a
+      # health indicator that connects to MAIL_HOST; with mail unconfigured (the default) that
+      # would report DOWN forever and poison /actuator/health despite the app serving fine.
+      enabled: false
     livenessstate:
       enabled: true
     readinessstate:
