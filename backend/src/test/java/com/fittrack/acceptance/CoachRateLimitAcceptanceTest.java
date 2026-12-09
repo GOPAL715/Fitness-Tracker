@@ -30,8 +30,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         // The AI quota is the tighter of the two, so the quota refusal is reached first.
-        "app.ai-limits.requests-per-minute=3",
-        "app.ai-limits.requests-per-day=50",
+        // Keep the transport bucket out of the way so this test reaches the daily AI quota.
+        "app.ai-limits.requests-per-minute=20",
+        "app.ai-limits.requests-per-day=3",
         "app.rate-limit.coach-requests=20",
         "app.rate-limit.coach-window-seconds=60"
 })
