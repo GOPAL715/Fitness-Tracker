@@ -49,7 +49,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
     setEditing(t);
     setForm({ name: t.name, description: t.description, workout_type: t.workout_type, estimated_minutes: t.estimated_minutes });
     setPicked(
-      t.items.filter((i) => i.exercise).map((i) => ({ exercise: i.exercise as Exercise, target_sets: i.target_sets, target_reps: i.target_reps }))
+      (t.items ?? []).filter((i) => i.exercise).map((i) => ({ exercise: i.exercise as Exercise, target_sets: i.target_sets, target_reps: i.target_reps }))
     );
     setError(null);
     setEditorOpen(true);
@@ -106,7 +106,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
           estimated_minutes: t.estimated_minutes,
           favorite: false,
         },
-        exercises: t.items.map((i, idx) => ({
+        exercises: (t.items ?? []).map((i, idx) => ({
           exercise_id: i.exercise_id,
           order_index: idx,
           target_sets: i.target_sets,
@@ -144,7 +144,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
             estimated_minutes: t.estimated_minutes,
             favorite: t.is_favorite,
           },
-          exercises: t.items.map((i, idx) => ({
+          exercises: (t.items ?? []).map((i, idx) => ({
             exercise_id: i.exercise_id,
             order_index: idx,
             target_sets: i.target_sets,
@@ -204,13 +204,13 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
               )}
 
               <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "14px 0" }}>
-                {t.items.slice(0, 4).map((i) => (
+                {(t.items ?? []).slice(0, 4).map((i) => (
                   <div key={i.id} className="template-row">
                     <span style={{ color: "#cbd5e1", fontSize: 13 }}>{i.exercise?.name ?? "Unknown exercise"}</span>
                     <span className="stat-meta">{i.target_sets} × {i.target_reps}</span>
                   </div>
                 ))}
-                {t.items.length > 4 && <span className="stat-meta">+ {t.items.length - 4} more exercises</span>}
+                {(t.items ?? []).length > 4 && <span className="stat-meta">+ {(t.items ?? []).length - 4} more exercises</span>}
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

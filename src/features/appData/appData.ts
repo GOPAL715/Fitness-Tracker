@@ -127,6 +127,41 @@ export function hydrateTemplates(
 }
 
 /**
+ * Joins the raw `/app-data` payload into the shapes the views consume.
+ *
+ * <p>The server returns flat collections (sessions, workoutExercises, exerciseSets,
+ * templates, templateExercises); views expect sessions with nested `exercises` (each with
+ * `sets`) and templates with nested `items`. This join was previously never wired into the
+ * fetch path, so live sessions reached Workouts/Progress without `exercises` and crashed
+ * the render (`e.exercises is not iterable`). Kept pure and exported so the wiring itself
+ * is regression-tested against a server-shaped payload.
+ */
+export function hydrateAppData(raw: Record<string, unknown>): AppData {
+  const exercises = (Array.isArray(raw.exercises) ? raw.exercises : []) as Exercise[];
+  const exercisesById = new Map(exercises.map((e) => [e.id, e]));
+  const pick = (...keys: string[]): unknown[] => {
+    for (const key of keys) {
+      if (Array.isArray(raw[key])) return raw[key] as unknown[];
+    }
+    return [];
+  };
+  return {
+    ...(raw as unknown as AppData),
+    sessions: hydrateSessions(
+      pick("sessions") as WorkoutSession[],
+      pick("workoutExercises", "workout_exercises") as WorkoutExercise[],
+      pick("exerciseSets", "exercise_sets") as ExerciseSet[],
+      exercisesById,
+    ),
+    templates: hydrateTemplates(
+      pick("templates") as WorkoutTemplate[],
+      pick("templateExercises", "template_exercises") as TemplateExercise[],
+      exercisesById,
+    ),
+  };
+}
+
+/**
  * Loads everything the application renders.
  *
  * The first pass is a single parallel batch; the nested session and template
@@ -135,7 +170,8 @@ export function hydrateTemplates(
  */
 export async function fetchAppData(_userId: string): Promise<AppData> {
   const { getAppData, addWater: logWater } = await import("../../lib/api/data");
-  return getAppData() as Promise<AppData>;
+  const raw = await getAppData();
+  return hydrateAppData((raw ?? {}) as Record<string, unknown>);
 }
 export async function addWater(_userId: string, metric: DailyMetric | null, oz: number): Promise<void> {
   const { addWater: logWater } = await import("../../lib/api/data"); await logWater(metric, oz);

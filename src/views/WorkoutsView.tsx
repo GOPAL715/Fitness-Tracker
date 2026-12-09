@@ -187,7 +187,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
               notes: snapshot.notes ?? null,
               completed: snapshot.completed,
             },
-            exercises: snapshot.exercises.map((e, idx) => ({
+            exercises: (snapshot.exercises ?? []).map((e, idx) => ({
               exercise_id: e.exercise_id,
               order_index: idx,
               notes: e.notes ?? null,
@@ -389,7 +389,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                   </div>
 
                   <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-                    {s.exercises.map((we) => {
+                    {(s.exercises ?? []).map((we) => {
                       const exSets = we.sets.filter((x) => x.completed);
                       if (exSets.length === 0) return null;
                       return (

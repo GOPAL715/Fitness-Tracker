@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { hydrateSessions, hydrateTemplates, needsOnboarding, EMPTY_APP_DATA } from "../src/features/appData/appData";
+import { hydrateAppData, hydrateSessions, hydrateTemplates, needsOnboarding, EMPTY_APP_DATA } from "../src/features/appData/appData";
+import { computeSessionMetrics, weeklyVolumeSeries } from "../src/lib/workoutMetrics";
 import { TABS, DEFAULT_TAB } from "../src/features/navigation/tabs";
 import type { Exercise, ExerciseSet, WorkoutExercise, WorkoutSession, WorkoutTemplate, TemplateExercise } from "../src/lib/types";
 import type { Profile } from "../src/lib/domain";
@@ -99,6 +100,47 @@ describe("hydrateSessions", () => {
     const result = hydrateSessions([session("s1")], [], [], new Map());
     expect(result[0].title).toBe("Push");
     expect(result[0].perceived_effort).toBe(7);
+  });
+});
+
+/* ---------- Whole-payload hydration (the live regression) ---------- */
+
+describe("hydrateAppData", () => {
+  it("joins a server-shaped flat payload into nested sessions and templates", () => {
+    // Exactly what /app-data returns live: sessions/templates have NO nested children;
+    // workoutExercises/exerciseSets/templateExercises are separate top-level arrays.
+    const raw = {
+      profile: { id: "p1" },
+      exercises: [exercise],
+      sessions: [session("s1")],
+      workoutExercises: [we("w1", "s1")],
+      exerciseSets: [set("x1", "w1")],
+      templates: [template("t1")],
+      templateExercises: [te("i1", "t1")],
+    } as unknown as Record<string, unknown>;
+
+    const result = hydrateAppData(raw);
+    expect(result.sessions[0].exercises).toHaveLength(1);
+    expect(result.sessions[0].exercises[0].sets).toHaveLength(1);
+    expect(result.sessions[0].exercises[0].exercise?.name).toBe("Bench Press");
+    expect(result.templates[0].items).toHaveLength(1);
+    expect(result.templates[0].items[0].exercise?.name).toBe("Bench Press");
+    // The views' metrics must survive the hydrated shape end to end.
+    expect(computeSessionMetrics(result.sessions[0]).totalSets).toBe(1);
+    expect(Array.isArray(weeklyVolumeSeries(result.sessions))).toBe(true);
+  });
+
+  it("metrics tolerate a session whose exercises array is missing entirely", () => {
+    const bare = { ...session("s1"), exercises: undefined } as unknown as Parameters<typeof computeSessionMetrics>[0];
+    expect(() => computeSessionMetrics(bare)).not.toThrow();
+    expect(computeSessionMetrics(bare).totalSets).toBe(0);
+    expect(() => weeklyVolumeSeries([bare])).not.toThrow();
+  });
+
+  it("tolerates missing child collections without leaving undefined nests", () => {
+    const result = hydrateAppData({ sessions: [session("s1")], templates: [template("t1")] } as unknown as Record<string, unknown>);
+    expect(result.sessions[0].exercises).toEqual([]);
+    expect(result.templates[0].items).toEqual([]);
   });
 });
 

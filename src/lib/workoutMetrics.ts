@@ -19,8 +19,8 @@ export function computeSessionMetrics(session: SessionWithDetail): SessionMetric
   let totalVolume = 0;
   let heaviest: SessionMetrics["heaviestLift"] = null;
 
-  for (const we of session.exercises) {
-    for (const s of we.sets) {
+  for (const we of session.exercises ?? []) {
+    for (const s of we.sets ?? []) {
       if (!s.completed) continue;
       totalSets += 1;
       const reps = s.reps ?? 0;
@@ -73,9 +73,9 @@ export function weeklyVolumeSeries(sessions: SessionWithDetail[], weeks = 8): { 
 export function muscleDistribution(sessions: SessionWithDetail[]): { muscle: string; sets: number; share: number }[] {
   const counts = new Map<string, number>();
   for (const s of sessions) {
-    for (const we of s.exercises) {
+    for (const we of s.exercises ?? []) {
       const group = we.exercise?.muscle_group ?? "Full Body";
-      const sets = we.sets.filter((x) => x.completed).length;
+      const sets = (we.sets ?? []).filter((x) => x.completed).length;
       counts.set(group, (counts.get(group) ?? 0) + sets);
     }
   }
@@ -95,9 +95,9 @@ export function underTrainedMuscles(distribution: { muscle: string; sets: number
 export function exerciseProgressSeries(exerciseName: string, sessions: SessionWithDetail[]): { label: string; value: number }[] {
   const points: { date: string; value: number }[] = [];
   for (const s of sessions) {
-    for (const we of s.exercises) {
+    for (const we of s.exercises ?? []) {
       if (we.exercise?.name !== exerciseName) continue;
-      const orm = bestOneRepMax(we.sets);
+      const orm = bestOneRepMax(we.sets ?? []);
       if (orm !== null) points.push({ date: s.started_at.slice(0, 10), value: orm });
     }
   }
