@@ -104,6 +104,23 @@ class AccountFeaturesAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("csv export: canonical rows download as text/csv with the import header")
+    void csvMetricsExport() throws Exception {
+        Session session = register("csv-export-");
+        jdbc.update("insert into daily_metrics(id,user_id,metric_date,steps,sleep_hours,water_oz) "
+                        + "values (gen_random_uuid(),CAST(? AS uuid),'2026-12-05',9000,7.5,64)",
+                session.id());
+
+        MvcResult result = getAs(session, "/api/v1/me/export/metrics.csv");
+        assertStatus(result, 200);
+        assertThat(result.getResponse().getContentType()).contains("text/csv");
+        assertThat(result.getResponse().getHeader("Content-Disposition")).contains("fittrack-metrics.csv");
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).startsWith("metric_date,steps,sleep_hours,water_oz,");
+        assertThat(body).contains("2026-12-05,9000,7.5,64,");
+    }
+
+    @Test
     @DisplayName("malformed multipart (no file part) is a 400, never a 500")
     void malformedMultipartIs400() throws Exception {
         Session session = register("multipart-");

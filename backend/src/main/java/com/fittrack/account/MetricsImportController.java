@@ -1,8 +1,12 @@
 package com.fittrack.account;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -114,6 +118,45 @@ public class MetricsImportController {
             }
         }
         return Map.of("imported", imported, "skipped", (lines.size() - 1) - imported, "errors", errors);
+    }
+
+    /**
+     * Exports one canonical row per day as CSV — the exact inverse of the import above, so an
+     * export re-imports cleanly. The canonical view coalesces manual + device rows per field,
+     * so an exported day is the day the rest of the app shows.
+     */
+    @GetMapping(value = "/export/metrics.csv", produces = "text/csv")
+    public ResponseEntity<String> exportMetrics(@AuthenticationPrincipal String principal) {
+        UUID userId = requireUser(principal);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select metric_date::text as metric_date, steps, sleep_hours, water_oz, calories_burned, "
+                        + "resting_heart_rate, hrv, active_minutes, stress_level, readiness "
+                        + "from v_daily_metrics_canonical where user_id=CAST(? AS uuid) order by metric_date",
+                userId.toString());
+        StringBuilder csv = new StringBuilder(
+                "metric_date,steps,sleep_hours,water_oz,calories_burned,resting_heart_rate,hrv,active_minutes,stress_level,readiness\n");
+        for (Map<String, Object> row : rows) {
+            csv.append(cell(row.get("metric_date"))).append(',')
+                    .append(cell(row.get("steps"))).append(',')
+                    .append(cell(row.get("sleep_hours"))).append(',')
+                    .append(cell(row.get("water_oz"))).append(',')
+                    .append(cell(row.get("calories_burned"))).append(',')
+                    .append(cell(row.get("resting_heart_rate"))).append(',')
+                    .append(cell(row.get("hrv"))).append(',')
+                    .append(cell(row.get("active_minutes"))).append(',')
+                    .append(cell(row.get("stress_level"))).append(',')
+                    .append(cell(row.get("readiness"))).append('\n');
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"fittrack-metrics.csv\"")
+                .body(csv.toString());
+    }
+
+    private static String cell(Object value) {
+        if (value == null) return "";
+        if (value instanceof BigDecimal decimal) return decimal.toPlainString();
+        return String.valueOf(value);
     }
 
     private static String cell(String[] cells, int index) {

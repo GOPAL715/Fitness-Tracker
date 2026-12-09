@@ -169,7 +169,7 @@ const [pushBusy, setPushBusy] = useState(false);
 /** Phase 18: the outcome of the last push action, in plain words, success or failure. */
 const [pushNotice, setPushNotice] = useState<string | null>(null);
   const { session, user: authUser, signOut } = useAuth();
-  const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | "avatar" | "import" | null>(null);
+  const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | "avatar" | "import" | "csv" | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -281,6 +281,26 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   }
 
   const [deletePassword, setDeletePassword] = useState("");
+  async function exportMetricsCsv() {
+    setAccountBusy("csv");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      const blob = await apiClientBlob("/me/export/metrics.csv");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "fittrack-metrics.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setAccountNotice("Your metrics CSV has downloaded.");
+    } catch {
+      setAccountError("Your metrics CSV could not be prepared. Please try again.");
+    } finally {
+      setAccountBusy(null);
+    }
+  }
+
   async function deleteMyAccount() {
     setAccountBusy("delete");
     setAccountError(null);
@@ -884,6 +904,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
           <button className="btn btn-secondary btn-sm" onClick={() => void exportMyData()} disabled={accountBusy !== null}>
             {accountBusy === "export" ? "Preparing…" : "Export my data"}
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => void exportMetricsCsv()} disabled={accountBusy !== null}>
+            {accountBusy === "csv" ? "Preparing…" : "Export metrics (CSV)"}
           </button>
           {!showDeleteConfirm && (
             <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(true)} disabled={accountBusy !== null}>

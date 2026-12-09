@@ -65,7 +65,10 @@ function stubFetch() {
     } else if (url.includes("/auth/2fa/setup")) {
       payload = { secret: "JBSWY3DPEHPK3PXP", otpauthUrl: "otpauth://totp/AI%20FitTrack:sam%40example.test?secret=JBSWY3DPEHPK3PXP" };
     }
-    return { ok: true, status: 200, json: async () => payload } as Response;
+    return {
+      ok: true, status: 200, json: async () => payload,
+      blob: async () => new Blob(["metric_date,steps\n2026-12-09,7777"], { type: "text/csv" }),
+    } as Response;
   });
 }
 
@@ -165,6 +168,16 @@ describe("ProfileView avatar and CSV import", () => {
 
     await screen.findByText(/avatar has been updated/i);
     expect(richCalls.some((c) => c.method === "PUT" && c.url.includes("/me/avatar"))).toBe(true);
+  });
+
+  it("downloads the metrics CSV export", async () => {
+    stubFetch();
+    renderProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: /export metrics \(csv\)/i }));
+
+    await screen.findByText(/metrics CSV has downloaded/i);
+    expect(richCalls.some((c) => c.method === "GET" && c.url.includes("/me/export/metrics.csv"))).toBe(true);
   });
 
   it("imports daily metrics CSV and reports counts and the first row problem", async () => {

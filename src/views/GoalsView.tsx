@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Target, Plus, Check, Trash2, AlertTriangle } from "lucide-react";
+import { Target, Plus, Check, Trash2, AlertTriangle, RotateCcw } from "lucide-react";
 import { apiData, type Profile } from "../lib/api/dataAdapter";
 import { GOAL_TYPES, type Goal } from "../lib/types";
 import { EmptyState, Modal, ProgressRing, SectionHeader, UndoBanner } from "../components/ui";
@@ -302,6 +302,11 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                     <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>
                       {g.current_value} <span className="stat-unit">{g.unit}</span>
                     </div>
+                    <button className="btn btn-secondary btn-sm" style={{ marginTop: 12, marginRight: 8 }} disabled={busyId === g.id}
+                      onClick={() => runGoalMutation(g.id, "That goal could not be reopened. Please try again.", () =>
+                        apiData.from("goals").update({ status: "active" }).eq("id", g.id))}>
+                      <RotateCcw size={14} /> Reopen
+                    </button>
                     <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} disabled={busyId === g.id} onClick={() => setConfirmDelete(g)}>
                       <Trash2 size={14} color="#f87171" /> Remove
                     </button>

@@ -146,6 +146,19 @@ describe("goal row mutations", () => {
     await waitFor(() => expect(onRefresh).toHaveBeenCalled());
   });
 
+  it("reopens an achieved goal back to active", async () => {
+    stubFetch(200);
+    const { onRefresh } = renderGoals([{ ...goal, status: "achieved", current_value: 200 }]);
+
+    fireEvent.click(screen.getByRole("button", { name: /reopen/i }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].method).toBe("PUT");
+    expect(calls[0].url).toContain("/goals/g1");
+    expect(calls[0].body.status).toBe("active");
+    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+  });
+
   it("surfaces a failed update instead of refreshing silently", async () => {
     stubFetch(500);
     const { onRefresh } = renderGoals();
