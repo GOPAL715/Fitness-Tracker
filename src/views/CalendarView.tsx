@@ -123,7 +123,7 @@ export default function CalendarView() {
     for (const m of datedOnly(data.meals)) {
       events.push({
         id: `m-${m.id}`, date: m.date, kind: "nutrition", title: m.name,
-        detail: `${m.meal_type.toLowerCase()}${m.calories != null ? ` · ${round(m.calories)} kcal` : ""}`,
+        detail: `${(m.meal_type ?? "meal").toLowerCase()}${m.calories != null ? ` · ${round(m.calories)} kcal` : ""}`,
       });
     }
     for (const l of datedOnly(data.habitLogs)) {
@@ -250,7 +250,7 @@ export default function CalendarView() {
             icon={<Utensils size={16} color="#fb923c" />}
             label={`${summaryPanel.dayMeals.length} meal${summaryPanel.dayMeals.length === 1 ? "" : "s"} logged`}
             value={`${summaryPanel.mealTotals.calories} kcal`}
-            detail={`${summaryPanel.dayMeals.map((m) => m.meal_type.toLowerCase()).join(", ")}`}
+            detail={`${summaryPanel.dayMeals.map((m) => (m.meal_type ?? "meal").toLowerCase()).join(", ")}`}
           />
         )}
 

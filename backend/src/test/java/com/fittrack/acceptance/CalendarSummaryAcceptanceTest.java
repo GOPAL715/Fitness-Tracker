@@ -262,6 +262,32 @@ class CalendarSummaryAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(body.path("days").get(0).path("date").asText()).isEqualTo(day);
     }
 
+    @Test
+    @DisplayName("wire contract: multi-word fields serialise snake_case, as the frontend types declare")
+    void wireContractIsSnakeCase() throws Exception {
+        Session s = register("p7-wire-");
+        String day = "2026-03-16";
+        completeSession(s, day);
+        logMeal(s, day, "Wire Lunch");
+        jdbc.update("insert into daily_metrics(id,user_id,metric_date,steps,sleep_hours,calories_burned,water_oz,active_minutes)"
+                + " values (?,?::uuid,?::date,?,?,?,?,?)", UUID.randomUUID(), s.id(), day, 8000, 7.5, 2000, 64, 45);
+        jdbc.update("insert into body_metrics(id,user_id,metric_date,weight_lb,body_fat_pct,waist_in) "
+                        + "values (?,?::uuid,?::date,?::numeric,?::numeric,?::numeric)",
+                UUID.randomUUID(), s.id(), day, 180, 15, 32);
+        assertStatus(postAs(s, "/api/v1/personal-records",
+                "{\"exercise\":\"Bench\",\"record_value\":225,\"unit\":\"lbs\",\"achieved_date\":\"" + day + "\"}"), 200);
+
+        var body = json(summary(s, day, day));
+        assertThat(body.path("meals").get(0).path("meal_type").asText()).isEqualTo("LUNCH");
+        assertThat(body.path("meals").get(0).has("mealType")).isFalse();
+        assertThat(body.path("sessions").get(0).path("workout_type").isTextual()).isTrue();
+        assertThat(body.path("sessions").get(0).has("workoutType")).isFalse();
+        assertThat(body.path("days").get(0).path("water_oz").asInt()).isEqualTo(64);
+        assertThat(body.path("days").get(0).path("sleep_hours").asDouble()).isEqualTo(7.5);
+        assertThat(body.path("bodyMetrics").get(0).path("weight_lb").isNumber()).isTrue();
+        assertThat(body.path("personalRecords").get(0).path("record_value").isNumber()).isTrue();
+    }
+
     /* ---------- Ordering and bounded cost (M4) ---------- */
 
     @Test

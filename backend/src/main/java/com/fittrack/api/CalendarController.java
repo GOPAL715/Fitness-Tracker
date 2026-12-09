@@ -1,5 +1,6 @@
 package com.fittrack.api;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -139,21 +140,39 @@ public class CalendarController {
                                   List<CalendarHabit> habitLogs, List<CalendarBody> bodyMetrics,
                                   List<CalendarRecord> personalRecords) {}
 
-    /** One row per date that has any recorded activity; the grid derives its own empty cells. */
-    public record CalendarDay(String date, Integer steps, Integer waterOz, Integer caloriesBurned,
-                              Integer activeMinutes, java.math.BigDecimal sleepHours, Integer readiness) {}
+    /**
+     * One row per date that has any recorded activity; the grid derives its own empty cells.
+     *
+     * <p>JSON names are pinned snake_case to match the frontend's declared types: Jackson's
+     * default camelCase silently broke the History tab (`meal_type` arrived as `mealType`,
+     * undefined in the client, crashing its render) — a contract no unit test on either side
+     * caught because each side only ever saw its own fixtures.
+     */
+    public record CalendarDay(String date, Integer steps,
+                              @JsonProperty("water_oz") Integer waterOz,
+                              @JsonProperty("calories_burned") Integer caloriesBurned,
+                              @JsonProperty("active_minutes") Integer activeMinutes,
+                              @JsonProperty("sleep_hours") java.math.BigDecimal sleepHours,
+                              Integer readiness) {}
 
-    public record CalendarSession(String id, String date, String title, String workoutType,
-                                  Integer durationMinutes, Integer perceivedEffort) {}
+    public record CalendarSession(String id, String date, String title,
+                                  @JsonProperty("workout_type") String workoutType,
+                                  @JsonProperty("duration_minutes") Integer durationMinutes,
+                                  @JsonProperty("perceived_effort") Integer perceivedEffort) {}
 
-    public record CalendarMeal(String id, String date, String mealType, String name, java.math.BigDecimal calories) {}
+    public record CalendarMeal(String id, String date,
+                               @JsonProperty("meal_type") String mealType,
+                               String name, java.math.BigDecimal calories) {}
 
     public record CalendarHabit(String id, String date, String name) {}
 
-    public record CalendarBody(String id, String date, java.math.BigDecimal weightLb,
-                               java.math.BigDecimal bodyFatPct, java.math.BigDecimal waistIn) {}
+    public record CalendarBody(String id, String date,
+                               @JsonProperty("weight_lb") java.math.BigDecimal weightLb,
+                               @JsonProperty("body_fat_pct") java.math.BigDecimal bodyFatPct,
+                               @JsonProperty("waist_in") java.math.BigDecimal waistIn) {}
 
-    public record CalendarRecord(String id, String date, String exercise, java.math.BigDecimal recordValue, String unit) {}
+    public record CalendarRecord(String id, String date, String exercise,
+                                 @JsonProperty("record_value") java.math.BigDecimal recordValue, String unit) {}
 
     /**
      * A dense day-by-day list, one entry per date in the window, for the analytics calendar.

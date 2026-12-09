@@ -162,6 +162,18 @@ describe("activity rendering", () => {
     expect(screen.getByText(/1 personal record/)).toBeTruthy();
   });
 
+  it("renders a meal whose meal_type is missing instead of crashing (live regression)", async () => {
+    const d = todayISO();
+    stubSummary({
+      meals: [{ id: "m1", date: d, meal_type: undefined as unknown as string, name: "Mystery meal", calories: 300 }],
+    });
+    render(<CalendarView />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    fireEvent.click(screen.getByLabelText(d));
+    expect(screen.getByText(/1 meal logged/)).toBeTruthy();
+    expect(screen.getByText(/Mystery meal/)).toBeTruthy();
+  });
+
   it("reports an empty day rather than inventing activity", async () => {
     stubSummary();
     render(<CalendarView />);
