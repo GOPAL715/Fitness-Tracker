@@ -33,6 +33,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         // Keep the transport bucket out of the way so this test reaches the daily AI quota.
         "app.ai-limits.requests-per-minute=20",
         "app.ai-limits.requests-per-day=3",
+        // Rejected quota attempts also enter ai_usage. Isolate the AI quota from the
+        // separate Free-plan ceiling, covered by EntitlementsAcceptanceTest.
+        "app.billing.free-coach-limit-per-day=0",
         "app.rate-limit.coach-requests=20",
         "app.rate-limit.coach-window-seconds=60"
 })
@@ -79,7 +82,7 @@ class CoachRateLimitAcceptanceTest extends com.fittrack.acceptance.support.AiAss
 
         // The scanner shares the general AI bucket, which this class leaves at 20/min. The Coach
         // path must not consume that budget, which is what the dedicated classification buys.
-        // The AI quota (3/min here) binds first, so three calls are admitted and the fourth is
+        // The AI quota (3/day here) binds first, so three calls are admitted and the fourth is
         // refused with the quota code rather than a transport rate limit.
         for (int i = 0; i < 3; i++) {
             assertStatus(insights(user), 200);
