@@ -277,8 +277,12 @@ export default function App() {
       {tab === "reminders" && <RemindersView onOpen={openReminder} />}
 
       {tab === "coach" && <CoachView fallbackInput={{
-        sessions: app.workouts?.filter((w) => w.completed).length ?? 0,
-        totalMinutes: (app.workouts ?? []).reduce((sum, w) => sum + (w.duration_minutes ?? 0), 0),
+        // Structured sessions count too: previously only quick-logged workouts did, so the
+        // fallback summary claimed "no completed workouts" right after a structured log.
+        sessions: (app.workouts?.filter((w) => w.completed).length ?? 0)
+          + (app.sessions?.filter((s) => s.completed).length ?? 0),
+        totalMinutes: (app.workouts ?? []).reduce((sum, w) => sum + (w.duration_minutes ?? 0), 0)
+          + (app.sessions ?? []).reduce((sum, s) => sum + (s.duration_minutes ?? 0), 0),
         mealsLogged: app.meals?.length ?? 0,
         habitsTracked: app.habits?.length ?? 0,
       }} />}

@@ -30,10 +30,20 @@ public class AdminController {
         this.admin = admin;
     }
 
+    /**
+     * Tab-visibility probe: 200 with {@code admin:false} for signed-in non-admins instead of 403,
+     * so ordinary users don't get a console resource error on every page load. The data
+     * endpoints below still refuse non-admins with 403.
+     */
     @GetMapping("/access")
     public Map<String, Object> access(@AuthenticationPrincipal String principal) {
-        admin.requireAdmin(principal);
-        return Map.of("admin", true);
+        UUID userId;
+        try {
+            userId = UUID.fromString(principal);
+        } catch (RuntimeException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        return Map.of("admin", admin.isAdmin(userId));
     }
 
     @GetMapping("/overview")

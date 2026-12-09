@@ -265,7 +265,9 @@ export function buildScoreCards(
       label: "Recovery",
       value: todayMetric && rhrBaseline > 0 ? Math.round(clamp((rhrBaseline / Math.max(todayMetric.resting_heart_rate, 1)) * 85, 30, 100)) : 70,
       max: 100,
-      explanation: `Your resting heart rate is ${todayMetric?.resting_heart_rate ?? 0} bpm against a 28 day baseline of ${Math.round(rhrBaseline)} bpm.`,
+      explanation: todayMetric?.resting_heart_rate
+        ? `Your resting heart rate is ${todayMetric.resting_heart_rate} bpm against a 28 day baseline of ${Math.round(rhrBaseline)} bpm.`
+        : "No resting heart rate recorded yet — log today's metrics or sync a device to see recovery.",
     },
     {
       label: "Training load",

@@ -406,7 +406,13 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setDisableCode("");
       setSecurityNotice("Two-factor authentication is off.");
     } catch (err) {
-      setSecurityError(authError(err).includes("not correct") ? "That authentication code is not correct. Try again." : authError(err));
+      // Branch on the SERVER message, not the mapped one: after the authError fix, a wrong
+      // current password also maps to a "not correct" sentence and must not be misread as a
+      // bad authentication code.
+      const raw = (err as Error)?.message?.toLowerCase() ?? "";
+      setSecurityError(raw.includes("authentication code")
+        ? "That authentication code is not correct. Try again."
+        : authError(err));
     } finally {
       setSecurityBusy(null);
     }

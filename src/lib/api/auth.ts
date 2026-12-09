@@ -89,6 +89,9 @@ export function googleRedirectUri(): string {
 export function authError(error: unknown): string {
   const message = error instanceof ApiError ? error.message : (error as Error)?.message ?? "";
   const m = message.toLowerCase();
+  // Before the generic password branch below: "Current password is incorrect" contains
+  // "password" and would otherwise be misreported as a length problem (seen live).
+  if (m.includes("current password")) return "Your current password is not correct.";
   if (m.includes("invalid") || m.includes("credentials") || m.includes("unauthorized")) return "That email or password is not correct.";
   if (m.includes("already") || m.includes("exists")) return "An account already exists with that email. Try signing in instead.";
   if (m.includes("verif")) return "Please verify your email first — check your inbox for the verification link.";

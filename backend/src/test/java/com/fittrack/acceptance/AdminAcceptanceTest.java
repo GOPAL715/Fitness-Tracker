@@ -67,10 +67,14 @@ class AdminAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
-    @DisplayName("admin: a regular user is refused on every admin read")
+    @DisplayName("admin: a regular user is refused on admin data reads; the access probe answers admin=false")
     void regularUserIsRefused() throws Exception {
         Session user = register("admin-plain-");
-        assertStatus(getAs(user, "/api/v1/admin/access"), 403);
+        // The probe is a 200 with admin=false (not 403) so ordinary page loads don't log a
+        // console resource error; the data endpoints still refuse with 403.
+        MvcResult access = getAs(user, "/api/v1/admin/access");
+        assertStatus(access, 200);
+        assertThat(json(access).path("admin").asBoolean()).isFalse();
         assertStatus(getAs(user, "/api/v1/admin/overview"), 403);
         assertStatus(getAs(user, "/api/v1/admin/users"), 403);
     }
