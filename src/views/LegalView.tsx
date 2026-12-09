@@ -3,15 +3,13 @@
  *
  * <p>Rendered outside the auth gate (like the reset/verify screens) so they are readable
  * before signing up — Google's OAuth verification and Stripe both require public URLs.
- *
- * <p>Square-bracket items are deployment placeholders (operator legal name, contact email,
- * governing law) that must be replaced with real values before public launch; the behaviour
- * described otherwise matches what the code actually does.
+ * Operator/contact/jurisdiction below are the deployment's real values (confirmed by the
+ * operator); the behaviour described matches what the code actually does.
  */
 
 const EFFECTIVE = "7 December 2026";
-const OPERATOR = "[OPERATOR NAME]";
-const CONTACT = "[privacy@your-domain.example]";
+const OPERATOR = "Gudipati Venkata Sesha Satya Surya Gopal";
+const CONTACT = "cloud.gopalg@gmail.com";
 
 type Section = { title: string; body: string[] };
 
@@ -128,7 +126,7 @@ const TERMS_SECTIONS: Section[] = [
   {
     title: "8. Changes and governing law",
     body: [
-      `These Terms may be updated; material changes will be announced in the app. Effective date: ${EFFECTIVE}. These Terms are governed by the laws of [YOUR JURISDICTION]. Questions: ${CONTACT}.`,
+      `These Terms may be updated; material changes will be announced in the app. Effective date: ${EFFECTIVE}. These Terms are governed by the laws of India. Questions: ${CONTACT}.`,
     ],
   },
 ];
