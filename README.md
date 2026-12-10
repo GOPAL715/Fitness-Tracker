@@ -25,6 +25,9 @@ The app is organised around ten primary tabs (plus an admin-only tab):
 | **Profile** | Goals and targets, units preference, security (password, 2FA, sessions), device integrations, account export/deletion, privacy |
 | **Admin** (admins only) | Deployment totals, account management and a full JSON backup download |
 
+Public pages (no sign-in required): `/privacy` (Privacy Policy) and `/terms` (Terms of Service),
+linked from the sign-in screen — required by Google OAuth verification and Stripe.
+
 ---
 
 ## 2. Architecture
@@ -64,8 +67,10 @@ The React application calls the Spring Boot REST API with JWT authentication. Po
 ## 3. Tech stack
 
 - **Frontend:** React 18, TypeScript (strict), Vite 8, hand-written CSS design system, lucide-react icons
-- **Backend:** Spring Boot 3.3, Java 21, PostgreSQL, Flyway
-- **AI:** Optional OpenAI-compatible provider invoked only by the backend
+- **Backend:** Spring Boot 3.3, Java 21, PostgreSQL 16, Flyway, Redis (optional, for shared rate limiting)
+- **AI:** Optional OpenAI-compatible or Gemini provider (selectable via `AI_PROVIDER`), invoked only by the backend
+- **Integrations (all config-gated):** SMTP mail (password reset/verification/digest), Google sign-in, Fitbit OAuth sync, Stripe subscriptions, Web Push (VAPID)
+- **Deployment:** Vercel (frontend) + Render (backend/Postgres) — see §14
 
 ---
 
@@ -77,8 +82,10 @@ src/
   main.tsx                   entry point, wraps App in AuthProvider
   index.css                  full design system and responsive rules
   components/
-    ui.tsx                   ProgressRing, MiniBar, BarChart, Modal, EmptyState, SectionHeader, StatTile
-    AppShell.tsx             header, navigation, footer, loading and error screens
+    ui.tsx                   ProgressRing, MiniBar, BarChart, Modal (focus/Escape/ARIA), EmptyState, SectionHeader, StatTile, UndoBanner
+    AppShell.tsx             header, navigation (Admin tab only for admins), footer, loading and error screens
+    HealthIntegrationsPanel.tsx  server-driven provider catalogue + connect/sync/disconnect actions
+    NotificationPreferencesPanel.tsx  reminder/delivery preferences + weekly digest opt-in
   features/
     appData/
       appData.ts             all reads for the signed-in user + pure hydration joins
@@ -97,32 +104,60 @@ src/
     dailySummary.ts          dashboard roll-ups for nutrition and habits
     utils.ts                 date and number helpers
     healthProviders.ts       device provider contract, normalisation and merging
+    units.ts                 imperial/metric display conversion (storage stays imperial)
+    foodMatch.ts             conservative catalog matching shared with the backend scanner
+    foodScanErrors.ts        safe scan-error mapping (closed vocabulary)
+    coachFallback.ts         labelled local Coach summary when no AI provider is configured
+    paths.ts                 reminder deep-link parsing shared with the service worker
+    offline/                 IndexedDB mutation queue, sync engine, workout-sync replay
+    push/pushSubscription.ts browser push subscribe/unsubscribe with honest state reporting
   views/
-    AuthScreen.tsx           sign in / sign up
+    AuthScreen.tsx           sign in / sign up / forgot password / Google sign-in
+    AuthTokenScreens.tsx     password-reset, email-verification and Google/Fitbit callback screens
+    LegalView.tsx            Privacy Policy and Terms of Service (/privacy, /terms)
     OnboardingScreen.tsx     first-run profile setup
     TodayView.tsx            dashboard
-    WorkoutsView.tsx         workout hub (5 sub-tabs)
+    WorkoutsView.tsx         workout hub (plan, set tracking, templates, library, history)
     SessionLogger.tsx        set/rep/weight logger
-    ExerciseLibraryView.tsx  searchable exercise catalogue
-    TemplatesView.tsx        workout template CRUD
-    ProgressView.tsx         analytics
-    NutritionView.tsx        nutrition logging
+    ExerciseLibraryView.tsx  searchable exercise catalogue with demo media when catalogued
+    TemplatesView.tsx        workout template CRUD + duplicate (atomic composite)
+    ProgressView.tsx         analytics, body measurements, opt-in leaderboard
+    NutritionView.tsx        nutrition logging, barcode lookup, manual meal composition
     FoodScannerModal.tsx     AI photo scanner with correction flow
+    BarcodeScanner.tsx       camera barcode capture (BarcodeDetector) with manual fallback
     HabitsView.tsx           habits and reminders
-    GoalsView.tsx            goal tracking
+    GoalsView.tsx            goal tracking (progress, achieved/reopen, projected dates)
     CalendarView.tsx         month calendar, day summary and history timeline
     CoachView.tsx            AI Coach: window selection, question, structured insights
-ProfileView.tsx          settings, device status, coach messages, privacy
+    RemindersView.tsx        reminder list and create/edit entry points
+    ReminderDetailView.tsx   reminder detail + delivery history (deep-link target)
+    ReminderFormModal.tsx    reminder create/edit/delete form
+    NotificationSettingsView.tsx  browser facts + notification preferences centre
+    ProfileView.tsx          profile, units, security (password/2FA/sessions), avatar,
+                             CSV import/export, billing, account export/deletion, privacy
+    AdminView.tsx            deployment totals, account management, JSON backup (admins only)
 public/
   manifest.webmanifest       PWA manifest
   sw.js                      service worker (app shell only, never caches private data)
 tests/
-  logic.test.ts              76 tests over the pure business logic
-  appData.test.ts            22 tests over hydration, onboarding and tab config
+  logic.test.ts              pure business logic (insights, metrics, nutrition maths)
+  appData.test.ts            hydration joins incl. the whole-payload live regression, tab config
+  calendarView.test.tsx      calendar rendering against server-shaped fixtures
+  authError.test.ts          auth error-message mapping
+  offlineApiQueue.test.ts    offline mutation queueing + idempotent replay
+  e2e/                       manual browser harnesses (not part of npm test)
 docs/
   architecture.md            layering, data flow, key decisions
   food-scanner.md            scanner flow, validation, cost control
-  database.md                tables, RLS patterns, indexes, migrations
+  database.md                tables, indexes, migrations
+  PRODUCTION.md              production posture: env, security, backup, rollback
+  DEPLOYMENT_VERCEL_RENDER.md  step-by-step Vercel + Render deployment
+  account-and-integrations.md  activation guide for mail/Google/Fitbit/Stripe/admin/push
+scripts/
+  generate-vapid-keys.mjs    print a self-verified VAPID key pair as env lines
+  generate-production-secrets.mjs  write .env.production.local (JWT/token/VAPID secrets)
+  qa-live-providers.ps1      live ENABLED/DEGRADED/DOWN check per integration
+  backup.sh / restore.sh     operational database backup/restore
 supabase/
   config.toml                edge function declarations
   functions/
@@ -153,24 +188,51 @@ VITE_API_BASE_URL=http://localhost:8080/api/v1
 The frontend does not require Supabase URL or anon-key variables. Historical Supabase environment
 variables may remain in migration material only and must not be used to configure the active app.
 
-Backend configuration is supplied to Spring Boot through the environment or a secret manager. The
-optional AI provider is configured on the backend, never through a `VITE_` variable:
+Backend configuration is supplied to Spring Boot through the environment or a secret manager.
+`.env.example` documents every variable; the important groups are:
 
 ```
-OPENAI_API_KEY=
-AI_VISION_MODEL=
-AI_TEXT_MODEL=
+# Core (required in production)
+APP_PRODUCTION=true
+JWT_SECRET=<32+ chars>
+TOKEN_ENCRYPTION_SECRET=<encrypts stored Fitbit tokens; falls back to JWT_SECRET>
+DATABASE_URL= / DATABASE_USERNAME= / DATABASE_PASSWORD=
+CORS_ALLOWED_ORIGINS=https://<frontend origin>
+FRONTEND_BASE_URL=https://<frontend origin>
+
+# AI (optional; without a key the Coach falls back locally and scanning fails safe)
+AI_PROVIDER=openai|gemini
+OPENAI_API_KEY=            # or GEMINI_API_KEY= with AI_MODEL / AI_SUPPORTED_MODELS
+FREE_SCAN_LIMIT_PER_DAY=5  FREE_COACH_LIMIT_PER_DAY=5   # free-plan ceilings; Pro unlimited
+
+# Account mail (required for reset/verification/digest delivery)
+MAIL_ENABLED=true
+MAIL_HOST= MAIL_PORT=587 MAIL_USERNAME= MAIL_PASSWORD= MAIL_FROM=
+
+# Optional integrations (each activates only when its credentials are set)
+GOOGLE_CLIENT_ID= / GOOGLE_CLIENT_SECRET=
+FITBIT_CLIENT_ID= / FITBIT_CLIENT_SECRET=
+STRIPE_SECRET_KEY= / STRIPE_PRICE_ID= / STRIPE_WEBHOOK_SECRET=
+FITTRACK_PUSH_ENABLED=true  FITTRACK_VAPID_PUBLIC_KEY= / FITTRACK_VAPID_PRIVATE_KEY=
+ADMIN_EMAILS=you@example.com
+APP_REQUIRE_EMAIL_VERIFICATION=false
 ```
 
-Without `OPENAI_API_KEY`, the app runs fully except for the two AI features, which return a clear
-"not configured" message instead of failing silently.
+No provider key is ever a `VITE_` variable. `node scripts/generate-production-secrets.mjs`
+creates the local secrets (JWT/token/VAPID) into a gitignored `.env.production.local`.
+See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
+`docs/account-and-integrations.md` for per-provider activation.
 
 ---
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration`. The historical
-`supabase/migrations` directory is retained for reference and is not applied by the Spring backend.
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V20:
+schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
+notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
+billing mirror, account-feature columns). The historical `supabase/migrations` directory is
+retained for reference and is not applied by the Spring backend. The chain's contiguity is
+pinned by `BackupRestoreAcceptanceTest`.
 
 
 ---
@@ -227,6 +289,10 @@ Key properties:
   `user_edited`, so nothing is overwritten and the data stays auditable.
 - Confidence is always surfaced, and low confidence triggers an explicit "may be uncertain" warning.
 - Mixed and Indian dishes are supported because the prompt asks for component-level identification.
+- Barcodes are a separate, non-AI path: the food picker resolves a scanned/typed code via
+  `GET /api/v1/foods/barcode/{code}` (camera via `BarcodeDetector`, manual entry fallback). The
+  shared catalog is read-only through the API and ships without barcodes, so codes only resolve
+  when the catalog carries them — unknown codes get a clear "not found", never a guessed food.
 
 ---
 
@@ -239,25 +305,38 @@ usage accounting, per-user quotas and safe provider-error mapping are backend co
 never receives an API key. Without a configured key the coach endpoint returns a safe configuration
 error and the UI shows a clearly-labelled local fallback summary instead.
 
+Free-plan entitlements are enforced server-side: without a Pro subscription (mirrored from Stripe
+webhooks), AI food scans and Coach insights are capped per day (`FREE_SCAN_LIMIT_PER_DAY` /
+`FREE_COACH_LIMIT_PER_DAY`, default 5 each; 0 disables a ceiling). Manual logging is never gated.
+
 ---
 
 ## 12. Running locally
 
 ```bash
 npm install
-npm run dev         # development server
+npm run dev         # development server (frontend only; point VITE_API_BASE_URL at your backend)
 npm run type-check  # type check only, without a build
 npm run build       # type check + production build
 npm run test        # run the test suite once
 npm run preview     # preview the production build
+npm run generate-vapid   # print a VAPID key pair for web-push testing
+```
+
+Full local stack (PostgreSQL + Redis + backend) via Docker:
+
+```bash
+docker compose up --build          # backend on :8080, Postgres on :5432
+powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per integration
 ```
 
 ## 13. Testing
 
-583 frontend tests (Vitest + Testing Library, 47 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 899 backend tests cover the API
-through MockMvc against a Testcontainers PostgreSQL (auth, ownership matrix, scanner, coach,
-health ingest/Fitbit, reminders, push, billing webhooks, admin, import/export). Highlights:
+594 frontend tests (Vitest + Testing Library, 49 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 904 backend tests cover the API
+through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
+matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
+admin, CSV import/export, calendar wire contract). Highlights:
 
 - nutrition scaling, macro totals and food matching
 - AI response validation, malformed input, confidence tiers
@@ -268,6 +347,9 @@ health ingest/Fitbit, reminders, push, billing webhooks, admin, import/export). 
 - habit streaks and gap handling
 - the full scan-to-meal transformation, including a partially unmatched scan
 - session and template hydration, including orphaned exercises and cross-session leakage
+- whole-payload hydration and the snake_case wire contract (both caused live blank-screen
+  crashes that fixture-only tests missed; regression tests now use server-shaped payloads)
+- TOTP codes against the RFC 4226 test vectors, auth error mapping, offline queue replay
 - onboarding detection and tab configuration
 
 ```bash
@@ -294,6 +376,16 @@ Build with `npm run build` and serve `dist/`. The app is a static SPA; unknown r
 Vercel (frontend) + Render (backend/Postgres) deployment, see
 [docs/DEPLOYMENT_VERCEL_RENDER.md](docs/DEPLOYMENT_VERCEL_RENDER.md).
 
+Current live deployment:
+
+- Frontend: https://fitness-tracker-sepia-nine.vercel.app
+- Backend: https://fittrack-backend-5lz2.onrender.com (`/actuator/health`, API under `/api/v1`)
+
+`VITE_API_BASE_URL` is baked in at build time — after changing it in Vercel you must redeploy;
+the bundle must contain the backend's `*.onrender.com` host (a missing suffix once pointed the
+UI at a dead service). Backend env changes and each push to `main` redeploy automatically via
+the Render Blueprint / Vercel Git integration.
+
 ## 15. Troubleshooting
 
 - **"AI FitTrack could not load your data"** — the database or network is unreachable; use Try again.
@@ -301,12 +393,21 @@ Vercel (frontend) + Render (backend/Postgres) deployment, see
 - **Empty screens after signing in** — expected for a brand new account; log data or use the
   seeded demo account.
 - **Photo upload rejected** — only JPEG, PNG and WebP under 8 MB are accepted.
+- **Render returns 503** — check the service **Logs**: `APP_PRODUCTION=true` with a blank
+  `CORS_ALLOWED_ORIGINS`/`JWT_SECRET` refuses startup by design. Free services also sleep when
+  idle, so the first request after a pause can take ~1 minute.
+- **Browser CORS errors** — `CORS_ALLOWED_ORIGINS` must be the exact frontend origin
+  (`https://…`, no path, no trailing slash); `VITE_API_BASE_URL` changes need a Vercel redeploy.
 
 ## 16. Security notes
 
 - No secret is exposed through the frontend; backend secrets remain server-side.
 - Scan objects are stored privately and scoped to the authenticated owner.
-- Shared catalog rows (foods/exercises) cannot be deleted by users; custom entries can be added.
+- Shared catalog rows (foods/exercises) are read-only through the API — no create, update or
+  delete — protecting catalog integrity for every account.
+- TOTP secrets and Fitbit OAuth tokens are encrypted at rest (AES-GCM); password-reset and
+  verification tokens exist only as hashes. Account deletion re-confirms the current password
+  and cascades to all owned rows and stored objects.
 - CORS origins are configured explicitly and are never a wildcard, because credentials are enabled.
 - Rate limiting protects authentication, AI, scanner and general API traffic independently.
 
@@ -345,15 +446,23 @@ scanner returns a clear not-configured message and the Coach tab shows its label
 Everything else works.
 
 **Not implemented:** friends/social graph, challenges and comments (an opt-in weekly leaderboard
-exists), CSV *export* of metrics (import exists), light theme and localization (the UI is dark-only
-English; colours are largely hardcoded), an in-app database restore (operational scripts only, by
-design), and undo beyond the 10-second window on list deletions. Premium entitlements beyond the
-Pro plan mirror are not enforced feature-by-feature yet.
+exists), light theme and localization (the UI is dark-only English; colours are largely
+hardcoded), an in-app database restore (operational scripts only, by design), and undo beyond the
+10-second window on list deletions. Free-plan AI ceilings (scans/coach insights per day) are
+enforced server-side; other Pro features are not differentiated yet.
+
+**Barcode coverage is catalog-bound.** Lookup resolves only barcodes present in the seeded
+catalog (currently none are seeded), and the catalog is read-only via the API, so real-world
+product codes will mostly report "not found" until a barcode dataset is seeded or user-owned
+custom foods exist.
 
 **Verification status.** Backend acceptance (Testcontainers PostgreSQL) and frontend suites run in CI on
 every push. Integration code paths (Google, Fitbit, Stripe, SMTP, AI providers, web push) are tested
 against fakes/mocks; live-provider checks are a manual script (`scripts/qa-live-providers.ps1`) to run
-against a configured deployment, and browser click-through harnesses live in `tests/e2e/`.
+against a configured deployment, and browser click-through harnesses live in `tests/e2e/`. A full live
+browser click-through was performed against the deployed app (Dec 2026), which surfaced and fixed
+two blank-screen crashes (missing client-side hydration join; calendar DTO wire naming) — both now
+have server-shaped regression tests on each side of the contract.
 
 **Mutations use the Spring REST API.** Reads are centralized in `features/appData`; mutation modules call
 versioned `/api/v1` resources. Composite endpoints (workout sessions, templates, meals) make the main
