@@ -500,6 +500,20 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
       {subTab === "library" && (
         <ExerciseLibraryView
           exercises={exercises}
+          templates={templates}
+          onAddToTemplate={async (templateId, exercise) => {
+            const template = templates.find((t) => t.id === templateId);
+            const { error } = await apiData.from("workout_template_exercises").insert({
+              template_id: templateId,
+              exercise_id: exercise.id,
+              order_index: template?.items.length ?? 0,
+              target_sets: 3,
+              target_reps: "8-12",
+              target_weight: null,
+            });
+            if (error) throw error;
+            onRefresh();
+          }}
           onLogExercise={(exercise) => {
             setLoggerPreset({ title: exercise.name, type: "Strength" });
             setLoggerExercise(exercise);

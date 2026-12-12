@@ -2,11 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Dumbbell, Info, Play } from "lucide-react";
 import { MUSCLE_GROUPS, type Exercise } from "../lib/types";
 import { EmptyState, Modal, SectionHeader } from "../components/ui";
+import { MuscleMap } from "../components/MuscleMap";
 
 type Props = {
   exercises: Exercise[];
   /** Opens the session logger pre-filled with this exercise, when the host wires it. */
   onLogExercise?: (exercise: Exercise) => void;
+  /** Templates the exercise can be added to, when the host wires the action. */
+  templates?: ReadonlyArray<{ id: string; name: string }>;
+  /** Appends the exercise to a template; throw/reject to surface an inline error. */
+  onAddToTemplate?: (templateId: string, exercise: Exercise) => Promise<void> | void;
 };
 
 /**
@@ -33,7 +38,7 @@ const difficultyTone: Record<string, string> = {
   Advanced: "#f87171",
 };
 
-export function ExerciseLibraryView({ exercises, onLogExercise }: Props) {
+export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAddToTemplate }: Props) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [equipment, setEquipment] = useState("All");
@@ -41,8 +46,28 @@ export function ExerciseLibraryView({ exercises, onLogExercise }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playRate, setPlayRate] = useState(1);
 
+  const [addingToTemplate, setAddingToTemplate] = useState(false);
+  const [addTemplateError, setAddTemplateError] = useState<string | null>(null);
+  const [addedToTemplate, setAddedToTemplate] = useState<string | null>(null);
+
   // Slow-motion is a per-exercise viewing aid, not a preference to carry across selections.
-  useEffect(() => { setPlayRate(1); }, [selected?.id]);
+  useEffect(() => {
+    setPlayRate(1);
+    setAddingToTemplate(false);
+    setAddTemplateError(null);
+    setAddedToTemplate(null);
+  }, [selected?.id]);
+
+  async function addToTemplate(templateId: string, templateName: string) {
+    if (!selected || !onAddToTemplate) return;
+    setAddTemplateError(null);
+    try {
+      await onAddToTemplate(templateId, selected);
+      setAddedToTemplate(templateName);
+    } catch {
+      setAddTemplateError("That exercise could not be added to the template. Please try again.");
+    }
+  }
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = playRate;
   }, [playRate, selected]);
@@ -223,6 +248,11 @@ export function ExerciseLibraryView({ exercises, onLogExercise }: Props) {
             )}
 
             <div>
+              <div className="stat-label" style={{ marginBottom: 6 }}>Muscle map</div>
+              <MuscleMap exercise={selected} />
+            </div>
+
+            <div>
               <div className="stat-label" style={{ marginBottom: 6 }}>How to perform it</div>
               <p style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.6, margin: 0 }}>
                 {selected.instructions || "No instructions recorded for this exercise yet."}
@@ -242,6 +272,28 @@ export function ExerciseLibraryView({ exercises, onLogExercise }: Props) {
               <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
                 <Info size={15} color="#64748b" style={{ marginTop: 2, flexShrink: 0 }} />
                 <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.55 }}>{selected.description}</p>
+              </div>
+            )}
+
+            {onAddToTemplate && templates && templates.length > 0 && (
+              <div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>Add to template</div>
+                {addTemplateError && <div className="form-error" role="alert"><span>{addTemplateError}</span></div>}
+                {addedToTemplate ? (
+                  <p style={{ fontSize: 13, color: "#4ade80", margin: 0 }}>Added to {addedToTemplate}.</p>
+                ) : addingToTemplate ? (
+                  <div className="flex-col" style={{ gap: 8 }}>
+                    {templates.map((t) => (
+                      <button key={t.id} type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: "flex-start" }} onClick={() => void addToTemplate(t.id, t.name)}>
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAddingToTemplate(true)}>
+                    Choose a template
+                  </button>
+                )}
               </div>
             )}
 

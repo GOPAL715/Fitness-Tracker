@@ -286,6 +286,58 @@ describe("Exercise library details", () => {
     expect(screen.queryByText("Brace, then press.")).toBeNull();
   });
 
+  it("highlights primary and secondary muscles on the body map", () => {
+    renderLibrary();
+    fireEvent.click(within(results()).getByText("Bench Press"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    const region = (name: string) => modal.querySelector(`[data-region="${name}"]`);
+    // Bench Press fixture: Chest primary, Triceps + Shoulders secondary.
+    expect(region("chest")?.getAttribute("fill")).toBe("#38bdf8");
+    expect(region("chest")?.getAttribute("fill-opacity")).toBe("1");
+    expect(region("triceps")?.getAttribute("fill-opacity")).toBe("0.45");
+    expect(region("delts-front")?.getAttribute("fill-opacity")).toBe("0.45");
+    // Untouched regions stay inactive.
+    expect(region("quads")?.getAttribute("fill")).toBe("#2b3a4f");
+    expect(within(modal).getByText("Muscle map")).toBeTruthy();
+  });
+
+  it("maps a kickback to triceps, not biceps, despite the shared Arms group", () => {
+    renderLibrary([
+      exercise({
+        id: "e9", name: "Triceps Kickback", muscle_group: "Arms", equipment: "Dumbbell",
+        secondary_muscles: ["Latissimus Dorsi"],
+      }),
+    ]);
+    fireEvent.click(within(results()).getByText("Triceps Kickback"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    const region = (name: string) => modal.querySelector(`[data-region="${name}"]`);
+    expect(region("triceps")?.getAttribute("fill-opacity")).toBe("1");
+    expect(region("biceps")?.getAttribute("fill")).toBe("#2b3a4f");
+    expect(region("lats")?.getAttribute("fill-opacity")).toBe("0.45");
+  });
+
+  it("adds the exercise to a chosen template and confirms inline", async () => {
+    const onAddToTemplate = vi.fn().mockResolvedValue(undefined);
+    const target = exercise({ id: "e9", name: "Goblet Squat" });
+    render(
+      <ExerciseLibraryView
+        exercises={[target]}
+        templates={[{ id: "t1", name: "Push Day" }, { id: "t2", name: "Leg Day" }]}
+        onAddToTemplate={onAddToTemplate}
+      />
+    );
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    fireEvent.click(within(modal).getByRole("button", { name: /choose a template/i }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Leg Day" }));
+
+    expect(onAddToTemplate).toHaveBeenCalledWith("t2", target);
+    expect(await within(modal).findByText("Added to Leg Day.")).toBeTruthy();
+  });
+
   it("shows a demo image (not a video) for image URLs, with the attribution credit", () => {
     // The V21 catalog stores JPEG demo photos in video_url; the detail view must render
     // those as images and carry the CC BY-SA attribution for the one Wikimedia photo.
