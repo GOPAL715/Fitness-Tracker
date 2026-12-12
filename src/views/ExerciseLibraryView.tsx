@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Dumbbell, Info, Play } from "lucide-react";
+import { Search, Dumbbell, Info, Play, Plus } from "lucide-react";
 import { MUSCLE_GROUPS, type Exercise } from "../lib/types";
 import { EmptyState, Modal, SectionHeader } from "../components/ui";
 import { MuscleMap } from "../components/MuscleMap";
@@ -12,6 +12,8 @@ type Props = {
   templates?: ReadonlyArray<{ id: string; name: string }>;
   /** Appends the exercise to a template; throw/reject to surface an inline error. */
   onAddToTemplate?: (templateId: string, exercise: Exercise) => Promise<void> | void;
+  /** Opens the weekly-plan form pre-filled from this exercise, when the host wires it. */
+  onAddToPlan?: (exercise: Exercise) => void;
 };
 
 /**
@@ -38,7 +40,7 @@ const difficultyTone: Record<string, string> = {
   Advanced: "#f87171",
 };
 
-export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAddToTemplate }: Props) {
+export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [equipment, setEquipment] = useState("All");
@@ -299,6 +301,14 @@ export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAdd
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
               <button className="btn btn-secondary" onClick={() => setSelected(null)}>Close</button>
+              {onAddToPlan && (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => { onAddToPlan(selected); setSelected(null); }}
+                >
+                  <Plus size={14} /> Add to weekly plan
+                </button>
+              )}
               {onLogExercise && (
                 <button
                   className="btn"

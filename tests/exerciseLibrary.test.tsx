@@ -338,6 +338,18 @@ describe("Exercise library details", () => {
     expect(await within(modal).findByText("Added to Leg Day.")).toBeTruthy();
   });
 
+  it("hands the exercise to the weekly-plan form from the detail view", () => {
+    const onAddToPlan = vi.fn();
+    const target = exercise({ id: "e9", name: "Goblet Squat" });
+    render(<ExerciseLibraryView exercises={[target]} onAddToPlan={onAddToPlan} />);
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    fireEvent.click(within(modal).getByRole("button", { name: /add to weekly plan/i }));
+    expect(onAddToPlan).toHaveBeenCalledWith(target);
+    expect(screen.queryByText("Brace, then press.")).toBeNull();
+  });
+
   it("shows a demo image (not a video) for image URLs, with the attribution credit", () => {
     // The V21 catalog stores JPEG demo photos in video_url; the detail view must render
     // those as images and carry the CC BY-SA attribution for the one Wikimedia photo.

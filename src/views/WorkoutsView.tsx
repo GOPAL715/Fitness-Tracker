@@ -118,6 +118,28 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
     openStructuredLogger({ title: session.title, type: session.workout_type });
   }
 
+  /** Weekly-plan workout type for a library exercise: conditioning pieces read as HIIT, the rest by group. */
+  function planWorkoutType(exercise: Exercise): string {
+    const name = exercise.name.toLowerCase();
+    if (name.includes("run")) return "Running";
+    if (name.includes("burpee") || name.includes("mountain climber")) return "HIIT";
+    if (exercise.muscle_group === "Cardio") return "Cardio";
+    if (exercise.muscle_group === "Mobility") return "Mobility";
+    return "Strength";
+  }
+
+  /** Opens the weekly-plan form pre-filled from a library exercise (today, its name and type). */
+  function openPlanForExercise(exercise: Exercise) {
+    setPlanForm({
+      title: exercise.name,
+      day_index: todayDow,
+      workout_type: planWorkoutType(exercise),
+      intensity: "Moderate",
+      duration_minutes: 45,
+    });
+    setPlanFormOpen(true);
+  }
+
   async function savePlanSession() {
     if (!planForm.title.trim()) {
       setError("Give the planned session a name.");
@@ -514,8 +536,9 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
             if (error) throw error;
             onRefresh();
           }}
+          onAddToPlan={openPlanForExercise}
           onLogExercise={(exercise) => {
-            setLoggerPreset({ title: exercise.name, type: "Strength" });
+            setLoggerPreset({ title: exercise.name, type: planWorkoutType(exercise) });
             setLoggerExercise(exercise);
             setLoggerOpen(true);
           }}

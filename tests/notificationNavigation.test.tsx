@@ -11,7 +11,7 @@
  * NotificationSettingsView are rendered, so a change to either one's markup cannot leave these passing
  * against a stale copy of the UI.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("../src/lib/auth", () => ({
@@ -79,6 +79,18 @@ vi.mock("../src/lib/push/pushSubscription", () => ({
 }));
 
 import App from "../src/App";
+
+// Profile/settings/detail/reminders are React.lazy chunks in App: warm their module
+// transforms once here so lazy resolution does not race the waitFor timeouts under load.
+beforeAll(async () => {
+  await Promise.all([
+    import("../src/views/ProfileView"),
+    import("../src/views/NotificationSettingsView"),
+    import("../src/views/ReminderDetailView"),
+    import("../src/views/RemindersView"),
+    import("../src/views/ReminderFormModal"),
+  ]);
+});
 
 const REMINDER_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 

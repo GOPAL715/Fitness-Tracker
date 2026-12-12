@@ -13,7 +13,7 @@
  * Only the composition root's collaborators are stubbed. TodayView and SessionLogger are real, so a
  * change to either one's markup cannot leave this passing against a stale copy of the UI.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("../src/lib/auth", () => ({
@@ -70,6 +70,12 @@ vi.mock("../src/lib/api/analyticsApi", () => ({
 
 import App from "../src/App";
 
+// The logger is a React.lazy chunk in App: warm its module transform once here so the
+// lazy import resolves immediately instead of racing the waitFor timeout under load.
+beforeAll(async () => {
+  await import("../src/views/SessionLogger");
+});
+
 afterEach(cleanup);
 
 describe("dashboard quick-log buttons open the session logger", () => {
@@ -78,8 +84,9 @@ describe("dashboard quick-log buttons open the session logger", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /log today's session/i }));
 
-    // The SessionLogger modal is open, not merely the button clicked.
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Log a workout" })).toBeTruthy());
+    // The SessionLogger modal is open, not merely the button clicked. The logger is a lazy
+    // chunk: its first transform under test can take seconds, so wait generously for it.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Log a workout" })).toBeTruthy(), { timeout: 15000 });
     expect(screen.getByText("Session name")).toBeTruthy();
     expect(screen.getByRole("button", { name: /add exercise/i })).toBeTruthy();
   });
@@ -88,7 +95,7 @@ describe("dashboard quick-log buttons open the session logger", () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /log today's session/i }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Log a workout" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Log a workout" })).toBeTruthy(), { timeout: 15000 });
 
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
