@@ -67,6 +67,15 @@ afterEach(() => {
 });
 
 describe("SessionLogger composition", () => {
+  it("pre-fills the draft from initialExercise without opening the picker", () => {
+    renderLogger({ initialExercise: exercise, initialTitle: "Bench Press" });
+
+    expect(screen.queryByText("No exercises yet. Add one to start logging sets.")).toBeNull();
+    expect(screen.getByText("Bench Press")).toBeTruthy();
+    expect(screen.getByText("Add set")).toBeTruthy();
+    expect((screen.getByPlaceholderText("e.g. Push Day") as HTMLInputElement).value).toBe("Bench Press");
+  });
+
   it("adds an exercise to the draft", () => {
     renderLogger();
     fireEvent.click(screen.getByRole("button", { name: /add exercise/i }));

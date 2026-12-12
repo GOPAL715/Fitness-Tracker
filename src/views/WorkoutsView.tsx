@@ -74,7 +74,10 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
     return { sessions: completedSessions.length, volume: Math.round(volume), sets, minutes };
   }, [sessions]);
 
+  const [loggerExercise, setLoggerExercise] = useState<Exercise | null>(null);
+
   function openStructuredLogger(preset?: { title: string; type: string }) {
+    setLoggerExercise(null);
     setLoggerPreset(preset ?? null);
     setLoggerOpen(true);
   }
@@ -494,7 +497,16 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         />
       )}
 
-      {subTab === "library" && <ExerciseLibraryView exercises={exercises} />}
+      {subTab === "library" && (
+        <ExerciseLibraryView
+          exercises={exercises}
+          onLogExercise={(exercise) => {
+            setLoggerPreset({ title: exercise.name, type: "Strength" });
+            setLoggerExercise(exercise);
+            setLoggerOpen(true);
+          }}
+        />
+      )}
 
       {subTab === "history" && (
         <div className="flex-col" style={{ gap: 10 }}>
@@ -556,7 +568,8 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           exercises={exercises}
           initialTitle={loggerPreset?.title ?? ""}
           initialType={loggerPreset?.type ?? "Strength"}
-          onClose={() => setLoggerOpen(false)}
+          initialExercise={loggerExercise ?? undefined}
+          onClose={() => { setLoggerOpen(false); setLoggerExercise(null); }}
           onSaved={onRefresh}
           onQueued={onRefresh}
         />

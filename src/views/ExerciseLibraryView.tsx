@@ -1,9 +1,31 @@
-import { useMemo, useState } from "react";
-import { Search, Dumbbell, Info } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, Dumbbell, Info, Play } from "lucide-react";
 import { MUSCLE_GROUPS, type Exercise } from "../lib/types";
 import { EmptyState, Modal, SectionHeader } from "../components/ui";
 
-type Props = { exercises: Exercise[] };
+type Props = {
+  exercises: Exercise[];
+  /** Opens the session logger pre-filled with this exercise, when the host wires it. */
+  onLogExercise?: (exercise: Exercise) => void;
+};
+
+/**
+ * Poster/still URLs for a vendored animation, by the naming convention the assets ship under
+ * (public/exercises/<slug>.webm with <slug>.jpg = start frame, <slug>-end.jpg = end frame).
+ * Non-vendored media URLs get no derived stills.
+ */
+function localAnimationStills(videoUrl: string | null | undefined): { poster: string; end: string } | null {
+  if (!videoUrl || !videoUrl.startsWith("/exercises/") || !videoUrl.endsWith(".webm")) return null;
+  const base = videoUrl.slice(0, -".webm".length);
+  return { poster: `${base}.jpg`, end: `${base}-end.jpg` };
+}
+
+/** Respect the OS motion preference: catalogued loops must not autoplay for these users. */
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 const difficultyTone: Record<string, string> = {
   Beginner: "#4ade80",
@@ -11,11 +33,19 @@ const difficultyTone: Record<string, string> = {
   Advanced: "#f87171",
 };
 
-export function ExerciseLibraryView({ exercises }: Props) {
+export function ExerciseLibraryView({ exercises, onLogExercise }: Props) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [equipment, setEquipment] = useState("All");
   const [selected, setSelected] = useState<Exercise | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playRate, setPlayRate] = useState(1);
+
+  // Slow-motion is a per-exercise viewing aid, not a preference to carry across selections.
+  useEffect(() => { setPlayRate(1); }, [selected?.id]);
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = playRate;
+  }, [playRate, selected]);
 
   const equipmentOptions = useMemo(
     () => Array.from(new Set(exercises.map((e) => e.equipment))).sort(),
@@ -95,6 +125,14 @@ export function ExerciseLibraryView({ exercises }: Props) {
                   onClick={() => setSelected(e)}
                   style={{ textAlign: "left", cursor: "pointer" }}
                 >
+                  {localAnimationStills(e.video_url) && (
+                    <img
+                      loading="lazy"
+                      src={localAnimationStills(e.video_url)!.poster}
+                      alt=""
+                      style={{ width: "100%", height: 92, objectFit: "cover", borderRadius: 8, marginBottom: 10, display: "block" }}
+                    />
+                  )}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                     <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>{e.name}</span>
                     <div className="stat-icon" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8", width: 30, height: 30 }}>
@@ -128,11 +166,55 @@ export function ExerciseLibraryView({ exercises }: Props) {
               <div>
                 <div className="stat-label" style={{ marginBottom: 6 }}>Demo</div>
                 {/.(mp4|webm|mov)(\?|$)/i.test(selected.video_url) ? (
-                  // Catalogued demos are looping animations: autoplay muted (the standard
-                  // recipe browsers allow) with controls left available to pause/inspect.
-                  <video autoPlay muted loop playsInline controls preload="metadata" src={selected.video_url} style={{ width: "100%", borderRadius: 10 }} />
+                  <>
+                    {/* Catalogued demos are looping animations: autoplay muted (the standard
+                        recipe browsers allow) unless the user prefers reduced motion, with
+                        native controls left available to pause/inspect either way. */}
+                    <video
+                      ref={videoRef}
+                      autoPlay={!prefersReducedMotion()}
+                      muted
+                      loop
+                      playsInline
+                      controls
+                      preload="metadata"
+                      poster={localAnimationStills(selected.video_url)?.poster}
+                      src={selected.video_url}
+                      style={{ width: "100%", borderRadius: 10 }}
+                    />
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className={playRate === 0.5 ? "btn btn-sm" : "btn btn-secondary btn-sm"}
+                        aria-pressed={playRate === 0.5}
+                        onClick={() => setPlayRate(0.5)}
+                      >
+                        Slow motion
+                      </button>
+                      <button
+                        type="button"
+                        className={playRate === 1 ? "btn btn-sm" : "btn btn-secondary btn-sm"}
+                        aria-pressed={playRate === 1}
+                        onClick={() => setPlayRate(1)}
+                      >
+                        Normal speed
+                      </button>
+                    </div>
+                  </>
                 ) : (
                   <img loading="lazy" src={selected.video_url} alt={`${selected.name} demo`} style={{ width: "100%", borderRadius: 10 }} />
+                )}
+                {localAnimationStills(selected.video_url) && (
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <figure style={{ flex: 1, margin: 0 }}>
+                      <img loading="lazy" src={localAnimationStills(selected.video_url)!.poster} alt={`${selected.name} start position`} style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                      <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Start position</figcaption>
+                    </figure>
+                    <figure style={{ flex: 1, margin: 0 }}>
+                      <img loading="lazy" src={localAnimationStills(selected.video_url)!.end} alt={`${selected.name} end position`} style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                      <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>End position</figcaption>
+                    </figure>
+                  </div>
                 )}
                 <p style={{ fontSize: 11, color: "#64748b", margin: "6px 0 0", lineHeight: 1.5 }}>
                   Animated demos built from Free Exercise DB photos (public domain); Burpee animation from Taco fleur's Wikimedia Commons sequence (CC BY-SA 4.0).
@@ -163,8 +245,16 @@ export function ExerciseLibraryView({ exercises }: Props) {
               </div>
             )}
 
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
               <button className="btn btn-secondary" onClick={() => setSelected(null)}>Close</button>
+              {onLogExercise && (
+                <button
+                  className="btn"
+                  onClick={() => { onLogExercise(selected); setSelected(null); }}
+                >
+                  <Play size={14} /> Log this exercise
+                </button>
+              )}
             </div>
           </div>
         </Modal>

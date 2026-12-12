@@ -18,18 +18,22 @@ type Props = {
   onQueued?: () => void;
   initialTitle?: string;
   initialType?: string;
+  /** Pre-adds this exercise to the draft (e.g. from the exercise library's "Log this exercise"). */
+  initialExercise?: Exercise;
 };
 
 let keyCounter = 0;
 const nextKey = () => `k${++keyCounter}`;
 const blankSet = (): SetDraft => ({ key: nextKey(), reps: "8", weight: "", rpe: "" });
 
-export default function SessionLogger({ exercises, onClose, onSaved, onQueued, initialTitle = "", initialType = "Strength" }: Props) {
-  const [title, setTitle] = useState(initialTitle);
+export default function SessionLogger({ exercises, onClose, onSaved, onQueued, initialTitle = "", initialType = "Strength", initialExercise }: Props) {
+  const [title, setTitle] = useState(initialTitle || (initialExercise ? `${initialExercise.muscle_group} Session` : ""));
   const [workoutType, setWorkoutType] = useState<string>(initialType);
   const [effort, setEffort] = useState("7");
   const [notes, setNotes] = useState("");
-  const [drafts, setDrafts] = useState<ExerciseDraft[]>([]);
+  const [drafts, setDrafts] = useState<ExerciseDraft[]>(() =>
+    initialExercise ? [{ key: nextKey(), exercise: initialExercise, sets: [blankSet()] }] : []
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);

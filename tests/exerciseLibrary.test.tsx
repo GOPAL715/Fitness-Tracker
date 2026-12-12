@@ -7,7 +7,7 @@
  * contract declares an array and the view iterates it, so a regression to the stored CSV string would
  * throw here rather than in production.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ExerciseLibraryView } from "../src/views/ExerciseLibraryView";
 import type { Exercise } from "../src/lib/types";
@@ -216,6 +216,74 @@ describe("Exercise library details", () => {
     expect(video?.autoplay).toBe(true);
     expect(video?.muted).toBe(true);
     expect(video?.loop).toBe(true);
+  });
+
+  it("shows card thumbnails, start/end stills and a poster for vendored animations", () => {
+    renderLibrary([
+      exercise({ id: "e9", name: "Goblet Squat", video_url: "/exercises/squat.webm" }),
+    ]);
+
+    // Card thumbnail is the animation's poster frame, before any modal opens.
+    const thumb = results().querySelector("img");
+    expect(thumb?.getAttribute("src")).toBe("/exercises/squat.jpg");
+
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+    const video = modal.querySelector("video");
+    expect(video?.getAttribute("poster")).toBe("/exercises/squat.jpg");
+    expect(screen.getByAltText("Goblet Squat start position").getAttribute("src")).toBe("/exercises/squat.jpg");
+    expect(screen.getByAltText("Goblet Squat end position").getAttribute("src")).toBe("/exercises/squat-end.jpg");
+    expect(within(modal).getByText("Start position")).toBeTruthy();
+    expect(within(modal).getByText("End position")).toBeTruthy();
+  });
+
+  it("slow-motion toggle sets playbackRate to 0.5 and back", () => {
+    renderLibrary([
+      exercise({ id: "e9", name: "Goblet Squat", video_url: "/exercises/squat.webm" }),
+    ]);
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+    const video = modal.querySelector("video") as HTMLVideoElement;
+
+    fireEvent.click(within(modal).getByRole("button", { name: /slow motion/i }));
+    expect(video.playbackRate).toBe(0.5);
+
+    fireEvent.click(within(modal).getByRole("button", { name: /normal speed/i }));
+    expect(video.playbackRate).toBe(1);
+  });
+
+  it("does not autoplay when the user prefers reduced motion", () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {},
+      }),
+    });
+    try {
+      renderLibrary([
+        exercise({ id: "e9", name: "Goblet Squat", video_url: "/exercises/squat.webm" }),
+      ]);
+      fireEvent.click(within(results()).getByText("Goblet Squat"));
+      const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+      const video = modal.querySelector("video") as HTMLVideoElement;
+      expect(video.autoplay).toBe(false);
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+    }
+  });
+
+  it("hands the exercise to the host logger from the detail view", () => {
+    const onLogExercise = vi.fn();
+    const target = exercise({ id: "e9", name: "Goblet Squat", video_url: "/exercises/squat.webm" });
+    render(<ExerciseLibraryView exercises={[target]} onLogExercise={onLogExercise} />);
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    fireEvent.click(within(modal).getByRole("button", { name: /log this exercise/i }));
+    expect(onLogExercise).toHaveBeenCalledWith(target);
+    // The detail modal closes so the logger is not stacked under it.
+    expect(screen.queryByText("Brace, then press.")).toBeNull();
   });
 
   it("shows a demo image (not a video) for image URLs, with the attribution credit", () => {
