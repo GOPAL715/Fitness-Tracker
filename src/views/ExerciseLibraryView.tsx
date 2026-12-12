@@ -128,12 +128,14 @@ export function ExerciseLibraryView({ exercises }: Props) {
               <div>
                 <div className="stat-label" style={{ marginBottom: 6 }}>Demo</div>
                 {/.(mp4|webm|mov)(\?|$)/i.test(selected.video_url) ? (
-                  <video controls preload="metadata" src={selected.video_url} style={{ width: "100%", borderRadius: 10 }} />
+                  // Catalogued demos are looping animations: autoplay muted (the standard
+                  // recipe browsers allow) with controls left available to pause/inspect.
+                  <video autoPlay muted loop playsInline controls preload="metadata" src={selected.video_url} style={{ width: "100%", borderRadius: 10 }} />
                 ) : (
                   <img loading="lazy" src={selected.video_url} alt={`${selected.name} demo`} style={{ width: "100%", borderRadius: 10 }} />
                 )}
                 <p style={{ fontSize: 11, color: "#64748b", margin: "6px 0 0", lineHeight: 1.5 }}>
-                  Demo media via Free Exercise DB (public domain); Burpee photo by Taco fleur via Wikimedia Commons (CC BY-SA 4.0).
+                  Animated demos built from Free Exercise DB photos (public domain); Burpee animation from Taco fleur's Wikimedia Commons sequence (CC BY-SA 4.0).
                 </p>
               </div>
             )}

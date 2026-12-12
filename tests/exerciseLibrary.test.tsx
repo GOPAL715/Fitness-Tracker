@@ -212,6 +212,10 @@ describe("Exercise library details", () => {
     const video = modal.querySelector("video");
     expect(video).toBeTruthy();
     expect(video?.getAttribute("src")).toBe("https://example.test/deadlift.mp4");
+    // Catalogued demos are animations: they must loop muted without a press on play.
+    expect(video?.autoplay).toBe(true);
+    expect(video?.muted).toBe(true);
+    expect(video?.loop).toBe(true);
   });
 
   it("shows a demo image (not a video) for image URLs, with the attribution credit", () => {

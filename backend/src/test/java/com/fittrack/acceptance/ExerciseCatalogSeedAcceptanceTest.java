@@ -115,7 +115,7 @@ class ExerciseCatalogSeedAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
-    @DisplayName("every seeded exercise carries demo media (V21)")
+    @DisplayName("every seeded exercise carries an animated demo (V22)")
     void seedHasDemoMedia() {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select id, name, video_url from exercises where id in ("
@@ -127,9 +127,12 @@ class ExerciseCatalogSeedAcceptanceTest extends AbstractAcceptanceTest {
             assertThat(url)
                     .as("exercise " + row.get("name") + " must catalogue demo media")
                     .isNotNull();
+            // V22 vendored looping WebM animations under public/exercises/ (same-origin),
+            // replacing V21's static photos: the Demo section must show movement.
             assertThat(url.toString())
-                    .as("exercise " + row.get("name") + " demo media must be a remote https URL")
-                    .startsWith("https://");
+                    .as("exercise " + row.get("name") + " demo must be a vendored animation")
+                    .startsWith("/exercises/")
+                    .endsWith(".webm");
         }
     }
 
