@@ -227,10 +227,10 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V20:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V21:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
-billing mirror, account-feature columns). The historical `supabase/migrations` directory is
+billing mirror, account-feature columns, exercise demo media). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 

@@ -213,4 +213,17 @@ describe("Exercise library details", () => {
     expect(video).toBeTruthy();
     expect(video?.getAttribute("src")).toBe("https://example.test/deadlift.mp4");
   });
+
+  it("shows a demo image (not a video) for image URLs, with the attribution credit", () => {
+    // The V21 catalog stores JPEG demo photos in video_url; the detail view must render
+    // those as images and carry the CC BY-SA attribution for the one Wikimedia photo.
+    renderLibrary([exercise({ id: "e9", name: "Burpee", video_url: "https://example.test/burpee.jpg" })]);
+    fireEvent.click(within(results()).getByText("Burpee"));
+
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+    const img = modal.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://example.test/burpee.jpg");
+    expect(modal.querySelector("video")).toBeNull();
+    expect(within(modal).getByText(/Taco fleur/)).toBeTruthy();
+  });
 });

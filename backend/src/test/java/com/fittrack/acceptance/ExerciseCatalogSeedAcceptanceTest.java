@@ -115,6 +115,25 @@ class ExerciseCatalogSeedAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("every seeded exercise carries demo media (V21)")
+    void seedHasDemoMedia() {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select id, name, video_url from exercises where id in ("
+                        + "?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                SEEDED_IDS.stream().map(UUID::fromString).toArray());
+        assertThat(rows).hasSize(SEEDED_IDS.size());
+        for (Map<String, Object> row : rows) {
+            Object url = row.get("video_url");
+            assertThat(url)
+                    .as("exercise " + row.get("name") + " must catalogue demo media")
+                    .isNotNull();
+            assertThat(url.toString())
+                    .as("exercise " + row.get("name") + " demo media must be a remote https URL")
+                    .startsWith("https://");
+        }
+    }
+
+    @Test
     @DisplayName("no seeded row carries the placeholder the malformed migration used")
     void noPlaceholderRowsExist() {
         Long count = jdbc.queryForObject(
