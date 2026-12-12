@@ -1,14 +1,32 @@
+import { useEffect, useState } from "react";
 import { Activity, AlertTriangle, Check, CloudOff, LogOut, Menu, RefreshCw, X } from "lucide-react";
 import { TABS, type Tab } from "../features/navigation/tabs";
 import { label as syncLabel, type SyncStatus } from "../lib/offline/syncStatus";
 
-/** Full-screen loading state used while starting up or fetching. */
+/**
+ * Full-screen loading state used while starting up or fetching.
+ *
+ * On the free hosting tier the backend sleeps when idle and the first request after a
+ * pause can take up to a minute while it wakes. That used to read as a frozen app, so
+ * after a few seconds the screen says so explicitly instead of leaving the spinner to
+ * speak for itself. The hint is purely cosmetic: it never retries or alters the load.
+ */
 export function LoadingScreen({ message }: { message: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 3500);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div className="app">
       <div className="loading-wrap" style={{ minHeight: "100vh" }}>
         <div className="spinner" />
         <p className="loading-text">{message}</p>
+        {slow && (
+          <p className="loading-text" style={{ fontSize: 12, opacity: 0.75, maxWidth: 360, textAlign: "center", lineHeight: 1.6 }}>
+            Still loading — the server sleeps when idle on the free tier, so the first load after a pause can take up to a minute while it wakes up.
+          </p>
+        )}
       </div>
     </div>
   );

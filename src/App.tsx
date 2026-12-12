@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useAuth } from "./lib/auth";
 import { parseReminderPath, reminderPath } from "./lib/paths";
 import { useSyncStatus } from "./lib/offline/useSyncStatus";
@@ -8,20 +8,35 @@ import { AppShell, ErrorScreen, LoadingScreen } from "./components/AppShell";
 import AuthScreen from "./views/AuthScreen";
 import OnboardingScreen from "./views/OnboardingScreen";
 import TodayView from "./views/TodayView";
-import WorkoutsView from "./views/WorkoutsView";
-import ProgressView from "./views/ProgressView";
-import NutritionView from "./views/NutritionView";
-import HabitsView from "./views/HabitsView";
-import GoalsView from "./views/GoalsView";
-import CoachView from "./views/CoachView";
-import CalendarView from "./views/CalendarView";
-import ProfileView from "./views/ProfileView";
-import NotificationSettingsView from "./views/NotificationSettingsView";
-import ReminderDetailView from "./views/ReminderDetailView";
-import RemindersView from "./views/RemindersView";
-import ReminderFormModal from "./views/ReminderFormModal";
-import SessionLogger from "./views/SessionLogger";
-import AdminView from "./views/AdminView";
+
+// Feature views are lazy-loaded: the signed-out and first-screen path (auth, onboarding,
+// Today) stays in the entry chunk, while each tab's view (including the heavier modals it
+// pulls in, like the food scanner and session logger) downloads on first visit. The likely
+// next tabs are warmed on an idle timer below so the common switch still feels instant.
+const WorkoutsView = lazy(() => import("./views/WorkoutsView"));
+const ProgressView = lazy(() => import("./views/ProgressView"));
+const NutritionView = lazy(() => import("./views/NutritionView"));
+const HabitsView = lazy(() => import("./views/HabitsView"));
+const GoalsView = lazy(() => import("./views/GoalsView"));
+const CoachView = lazy(() => import("./views/CoachView"));
+const CalendarView = lazy(() => import("./views/CalendarView"));
+const ProfileView = lazy(() => import("./views/ProfileView"));
+const NotificationSettingsView = lazy(() => import("./views/NotificationSettingsView"));
+const ReminderDetailView = lazy(() => import("./views/ReminderDetailView"));
+const RemindersView = lazy(() => import("./views/RemindersView"));
+const ReminderFormModal = lazy(() => import("./views/ReminderFormModal"));
+const SessionLogger = lazy(() => import("./views/SessionLogger"));
+const AdminView = lazy(() => import("./views/AdminView"));
+
+/** Shown inside the shell while a lazy tab chunk loads; keeps layout stable under the header. */
+function TabLoadingFallback() {
+  return (
+    <div className="loading-wrap" style={{ minHeight: 240 }} role="status" aria-live="polite">
+      <div className="spinner" />
+      <p className="loading-text">Loading…</p>
+    </div>
+  );
+}
 import { FitbitCallbackScreen, GoogleCallbackScreen, PasswordResetScreen, VerifyEmailScreen } from "./views/AuthTokenScreens";
 import { LegalView } from "./views/LegalView";
 import { getAdminAccess } from "./lib/api/adminApi";
@@ -108,6 +123,21 @@ export default function App() {
     return () => { active = false; };
   }, [user]);
 
+  // Warm the likely-next tab chunks after first paint, off the critical path: the imports
+  // below are the same module specifiers React.lazy uses, so the browser caches the chunks
+  // and a first tab switch afterwards resolves without a network round trip.
+  useEffect(() => {
+    if (!user) return;
+    const warm = () => {
+      void import("./views/WorkoutsView").catch(() => {});
+      void import("./views/NutritionView").catch(() => {});
+      void import("./views/ProgressView").catch(() => {});
+      void import("./views/ProfileView").catch(() => {});
+    };
+    const timer = setTimeout(warm, 1500);
+    return () => clearTimeout(timer);
+  }, [user]);
+
   useEffect(() => {
     const sync = () => setReminderId(reminderIdFromLocation());
     window.addEventListener("focus", sync);
@@ -184,16 +214,18 @@ export default function App() {
         syncStatus={app.refreshing ? { ...sync.status, state: "syncing" } : sync.status}
         isAdmin={isAdmin}
       >
-        <ReminderDetailView id={reminderId} onBack={leaveReminder} onEdit={setEditingReminder} />
-        {editingReminder && (
-          // Closing keeps the reader on the reminder they opened, which is where they started.
-          <ReminderFormModal
-            reminder={editingReminder}
-            onClose={() => setEditingReminder(null)}
-            onSaved={() => setEditingReminder(null)}
-            onDeleted={() => { setEditingReminder(null); leaveReminder(); }}
-          />
-        )}
+        <Suspense fallback={<TabLoadingFallback />}>
+          <ReminderDetailView id={reminderId} onBack={leaveReminder} onEdit={setEditingReminder} />
+          {editingReminder && (
+            // Closing keeps the reader on the reminder they opened, which is where they started.
+            <ReminderFormModal
+              reminder={editingReminder}
+              onClose={() => setEditingReminder(null)}
+              onSaved={() => setEditingReminder(null)}
+              onDeleted={() => { setEditingReminder(null); leaveReminder(); }}
+            />
+          )}
+        </Suspense>
       </AppShell>
     );
   }
@@ -215,6 +247,7 @@ export default function App() {
       syncStatus={app.refreshing ? { ...sync.status, state: "syncing" } : sync.status}
       isAdmin={isAdmin}
     >
+      <Suspense fallback={<TabLoadingFallback />}>
       {tab === "today" && (
         <TodayView
           profile={app.profile}
@@ -310,17 +343,20 @@ export default function App() {
       )}
 
       {tab === "admin" && isAdmin && <AdminView />}
+      </Suspense>
 
       {/* The dashboard's quick-log actions open the same structured logger the Workouts tab uses.
           Saved and queued sessions both reload so the dashboard streak, weekly progress and session
           list reflect the new entry immediately. */}
       {quickLogOpen && (
-        <SessionLogger
-          exercises={app.exercises}
-          onClose={() => setQuickLogOpen(false)}
-          onSaved={() => { setQuickLogOpen(false); void app.reload(); }}
-          onQueued={() => { setQuickLogOpen(false); void app.reload(); }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <SessionLogger
+            exercises={app.exercises}
+            onClose={() => setQuickLogOpen(false)}
+            onSaved={() => { setQuickLogOpen(false); void app.reload(); }}
+            onQueued={() => { setQuickLogOpen(false); void app.reload(); }}
+          />
+        </Suspense>
       )}
     </AppShell>
   );
