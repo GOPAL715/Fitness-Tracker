@@ -258,7 +258,10 @@ class CalendarSummaryAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(body.path("sessions")).hasSize(1);
         assertThat(body.path("meals")).hasSize(1);
         assertThat(body.path("bodyMetrics")).hasSize(1);
-        assertThat(body.path("personalRecords")).hasSize(1);
+        // Two records on the day: the one posted above, and the one the completed session
+        // derives server-side from its sets (100x10) - derivation is real behaviour now, so the
+        // calendar legitimately reports both.
+        assertThat(body.path("personalRecords")).hasSize(2);
         assertThat(body.path("days").get(0).path("date").asText()).isEqualTo(day);
     }
 

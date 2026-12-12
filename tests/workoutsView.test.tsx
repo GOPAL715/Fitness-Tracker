@@ -144,6 +144,24 @@ describe("WorkoutsView row mutations", () => {
 
     await waitFor(() => expect(screen.queryByText("That workout could not be updated. Please try again.")).toBeNull());
   });
+
+  it("creates a weekly-plan session from the plan tab and refreshes", async () => {
+    stubFetch(200);
+    const onRefresh = vi.fn();
+    // Default subtab is the weekly plan, which starts empty.
+    render(<WorkoutsView workouts={[]} plan={[]} sessions={[]} templates={[]} exercises={[exercise]} onRefresh={onRefresh} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /add to weekly plan/i }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Upper body strength"), {
+      target: { value: "Upper body strength" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^add to plan$/i }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].url).toContain("/plan-sessions");
+    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+  });
 });
 
 describe("offline replay authorization", () => {

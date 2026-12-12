@@ -50,6 +50,17 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
   const todayDow = dayIndex(todayISO());
 
+  // Weekly-plan creation. The plan subtab previously only listed rows another system was
+  // assumed to seed, so with no seed and no create control it was permanently empty.
+  const [planFormOpen, setPlanFormOpen] = useState(false);
+  const [planForm, setPlanForm] = useState({
+    title: "",
+    day_index: todayDow,
+    workout_type: "Strength" as string,
+    intensity: "Moderate" as string,
+    duration_minutes: 45,
+  });
+
   const stats = useMemo(() => {
     const completedSessions = sessions.filter((s) => s.completed);
     let volume = 0;
@@ -102,6 +113,42 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
   function startPlanSession(session: PlanSession) {
     openStructuredLogger({ title: session.title, type: session.workout_type });
+  }
+
+  async function savePlanSession() {
+    if (!planForm.title.trim()) {
+      setError("Give the planned session a name.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const { error: insertError } = await apiData.from("plan_sessions").insert({
+      title: planForm.title.trim(),
+      day_index: planForm.day_index,
+      workout_type: planForm.workout_type,
+      intensity: planForm.intensity,
+      duration_minutes: Number(planForm.duration_minutes) || 0,
+      completed: false,
+    });
+    setSaving(false);
+    if (insertError) {
+      setError("That planned session could not be saved. Please try again.");
+      return;
+    }
+    setPlanForm({
+      title: "",
+      day_index: todayDow,
+      workout_type: "Strength",
+      intensity: "Moderate",
+      duration_minutes: 45,
+    });
+    setPlanFormOpen(false);
+    onRefresh();
+  }
+
+  function deletePlanSession(session: PlanSession) {
+    return runRowMutation(session.id, "That planned session could not be deleted. Please try again.", () =>
+      apiData.from("plan_sessions").delete().eq("id", session.id));
   }
 
   async function saveQuickWorkout() {
@@ -290,12 +337,22 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
       {subTab === "plan" && (
         <div className="flex-col" style={{ gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <button className="btn btn-sm" onClick={() => setPlanFormOpen(true)}>
+              <Plus size={14} /> Add to weekly plan
+            </button>
+          </div>
           {plan.length === 0 ? (
             <div className="card">
               <EmptyState
                 icon={<Calendar size={28} color="#64748b" />}
                 title="No plan yet"
                 message="Your weekly plan will appear here once it is created."
+                action={
+                  <button className="btn btn-sm" onClick={() => setPlanFormOpen(true)}>
+                    <Plus size={14} /> Plan a session
+                  </button>
+                }
               />
             </div>
           ) : (
@@ -334,6 +391,9 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                     )}
                     <button className="btn btn-sm" onClick={() => startPlanSession(s)}>
                       <Play size={14} /> Start
+                    </button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => void deletePlanSession(s)} disabled={busyId === s.id} aria-label={`Delete ${s.title} from the weekly plan`}>
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
@@ -557,6 +617,63 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button className="btn btn-secondary" onClick={() => setQuickLogOpen(false)}>Cancel</button>
               <button className="btn" onClick={saveQuickWorkout} disabled={saving}>{saving ? "Saving…" : "Save session"}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {planFormOpen && (
+        <Modal title="Add to weekly plan" onClose={() => setPlanFormOpen(false)}>
+          <div className="flex-col" style={{ gap: 16 }}>
+            {error && <div className="form-error" role="alert"><span>{error}</span></div>}
+
+            <div className="form-group">
+              <label className="form-label">Session name</label>
+              <input
+                className="form-input"
+                placeholder="e.g. Upper body strength"
+                value={planForm.title}
+                onChange={(e) => setPlanForm({ ...planForm, title: e.target.value })}
+              />
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Day</label>
+                <select
+                  className="form-select"
+                  value={planForm.day_index}
+                  onChange={(e) => setPlanForm({ ...planForm, day_index: Number(e.target.value) })}
+                >
+                  {DAY_LABELS.map((label, i) => (
+                    <option key={label} value={i}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Type</label>
+                <select className="form-select" value={planForm.workout_type} onChange={(e) => setPlanForm({ ...planForm, workout_type: e.target.value })}>
+                  {WORKOUT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Intensity</label>
+                <select className="form-select" value={planForm.intensity} onChange={(e) => setPlanForm({ ...planForm, intensity: e.target.value })}>
+                  {INTENSITY_LEVELS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Duration (minutes)</label>
+                <input className="form-input" type="number" min={1} value={planForm.duration_minutes} onChange={(e) => setPlanForm({ ...planForm, duration_minutes: Number(e.target.value) })} />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button className="btn btn-secondary" onClick={() => setPlanFormOpen(false)}>Cancel</button>
+              <button className="btn" onClick={() => void savePlanSession()} disabled={saving}>{saving ? "Saving…" : "Add to plan"}</button>
             </div>
           </div>
         </Modal>

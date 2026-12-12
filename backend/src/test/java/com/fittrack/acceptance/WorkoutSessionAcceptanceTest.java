@@ -82,6 +82,62 @@ class WorkoutSessionAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("a completed session derives a personal record and raises it on a heavier session")
+    void completedSessionDerivesPersonalRecord() throws Exception {
+        UUID ex = exercise("Record Lift");
+        Session session = register("phase4-pr-");
+
+        // sessionBody's best set is 145x6: Epley estimate 174.0 lb.
+        assertStatus(completeSession(session, sessionBody(ex, "PR Session One")), 200);
+
+        Map<String, Object> record = jdbc.queryForMap(
+                "select exercise,record_value,unit,previous_value,achieved_date from personal_records where user_id=CAST(? as uuid)",
+                session.id());
+        assertThat(record.get("exercise")).isEqualTo("Record Lift");
+        assertThat(new java.math.BigDecimal(String.valueOf(record.get("record_value"))))
+                .as("the best estimated 1RM of the session is the record").isEqualByComparingTo("174.0");
+        assertThat(record.get("unit")).isEqualTo("lb");
+        assertThat(record.get("previous_value")).as("a first record has no previous value").isNull();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from coach_notifications where user_id=CAST(? as uuid) and kind='personal_record'",
+                Integer.class, session.id())).as("a new record notifies once").isEqualTo(1);
+
+        // A heavier single (200x1 = 200.0) raises the record, keeps the old value as previous,
+        // and notifies again; an identical repeat session would not.
+        String heavier = """
+                {"session":{"title":"PR Session Two","workout_type":"Strength","session_date":"%s","duration_minutes":30,
+                 "perceived_effort":9,"notes":null,"completed":true},
+                 "exercises":[{"exercise_id":"%s","order_index":0,"notes":null,
+                 "sets":[{"set_number":1,"reps":1,"weight":200.0,"rpe":10.0,"completed":true}]}]}
+                """.formatted(LocalDate.now().toString(), ex);
+        assertStatus(completeSession(session, heavier), 200);
+
+        record = jdbc.queryForMap(
+                "select record_value,previous_value from personal_records where user_id=CAST(? as uuid)",
+                session.id());
+        assertThat(new java.math.BigDecimal(String.valueOf(record.get("record_value"))))
+                .isEqualByComparingTo("200.0");
+        assertThat(new java.math.BigDecimal(String.valueOf(record.get("previous_value"))))
+                .as("the beaten record is preserved as previous_value").isEqualByComparingTo("174.0");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from coach_notifications where user_id=CAST(? as uuid) and kind='personal_record'",
+                Integer.class, session.id())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("an incomplete session contributes no personal record")
+    void incompleteSessionContributesNoRecord() throws Exception {
+        UUID ex = exercise("Draft Lift");
+        Session session = register("phase4-pr-draft-");
+        String draft = sessionBody(ex, "Draft Session").replace("\"completed\":true", "\"completed\":false");
+        assertStatus(completeSession(session, draft), 200);
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from personal_records where user_id=CAST(? as uuid)",
+                Integer.class, session.id())).isZero();
+    }
+
+    @Test
     @DisplayName("app-data returns the same non-null started_at the session was created with")
     void appDataReturnsStartedAt() throws Exception {
         UUID ex = exercise("App Data Started");

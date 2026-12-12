@@ -41,13 +41,18 @@ public class CompositeService {
                 session,user,s.title(),s.workoutType(),now,s.sessionDate(),s.durationMinutes(),s.perceivedEffort(),s.notes(),s.completed(),s.completed()?now:null);
         int childCount=0;
         for (SessionExerciseData e : request.exercises()) {
-            requireCatalog("exercises", e.exerciseId());
+            String exerciseName = requireCatalogName(e.exerciseId());
             UUID we=UUID.randomUUID();
             jdbc.update("INSERT INTO workout_exercises(id,workout_session_id,exercise_id,order_index,notes) VALUES (?,?,?,?,?)",we,session,e.exerciseId(),e.orderIndex(),e.notes());
             for (ExerciseSetData set : e.sets()) {
                 jdbc.update("INSERT INTO exercise_sets(id,workout_exercise_id,set_number,reps,weight,rpe,completed) VALUES (?,?,?,?,?,?,?)",UUID.randomUUID(),we,set.setNumber(),set.reps(),set.weight(),set.rpe(),set.completed());
                 childCount++;
             }
+            // Personal records are derived from the sets just written, inside this transaction,
+            // so a logged session can never leave the Progress records permanently empty (the
+            // previous behaviour: nothing anywhere computed them) and a rejected session can
+            // never leave a record behind. Only a completed session counts.
+            if (s.completed()) updatePersonalRecord(user, exerciseName, e.sets(), s.sessionDate());
         }
         return new CompositeResponse(session,"workout_session",childCount);
     }
@@ -125,6 +130,58 @@ public class CompositeService {
 
     private Map<String,Object> row(Object... values){Map<String,Object> row=new LinkedHashMap<>();for(int i=0;i<values.length;i+=2)row.put(values[i].toString(),values[i+1]);return row;}
     private void requireCatalog(String table,UUID id){Integer n=jdbc.queryForObject("SELECT count(*) FROM "+table+" WHERE id=?",Integer.class,id);if(n==null||n==0)throw new NoSuchElementException("Catalog reference not found");}
+    private String requireCatalogName(UUID id){return jdbc.queryForList("SELECT name FROM exercises WHERE id=?",String.class,id).stream().findFirst().orElseThrow(()->new NoSuchElementException("Catalog reference not found"));}
+
+    /**
+     * Raises the stored personal record for one exercise when this session's best estimated
+     * one-rep max beats it, and records a coach notification for the new record.
+     *
+     * <p>The estimate is the frontend's Epley formula (see estimateOneRepMax in workoutMetrics.ts:
+     * weight × (1 + reps/30), reps over 15 excluded as unreliable, bodyweight sets excluded), so
+     * the number stored here is the same number the app already shows per session. Records are
+     * historical: they are only ever raised, never lowered or deleted, so undoing a session
+     * removal cannot rewrite the date a record was achieved on.
+     */
+    private void updatePersonalRecord(UUID user, String exerciseName, List<ExerciseSetData> sets, java.time.LocalDate sessionDate) {
+        BigDecimal best = null;
+        for (ExerciseSetData set : sets) {
+            if (!set.completed()) continue;
+            BigDecimal estimate = estimatedOneRepMax(set.weight(), set.reps());
+            if (estimate != null && (best == null || estimate.compareTo(best) > 0)) best = estimate;
+        }
+        if (best == null) return;
+        List<Map<String,Object>> existing = jdbc.queryForList(
+                "SELECT id,record_value FROM personal_records WHERE user_id=CAST(? AS uuid) AND exercise=? ORDER BY record_value DESC LIMIT 1",
+                user, exerciseName);
+        if (existing.isEmpty()) {
+            jdbc.update("INSERT INTO personal_records(id,user_id,exercise,record_value,unit,achieved_date,previous_value) VALUES (CAST(? AS uuid),CAST(? AS uuid),?,?,'lb',?,null)",
+                    UUID.randomUUID(), user, exerciseName, best, sessionDate);
+            notifyCoach(user, "New personal record",
+                    "Estimated 1RM of " + best.toPlainString() + " lb on " + exerciseName + ".", "personal_record");
+            return;
+        }
+        BigDecimal previous = num(existing.get(0).get("record_value"));
+        if (best.compareTo(previous) > 0) {
+            jdbc.update("UPDATE personal_records SET record_value=?,previous_value=?,achieved_date=? WHERE id=CAST(? AS uuid)",
+                    best, previous, sessionDate, existing.get(0).get("id"));
+            notifyCoach(user, "New personal record",
+                    "Estimated 1RM of " + best.toPlainString() + " lb on " + exerciseName
+                            + ", up from " + previous.toPlainString() + " lb.", "personal_record");
+        }
+    }
+
+    /** Epley estimate mirroring the frontend: one decimal, reps above 15 excluded. */
+    private BigDecimal estimatedOneRepMax(BigDecimal weight, Integer reps) {
+        if (weight == null || reps == null || weight.signum() <= 0 || reps <= 0 || reps > 15) return null;
+        double value = reps == 1 ? weight.doubleValue() : weight.doubleValue() * (1.0 + reps / 30.0);
+        return BigDecimal.valueOf(Math.round(value * 10.0) / 10.0);
+    }
+
+    /** Inserts one coach notification; ids are generated here (the column has no DB default). */
+    private void notifyCoach(UUID userId, String title, String message, String kind) {
+        jdbc.update("INSERT INTO coach_notifications(id,user_id,title,message,kind,is_read) VALUES (gen_random_uuid(),CAST(? AS uuid),?,?,?,false)",
+                userId, title, message, kind);
+    }
     // Reads every per-100g macro the canonical calculation needs. serving_size is deliberately not
     // selected: it is display metadata, and reading it here is what invited it to become a divisor.
     private Map<String,Object> food(UUID id){return jdbc.queryForList("SELECT id,name,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg FROM foods WHERE id=?",id).stream().findFirst().orElseThrow(()->new NoSuchElementException("Food not found"));}
