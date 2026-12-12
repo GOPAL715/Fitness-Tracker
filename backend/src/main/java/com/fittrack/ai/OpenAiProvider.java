@@ -95,7 +95,10 @@ public class OpenAiProvider implements AiProvider {
 
     @Override
     public FoodAnalysis analyzeFood(byte[] imageBytes, String contentType) {
-        if (key.isBlank()) throw new AiUnavailableException("Food scanning is not configured");
+        // A blank key is a deployment configuration fact (matching GeminiProvider), not a transient
+        // outage: categorising it "provider" told users to retry forever against a server that could
+        // never answer, and hid the missing key from operators reading the closed-set codes.
+        if (key.isBlank()) throw new AiProviderException(AiErrorCategory.NOT_CONFIGURED);
         String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(imageBytes);
         try {
             Map<String, Object> image = Map.of("type", "image_url", "image_url", Map.of("url", dataUrl));
@@ -108,7 +111,7 @@ public class OpenAiProvider implements AiProvider {
                 .retrieve().body(JsonNode.class);
             JsonNode contentNode = response == null ? null : response.at("/choices/0/message/content");
             JsonNode parsed = contentNode == null ? null : mapper.readTree(contentNode.asText()).path("items");
-            if (parsed == null || !parsed.isArray()) throw new AiUnavailableException("Food analysis returned an invalid response");
+            if (parsed == null || !parsed.isArray()) throw new AiProviderException("provider returned an unusable analysis", AiErrorCategory.MALFORMED.code());
             List<FoodItem> foods = new ArrayList<>();
             for (JsonNode item : parsed) {
                 String name = item.path("name").asText("").trim();
@@ -117,7 +120,7 @@ public class OpenAiProvider implements AiProvider {
                 if (!name.isBlank() && name.length() <= 160 && grams > 0 && grams <= 5000 && confidence >= 0 && confidence <= 1)
                     foods.add(new FoodItem(name, grams, confidence));
             }
-            if (foods.isEmpty()) throw new AiUnavailableException("No food could be identified in the image");
+            if (foods.isEmpty()) throw new AiProviderException(AiErrorCategory.NO_FOOD);
             return new FoodAnalysis(visionModel, foods.stream().limit(12).toList(), providerUsage(response, "openai-compatible", visionModel));
         } catch (AiUnavailableException e) { throw e;
         } catch (Exception e) { throw new AiUnavailableException("Food analysis provider is unavailable"); }
@@ -157,7 +160,8 @@ public class OpenAiProvider implements AiProvider {
      * untrusted user question and the server-generated context in separate provider messages.
      */
     public CoachAnalysis analyzeCoachMessages(List<CoachMessage> messages) {
-        if (key.isBlank()) throw new AiUnavailableException("Coach AI is not configured");
+        // Same NOT_CONFIGURED contract as the scanner path and GeminiProvider (see analyzeFood).
+        if (key.isBlank()) throw new AiProviderException(AiErrorCategory.NOT_CONFIGURED);
         try {
             List<Map<String, Object>> payload = new ArrayList<>();
             for (CoachMessage m : messages) {

@@ -361,6 +361,27 @@ class OpenAiProviderTimeoutTest {
         return (Integer) value;
     }
 
+    @Test
+    @DisplayName("a blank API key is NOT_CONFIGURED on both paths, never a transient provider failure")
+    void blankKeyIsNotConfigured() {
+        // The clients are never reached: the blank-key check fires first. Passing nulls proves no
+        // transport is attempted (any use would NullPointerException instead of the categorised
+        // failure), matching the GeminiProvider contract for the same deployment mistake.
+        OpenAiProvider provider = new OpenAiProvider("", "vision-model", "text-model",
+                null, null, new com.fasterxml.jackson.databind.ObjectMapper(), Duration.ofSeconds(1));
+
+        assertThatThrownBy(() -> provider.analyzeFood(new byte[]{1}, "image/png"))
+                .isInstanceOf(AiProviderException.class)
+                .satisfies(e -> assertThat(((AiProviderException) e).category())
+                        .as("a missing key must not be reported as a temporary outage")
+                        .isEqualTo(AiErrorCategory.NOT_CONFIGURED.code()));
+        assertThatThrownBy(() -> provider.analyzeCoachMessages(MESSAGES))
+                .isInstanceOf(AiProviderException.class)
+                .satisfies(e -> assertThat(((AiProviderException) e).category())
+                        .as("the Coach must report the same configuration fact")
+                        .isEqualTo(AiErrorCategory.NOT_CONFIGURED.code()));
+    }
+
     /**
      * Reads a declared field, walking up the hierarchy.
      *

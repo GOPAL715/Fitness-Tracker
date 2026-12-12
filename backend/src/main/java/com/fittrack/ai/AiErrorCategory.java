@@ -9,7 +9,7 @@ package com.fittrack.ai;
  * to render raw provider text (which may contain sensitive data).
  */
 public enum AiErrorCategory {
-    NOT_CONFIGURED("not_configured", "AI scanning is not configured on this server."),
+    NOT_CONFIGURED("not_configured", "AI is not configured on this server."),
     CONFIGURATION("configuration",
             "The AI provider credentials or the configured model are invalid. Check the server AI configuration."),
     PROVIDER_REQUEST("provider_request", "The AI could not process that image. Try a different photo."),
