@@ -332,8 +332,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-594 frontend tests (Vitest + Testing Library, 49 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 904 backend tests cover the API
+596 frontend tests (Vitest + Testing Library, 49 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 911 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -351,6 +351,11 @@ admin, CSV import/export, calendar wire contract). Highlights:
   crashes that fixture-only tests missed; regression tests now use server-shaped payloads)
 - TOTP codes against the RFC 4226 test vectors, auth error mapping, offline queue replay
 - onboarding detection and tab configuration
+- reminder next-occurrence stamping on write, one-time reminders closing after firing, and the
+  scheduler/delivery ledger end to end
+- personal-record derivation from completed sessions (estimated 1RM) and goal/PR notifications
+- Health Connect ingest dated by the stored timezone; auth rate-limit sub-budgets per intent;
+  blank-AI-key reporting as `not_configured` on both providers
 
 ```bash
 npm run test
