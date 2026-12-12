@@ -93,6 +93,32 @@ class GoalsProgressAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(match.path("start_date").isNull()).isFalse();
         assertThat(match.path("start_date").asText()).isNotBlank();
     }
+    @Test
+    @DisplayName("crossing into achieved records exactly one coach notification")
+    void achievingGoalNotifiesOnce() throws Exception {
+        Session s = register("p5-achieved-");
+        String id = createGoal(s, "Notify On Achieve");
+
+        assertStatus(putAs(s, "/api/v1/goals/" + id,
+                "{\"current_value\":200,\"status\":\"achieved\"}"), 200);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from coach_notifications where user_id=CAST(? as uuid) and kind='goal'",
+                Integer.class, s.id())).as("the achievement transition notifies").isEqualTo(1);
+
+        // Re-saving the achieved state is not a new crossing and must not replay.
+        assertStatus(putAs(s, "/api/v1/goals/" + id, "{\"status\":\"achieved\"}"), 200);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from coach_notifications where user_id=CAST(? as uuid) and kind='goal'",
+                Integer.class, s.id())).as("no replay while already achieved").isEqualTo(1);
+
+        // Reopening clears the crossing; achieving again is a new one and notifies again.
+        assertStatus(putAs(s, "/api/v1/goals/" + id, "{\"status\":\"active\"}"), 200);
+        assertStatus(putAs(s, "/api/v1/goals/" + id, "{\"status\":\"achieved\"}"), 200);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from coach_notifications where user_id=CAST(? as uuid) and kind='goal'",
+                Integer.class, s.id())).isEqualTo(2);
+    }
+
     /* ---------- M2: goal validation ---------- */
 
     @Test

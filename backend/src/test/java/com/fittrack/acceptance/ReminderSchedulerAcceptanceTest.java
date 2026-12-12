@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * Phase 12: the scheduler that drives the existing delivery pipeline.
@@ -395,10 +396,39 @@ class ReminderSchedulerAcceptanceTest extends AbstractAcceptanceTest {
 
         assertThat(channel.callCount()).isEqualTo(1);
         assertThat(deliveryRows(id)).hasSize(1);
-        // The roll-forward is the shared helper's existing behaviour, identical to what the rescheduling
-        // endpoint already returns: today's 06:00 has passed at 20:00Z, so the following day's is next.
-        // What matters here is that it is in the future, which is what stops the second tick.
-        assertThat(nextOccurrenceOf(id)).isEqualTo(Instant.parse("2026-09-30T06:00:00Z"));
+        // A one-time reminder is finished after its single occurrence: the schedule closes
+        // (null next occurrence), which is what stops every later tick. Rolling it forward to
+        // tomorrow's 06:00 - the previous behaviour, borrowed from the rescheduling helper -
+        // made "once" reminders repeat daily.
+        assertThat(jdbc.queryForObject("select next_occurrence_at from reminders where id=?",
+                java.sql.Timestamp.class, id))
+                .as("a delivered one-time reminder must have no further occurrence")
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("creating a reminder through the generic API stamps its next occurrence")
+    void createStampsNextOccurrence() throws Exception {
+        var owner = register("sched-create-stamp-");
+        UUID id = createReminder(owner, "06:00", "UTC", "daily", true);
+
+        // The stamp is computed from the wall clock at creation (not the scheduler's fixed
+        // clock), so the assertion is presence, not an exact instant: the regression this pins
+        // is the null stamp that left API-created reminders unschedulable until a client
+        // remembered to call the reschedule endpoint.
+        assertThat(nextOccurrenceOf(id))
+                .as("a freshly created reminder must already be schedulable")
+                .isNotNull();
+
+        // And an edit that moves the time re-stamps from the stored row.
+        call(owner, put("/api/v1/reminders/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scheduled_time\":\"07:30\"}"));
+        java.sql.Timestamp restamped = jdbc.queryForObject(
+                "select next_occurrence_at from reminders where id=?", java.sql.Timestamp.class, id);
+        assertThat(restamped.toInstant().toString())
+                .as("the next occurrence must follow the edited 07:30 wall-clock time")
+                .contains("T07:30:00");
     }
 
     @Test

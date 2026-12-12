@@ -6,7 +6,10 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -17,9 +20,10 @@ public class OwnedResourceService {
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final com.fittrack.nutrition.NutritionCalculator nutrition;
+    private final Clock clock;
     public OwnedResourceService(NamedParameterJdbcTemplate jdbc, ObjectMapper mapper,
-                                com.fittrack.nutrition.NutritionCalculator nutrition) {
-        this.jdbc = jdbc; this.mapper = mapper; this.nutrition = nutrition;
+                                com.fittrack.nutrition.NutritionCalculator nutrition, Clock clock) {
+        this.jdbc = jdbc; this.mapper = mapper; this.nutrition = nutrition; this.clock = clock;
     }
 
     private enum Scope { USER, CATALOG, SERVER_OWNED, WORKOUT_EXERCISE, EXERCISE_SET, TEMPLATE_EXERCISE, MEAL_ITEM, SCAN_ITEM, HABIT_LOG }
@@ -482,6 +486,17 @@ public class OwnedResourceService {
         if ("goals".equals(spec.table()) && values.get("start_date") == null) {
             values.put("start_date", LocalDate.now(ZoneOffset.UTC));
         }
+        // A reminder's next occurrence is server-derived scheduling state, stamped here on the
+        // write that creates the row. It previously depended on every client remembering a
+        // follow-up reschedule call: the Habits-tab reminder form never made one, so those
+        // reminders were stored with a null next occurrence and the scheduler's due query
+        // (enabled AND next_occurrence_at IS NOT NULL) could never select them. Absent scheduling
+        // fields fall back to the column defaults the calculation already mirrors (UTC, daily);
+        // a create with no scheduled_time at all keeps the previous behaviour (no stamp).
+        if ("reminders".equals(spec.table()) && values.get("scheduled_time") != null) {
+            Instant next = nextReminderOccurrence(values);
+            if (next != null) values.put("next_occurrence_at", java.sql.Timestamp.from(next));
+        }
         // A singleton resource is one row per user, so creating a second one is a client error rather
         // than a unique-constraint violation. Reporting it as such keeps the 400 contract instead of
         // surfacing a 500 from the database.
@@ -553,7 +568,7 @@ public class OwnedResourceService {
     @Transactional
     public Map<String, Object> update(String resource, String id, Map<String, Object> body, String user) {
         Spec spec = writable(require(resource));
-        one(resource, id, user);
+        Map<String, Object> before = one(resource, id, user);
         Map<String, Object> values = values(spec, body, false);
         if (values.isEmpty()) return get(resource, id, user);
         if (spec.scope() != Scope.USER) proveParent(spec.scope(), values, user, false);
@@ -561,7 +576,99 @@ public class OwnedResourceService {
         jdbc.update("UPDATE " + spec.table() + " SET " + assignments + " WHERE id=:id", new MapSqlParameterSource(values).addValue("id", uuid(id, "resource id")));
         // A portion weight edited on an item changes the meal's totals, so they are derived again here.
         recalculateNutrition(spec, values, Map.of("id", uuid(id, "resource id")));
-        return one(resource, id, user);
+        Map<String, Object> after = one(resource, id, user);
+        restampReminder(spec, values, id);
+        notifyGoalAchieved(spec, values, before, after, user);
+        return after;
+    }
+
+    /**
+     * Recomputes a reminder's next occurrence after a scheduling-relevant edit.
+     *
+     * <p>Server-side so the stored schedule can never drift from the stored fields, whichever
+     * client made the edit — including a bare enabled toggle, which previously left a stale (or
+     * never-stamped) occurrence behind. An edit that touches no scheduling input leaves the
+     * stored occurrence alone. The recomputation reads the row back after the update, so fields
+     * the patch did not mention contribute their stored values.
+     */
+    private void restampReminder(Spec spec, Map<String, Object> values, String id) {
+        if (!"reminders".equals(spec.table())) return;
+        boolean schedulingEdit = values.keySet().stream().anyMatch(Set.of(
+                "scheduled_time", "days_of_week", "recurrence", "timezone", "enabled")::contains);
+        if (!schedulingEdit) return;
+        Map<String, Object> row = jdbc.queryForMap("SELECT * FROM reminders WHERE id=:id",
+                new MapSqlParameterSource("id", uuid(id, "resource id")));
+        Instant next = nextReminderOccurrence(row);
+        if (next == null) {
+            jdbc.update("UPDATE reminders SET next_occurrence_at=null WHERE id=:id",
+                    new MapSqlParameterSource("id", uuid(id, "resource id")));
+        } else {
+            jdbc.update("UPDATE reminders SET next_occurrence_at=:next WHERE id=:id",
+                    new MapSqlParameterSource("next", java.sql.Timestamp.from(next))
+                            .addValue("id", uuid(id, "resource id")));
+        }
+    }
+
+    /**
+     * The next occurrence for a reminder row's scheduling inputs, or null when the row carries no
+     * usable scheduled time. Absent recurrence/timezone mirror the column defaults (daily, UTC),
+     * exactly as {@link com.fittrack.reminder.ReminderSchedule} resolves them.
+     */
+    private Instant nextReminderOccurrence(Map<String, Object> row) {
+        LocalTime time = reminderTime(row.get("scheduled_time"));
+        if (time == null) return null;
+        Object days = row.get("days_of_week");
+        String daysOfWeek = days instanceof Collection<?> items
+                ? items.stream().map(String::valueOf).collect(Collectors.joining(","))
+                : days == null ? "" : String.valueOf(days);
+        return com.fittrack.reminder.ReminderSchedule.nextOccurrence(
+                time, daysOfWeek,
+                com.fittrack.reminder.ReminderSchedule.Recurrence.parse(
+                        row.get("recurrence") == null ? null : String.valueOf(row.get("recurrence"))),
+                row.get("timezone") == null ? null : String.valueOf(row.get("timezone")),
+                clock.instant()).orElse(null);
+    }
+
+    /** Reads a scheduled time back off a write-bound or stored row in whichever shape it arrives. */
+    private static LocalTime reminderTime(Object value) {
+        if (value instanceof LocalTime local) return local;
+        if (value instanceof java.sql.Time sql) return sql.toLocalTime();
+        if (value instanceof java.time.OffsetTime offset) return offset.toLocalTime();
+        if (value instanceof String text) {
+            try { return LocalTime.parse(text.trim()); }
+            catch (RuntimeException e) { return null; }
+        }
+        return null;
+    }
+
+    /**
+     * Records a coach notification when a goal crosses into "achieved".
+     *
+     * <p>Only the transition notifies: re-saving an already-achieved goal (or reopening and
+     * re-achieving it later, which is a new crossing) does not replay. The notification is part
+     * of the same transaction as the goal update, so the two cannot disagree about whether the
+     * achievement happened.
+     */
+    private void notifyGoalAchieved(Spec spec, Map<String, Object> values,
+                                    Map<String, Object> before, Map<String, Object> after, String user) {
+        if (!"goals".equals(spec.table())) return;
+        if (!"achieved".equals(values.get("status"))) return;
+        if ("achieved".equals(before.get("status"))) return;
+        Object title = after.get("title") != null ? after.get("title") : before.get("title");
+        notifyCoach(uuid(user, "user id"), "Goal achieved",
+                "You reached your target for \"" + title + "\".", "goal");
+    }
+
+    /**
+     * Inserts one coach notification for the signed-in user. Ids are generated here because the
+     * column carries no database default.
+     */
+    private void notifyCoach(UUID userId, String title, String message, String kind) {
+        jdbc.update("INSERT INTO coach_notifications(id,user_id,title,message,kind,is_read) "
+                        + "VALUES (gen_random_uuid(),CAST(:uid AS uuid),:title,:message,:kind,false)",
+                new MapSqlParameterSource()
+                        .addValue("uid", userId).addValue("title", title)
+                        .addValue("message", message).addValue("kind", kind));
     }
 
     @Transactional

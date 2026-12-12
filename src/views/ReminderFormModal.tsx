@@ -151,12 +151,15 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
       const saved = editing
         ? await updateReminder(reminder!.id, toWrite())
         : await createReminder(toWrite());
-      // The schedule moved, so ask the server to recompute it. A failure here must not lose the save:
-      // the reminder exists, only its stored next occurrence would be stale.
+      // The schedule moved, so ask the server to recompute it. A failure here must not lose the
+      // save: the reminder exists, and the server stamps the next occurrence on the write itself,
+      // so this call is a belt-and-braces recomputation rather than the only thing standing
+      // between the reminder and never firing. (The scheduler cannot correct a null occurrence -
+      // its due query requires one - which is why the stamp now lives server-side.)
       try {
         await rescheduleReminder(saved.id);
       } catch {
-        /* the next scheduler pass corrects it */
+        /* the server-side stamp on the write above already scheduled it */
       }
       onSaved(saved);
     } catch (cause: unknown) {

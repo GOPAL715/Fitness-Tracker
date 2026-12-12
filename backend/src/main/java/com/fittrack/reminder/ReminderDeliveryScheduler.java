@@ -217,6 +217,16 @@ public class ReminderDeliveryScheduler {
     /** Advances the schedule to the occurrence after the tick instant. */
     private void advance(Map<String, Object> reminder, Instant now) {
         UUID reminderId = uuid(reminder.get("id"));
+        // A one-time reminder is finished once this occurrence has been accounted for.
+        // ReminderSchedule.nextOccurrence always rolls ONCE forward to a future day (it answers
+        // "when does this time next occur"), so reusing it here made once-reminders repeat daily.
+        // Closing the schedule (null next occurrence) is what the due query keys off, so the row
+        // simply stops being due while history and delivery state stay readable.
+        if (ReminderSchedule.Recurrence.parse(text(reminder.get("recurrence")))
+                == ReminderSchedule.Recurrence.ONCE) {
+            delivery.updateNextOccurrence(reminderId, null);
+            return;
+        }
         Instant next = ReminderSchedule.nextOccurrence(
                 time(reminder.get("scheduled_time")),
                 text(reminder.get("days_of_week")),
