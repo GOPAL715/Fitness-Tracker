@@ -95,6 +95,9 @@ app:
   # Phase 9 Coach: a bounded interactive budget, separate from the scanner's.
   # 20s is an interactive request budget; the scanner keeps the longer provider read timeout.
   ai-coach-timeout-ms: ${AI_COACH_TIMEOUT_MS:20000}
+  # Barcode fallback source (public Open Food Facts dataset, no key). Catalog hits never
+  # call it; only a valid-GTIN catalog miss is fetched and then cached into the catalog.
+  openfoodfacts-base-url: ${OPENFOODFACTS_BASE_URL:https://world.openfoodfacts.org}
   ai-limits:
     requests-per-minute: ${AI_REQUESTS_PER_MINUTE:10}
     requests-per-day: ${AI_REQUESTS_PER_DAY:100}
