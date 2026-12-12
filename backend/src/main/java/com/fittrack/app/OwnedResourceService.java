@@ -789,7 +789,10 @@ public class OwnedResourceService {
                         throw new IllegalArgumentException(name + " must be a valid date");
                     }
                 }
-            } else if (name.endsWith("_lb") || name.endsWith("_g") || name.endsWith("_value") || name.endsWith("_miles") || name.endsWith("_minutes") || name.endsWith("_calories") || name.endsWith("_steps") || name.endsWith("_oz") || name.endsWith("_hours") || name.endsWith("_reps") || name.endsWith("_weight")) {
+            } else if (!"target_reps".equals(name)
+                    && (name.endsWith("_lb") || name.endsWith("_g") || name.endsWith("_value") || name.endsWith("_miles") || name.endsWith("_minutes") || name.endsWith("_calories") || name.endsWith("_steps") || name.endsWith("_oz") || name.endsWith("_hours") || name.endsWith("_reps") || name.endsWith("_weight"))) {
+                // target_reps is exempt: it is a range string ("8-12") by contract, not a number,
+                // despite sharing the _reps suffix with the numeric reps columns.
                 if (value instanceof String text) value = new java.math.BigDecimal(text);
             } else if (name.endsWith("_completed") || name.endsWith("_active") || name.endsWith("_enabled") || name.endsWith("_read") || name.endsWith("_favorite")) {
                 if (value instanceof String text) value = Boolean.valueOf(text);

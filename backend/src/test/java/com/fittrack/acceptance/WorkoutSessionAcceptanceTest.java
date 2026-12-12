@@ -312,6 +312,39 @@ class WorkoutSessionAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("appending one exercise to an existing template through the child endpoint works, and only for its owner")
+    void appendExerciseToTemplate() throws Exception {
+        UUID first = exercise("Append One");
+        UUID second = exercise("Append Two");
+        Session owner = register("phase4-append-owner-");
+        Session other = register("phase4-append-other-");
+        UUID id = createTemplate(owner, first);
+
+        String body = """
+                {"template_id":"%s","exercise_id":"%s","order_index":1,"target_sets":3,
+                 "target_reps":"8-12","target_weight":null}
+                """.formatted(id, second);
+        MvcResult result = mvc.perform(post("/api/v1/workout-template-exercises")
+                .header("Authorization", "Bearer " + owner.access())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        assertStatus(result, 200);
+        assertThat(json(result).path("exercise_id").asText()).isEqualTo(second.toString());
+
+        List<Map<String, Object>> children = jdbc.queryForList(
+                "select exercise_id from workout_template_exercises where template_id=? order by order_index", id);
+        assertThat(children).hasSize(2);
+        assertThat(children.get(1).get("exercise_id")).isEqualTo(second);
+
+        // Another account cannot append into a template it does not own (parent proof).
+        MvcResult foreign = mvc.perform(post("/api/v1/workout-template-exercises")
+                .header("Authorization", "Bearer " + other.access())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        assertThat(foreign.getResponse().getStatus()).isEqualTo(404);
+        assertThat(jdbc.queryForList(
+                "select exercise_id from workout_template_exercises where template_id=?", id)).hasSize(2);
+    }
+
+    @Test
     @DisplayName("a rejected exercise rolls the whole template update back")
     void templateUpdateRollsBackOnBadExercise() throws Exception {
         UUID good = exercise("Rollback Good");
