@@ -757,6 +757,25 @@ class HealthConnectIngestAcceptanceTest extends AbstractAcceptanceTest {
         }
 
         @Test
+        @DisplayName("a batch without a zone is dated by the zone stored via POST /health/timezone")
+        void storedTimezoneDatesBatch() throws Exception {
+            String device = registerDevice();
+            assertStatus(call(user, post("/api/v1/health/timezone")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"timezone\":\"Asia/Kolkata\"}")), 200);
+
+            LocalDate day = recentDay();
+            MvcResult result = ingest(device,
+                    Map.of("records", List.of(wholeDaySteps("stored-tz", day, "5000"))));
+
+            assertStatus(result, 200);
+            assertThat(json(result).path("records_accepted").asInt())
+                    .as("the stored zone must satisfy the same requirement the inline zone does")
+                    .isEqualTo(1);
+            assertThat(canonicalSteps(day)).isEqualTo(5000);
+        }
+
+        @Test
         @DisplayName("a refused batch persists neither a source record nor an aggregate")
         void refusedBatchWritesNothing() throws Exception {
             String device = registerDevice();

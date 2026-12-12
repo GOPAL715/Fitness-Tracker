@@ -84,17 +84,38 @@ public class SecurityHeadersRateLimitFilter extends OncePerRequestFilter {
     private RateLimitService.Decision evaluate(HttpServletRequest request) {
         String path = request.getRequestURI();
 
-        // Authentication endpoints are the brute-force surface: bounded per client address and
-        // failing closed, because an unauthenticated caller has no other stable identity.
-        if (path.startsWith("/api/v1/auth/")) {
-            return limiter.hit("auth", clientKey(request), authLimit,
-                    Duration.ofSeconds(authWindowSeconds), true);
-        }
-
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         boolean authenticated = authentication != null && authentication.isAuthenticated()
                 && authentication.getName() != null
                 && !"anonymousUser".equals(String.valueOf(authentication.getPrincipal()));
+
+        // Authentication endpoints are the brute-force surface: bounded per client address and
+        // failing closed, because an unauthenticated caller has no other stable identity.
+        //
+        // The budget is split by what the caller is doing, because one shared counter made
+        // ordinary account care lock a person out of signing in: registering, then enrolling in
+        // 2FA, then asking for a password reset within the same minute exhausted the single
+        // bucket and the next login itself was refused. Credentials keep the tight per-address
+        // budget (that is the brute-force surface); recovery gets its own per-address counter;
+        // signed-in account operations (refresh, sessions, password change, 2FA) key by the
+        // authenticated subject when there is one. Each sub-bucket keeps the same configured
+        // limit, so no single surface gets a larger allowance than it had before.
+        //
+        // The legacy /api/auth/* alias (AuthController maps both prefixes) is classified the
+        // same way; it previously fell through to the generous general bucket.
+        String authRoute = authRoute(path);
+        if (authRoute != null) {
+            Duration window = Duration.ofSeconds(authWindowSeconds);
+            if (isCredentialRoute(authRoute)) {
+                return limiter.hit("auth", clientKey(request), authLimit, window, true);
+            }
+            if (isRecoveryRoute(authRoute)) {
+                return limiter.hit("auth-recovery", clientKey(request), authLimit, window, true);
+            }
+            return limiter.hit("auth-account",
+                    authenticated ? authentication.getName() : clientKey(request),
+                    authLimit, window, true);
+        }
 
         // The Coach gets its own bucket rather than sharing the general AI one. The two are
         // different layers with different jobs: this is transport protection for one endpoint,
@@ -141,6 +162,28 @@ public class SecurityHeadersRateLimitFilter extends OncePerRequestFilter {
         }
         return limiter.hit("api", authenticated ? authentication.getName() : clientKey(request),
                 apiLimit, Duration.ofSeconds(apiWindowSeconds), false);
+    }
+
+    /**
+     * The route beneath either auth prefix ({@code /api/v1/auth/…} or the legacy
+     * {@code /api/auth/…}), or null for non-auth paths.
+     */
+    private static String authRoute(String path) {
+        for (String prefix : new String[]{"/api/v1/auth/", "/api/auth/"}) {
+            if (path.startsWith(prefix)) return path.substring(prefix.length());
+        }
+        return null;
+    }
+
+    /** The credential surface: guessing these is the attack the tight budget exists for. */
+    private static boolean isCredentialRoute(String route) {
+        return route.equals("register") || route.equals("login") || route.equals("login/totp");
+    }
+
+    /** Account-recovery traffic: token-bearing, per-address, but not a guessing oracle. */
+    private static boolean isRecoveryRoute(String route) {
+        return route.equals("forgot-password") || route.equals("reset-password")
+                || route.equals("verify-email") || route.equals("resend-verification");
     }
 
     /** Client address, used only when no authenticated identity exists. */

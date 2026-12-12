@@ -15,6 +15,7 @@ import { HealthIntegrationsPanel } from "../src/components/HealthIntegrationsPan
 import {
   getHealthIntegrations,
   connectHealthProvider,
+  syncFitbit,
   type ConnectionState,
   type HealthIntegration,
   type IntegrationConnection,
@@ -32,6 +33,7 @@ vi.mock("../src/lib/api/healthIntegrationsApi", async () => {
     ...actual,
     getHealthIntegrations: vi.fn(),
     connectHealthProvider: vi.fn(),
+    syncFitbit: vi.fn(),
   };
 });
 
@@ -45,6 +47,7 @@ vi.mock("../src/lib/api/healthApi", async () => {
 const mockGet = vi.mocked(getHealthIntegrations);
 const mockConnect = vi.mocked(connectHealthProvider);
 const mockSync = vi.mocked(syncHealthDevice);
+const mockSyncFitbit = vi.mocked(syncFitbit);
 const mockDelete = vi.mocked(deleteHealthDevice);
 
 function connection(overrides: Partial<IntegrationConnection> = {}): IntegrationConnection {
@@ -91,6 +94,7 @@ describe("health integrations: connection states", () => {
     mockGet.mockReset();
     mockConnect.mockReset();
     mockSync.mockReset();
+    mockSyncFitbit.mockReset();
     mockDelete.mockReset();
   });
   afterEach(cleanup);
@@ -221,6 +225,7 @@ describe("health integrations: actions and secrecy", () => {
     mockGet.mockReset();
     mockConnect.mockReset();
     mockSync.mockReset();
+    mockSyncFitbit.mockReset();
     mockDelete.mockReset();
   });
   afterEach(cleanup);
@@ -271,14 +276,21 @@ describe("health integrations: actions and secrecy", () => {
   });
 
   it("syncs a connection and reports a provider failure without losing the row", async () => {
+    // Fitbit is the pull-synced provider: its Sync button drives the server Fitbit sync.
     mockGet.mockResolvedValue({
       integrations: [
-        integration({ connection_state: "connecting", connections: [connection()] }),
+        integration({
+          provider: "fitbit",
+          label: "Fitbit",
+          availability: "server_credentials_required",
+          connection_state: "connected",
+          connections: [connection({ provider: "fitbit", awaiting_first_sync: false })],
+        }),
       ],
     });
     // The real ApiError class, because healthErrorMessage switches on its type: a plain Error would
     // take the fallback branch and the test would pass on the wrong message.
-    mockSync.mockRejectedValue(
+    mockSyncFitbit.mockRejectedValue(
       new ApiError(502, "Health provider unavailable", "health_provider_unavailable")
     );
     render(<HealthIntegrationsPanel onRefresh={vi.fn()} />);
@@ -337,6 +349,20 @@ describe("health integrations: actions and secrecy", () => {
     expect(screen.getByTestId("integration-manual")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^connect /i })).toBeNull();
     expect(screen.queryByRole("button", { name: /sync now/i })).toBeNull();
+  });
+
+  it("offers no sync control for Health Connect, which is push-only", async () => {
+    // Health Connect records are pushed in by an Android app; the server cannot pull them, so a
+    // Sync button could only ever fail. The connection row must not offer one.
+    mockGet.mockResolvedValue({
+      integrations: [
+        integration({ connection_state: "connected", connections: [connection()] }),
+      ],
+    });
+    await ready();
+    expect(screen.getByTestId("connection-device-1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /sync now/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /disconnect/i })).toBeTruthy();
   });
 
   it("offers no connect control for a provider the server says cannot be connected", async () => {

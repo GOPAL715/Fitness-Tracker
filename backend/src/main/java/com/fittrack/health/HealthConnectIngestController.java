@@ -80,6 +80,13 @@ public class HealthConnectIngestController {
         // before this check, so a refused batch leaves no records and no aggregates behind.
         String timezone = UserTimezone.canonical(batch == null ? null : batch.timezone());
         if (timezone == null) {
+            // The zone set once via POST /health/timezone is the bridge's standing instruction, so
+            // a batch that omits its own zone is dated by it. Previously only the inline zone was
+            // consulted, which made the documented "set it with POST /health/timezone" path a dead
+            // end: every following batch was refused despite the stored zone being configured.
+            timezone = UserTimezone.canonical(storedTimezone(owner));
+        }
+        if (timezone == null) {
             throw new TimezoneRequiredException(
                     "A valid IANA timezone is required to date health records. Set it with"
                             + " POST /api/v1/health/timezone or include it in this request.");
@@ -117,15 +124,19 @@ public class HealthConnectIngestController {
      */
     @GetMapping("/timezone")
     public Map<String, Object> timezone(@AuthenticationPrincipal String user) {
-        UUID owner = uuid(user);
-        List<Map<String, Object>> rows =
-                jdbc.queryForList("select timezone from app_users where id=?::uuid", owner);
-        String stored = rows.isEmpty() || rows.get(0).get("timezone") == null
-                ? null : String.valueOf(rows.get(0).get("timezone"));
+        String stored = storedTimezone(uuid(user));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("timezone", stored);
         out.put("configured", stored != null);
         return out;
+    }
+
+    /** The caller's stored IANA zone, or null when none has been set. Never defaults. */
+    private String storedTimezone(UUID owner) {
+        List<Map<String, Object>> rows =
+                jdbc.queryForList("select timezone from app_users where id=?::uuid", owner);
+        return rows.isEmpty() || rows.get(0).get("timezone") == null
+                ? null : String.valueOf(rows.get(0).get("timezone"));
     }
 
     /**

@@ -193,6 +193,11 @@ function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: 
   // Manual entry is not a device. It is always available and there is nothing to connect or sync, so
   // offering it the same controls would imply a device that does not exist.
   const isDeviceSource = integration.provider !== "manual";
+  // Only Fitbit is pull-synced: the server calls its API for a backfill. Health Connect is
+  // push-only (an Android app posts records in; there is nothing for the server to pull), and
+  // Garmin/Apple Health have no server connector at all, so a Sync button on those rows could
+  // only ever fail. Offering one implied a sync that cannot happen.
+  const canPullSync = integration.provider === "fitbit";
 
   return (
     <div className="workout-item" data-testid={`integration-${integration.provider}`}>
@@ -220,7 +225,7 @@ function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: 
             key={connection.id}
             connection={connection}
             busy={busy}
-            canSync={isDeviceSource}
+            canSync={canPullSync}
             onSync={() => onSync(connection)}
             onDisconnect={() => onDisconnect(connection)}
           />

@@ -78,6 +78,44 @@ class RateLimitHttpAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("auth sub-budgets are independent: exhausting login does not block password recovery")
+    void authSubBudgetsAreIndependent() throws Exception {
+        // One client address hammers the credential surface past its budget of 3...
+        String client = "203.0.113." + (20 + (int) (Math.random() * 180));
+        boolean credentialLimited = false;
+        for (int attempt = 0; attempt < 8 && !credentialLimited; attempt++) {
+            credentialLimited = mvc.perform(post("/api/v1/auth/login")
+                    .header("X-Forwarded-For", client)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"split-bucket@example.test\",\"password\":\"WrongPassword1!\"}"))
+                    .andReturn().getResponse().getStatus() == 429;
+        }
+        assertThat(credentialLimited).as("the credential budget must eventually refuse").isTrue();
+
+        // ...the legacy alias is the same credential surface, so it is refused too...
+        int legacyStatus = mvc.perform(post("/api/auth/login")
+                .header("X-Forwarded-For", client)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"split-bucket@example.test\",\"password\":\"WrongPassword1!\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(legacyStatus)
+                .as("the /api/auth alias must not bypass the credential budget")
+                .isEqualTo(429);
+
+        // ...but password recovery is a different caller intent with its own counter, so the
+        // same client can still ask for a reset link instead of being locked out of recovery
+        // by its own (or a shared NAT's) login attempts.
+        int recoveryStatus = mvc.perform(post("/api/v1/auth/forgot-password")
+                .header("X-Forwarded-For", client)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"split-bucket@example.test\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(recoveryStatus)
+                .as("recovery must keep its own budget after credentials are exhausted")
+                .isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("Phase 16 rate limit - authenticated users do not share a bucket")
     void authenticatedBucketsAreNotShared() throws Exception {
         Session first = register("rl-first-");
