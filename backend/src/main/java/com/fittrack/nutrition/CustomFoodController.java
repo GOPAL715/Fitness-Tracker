@@ -15,6 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -83,6 +84,44 @@ public class CustomFoodController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You already have a custom food with that barcode");
         }
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select id,name,category,serving_size,serving_unit,calories,protein_g,carbs_g,"
+                        + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode from foods where id=?", id);
+        return rows.get(0);
+    }
+
+    /**
+     * Replaces an owned custom food's editable fields. Unlike delete, editing a food that
+     * logged meals reference is allowed: meal_items carry denormalized macros from when
+     * they were logged, so history stays as recorded until a meal is itself edited (at
+     * which point recomputation uses the current food definition, as it does for every
+     * meal). Foreign and catalog ids are a plain 404, as with delete.
+     */
+    @PutMapping("/custom/{id}")
+    public Map<String, Object> update(@PathVariable UUID id,
+                                      @Valid @RequestBody CreateCustomFoodRequest body,
+                                      @AuthenticationPrincipal String principal) {
+        UUID user = owner(principal);
+        String barcode = null;
+        if (body.barcode() != null && !body.barcode().isBlank()) {
+            barcode = Gtin.normalize(body.barcode());
+            if (barcode == null || !Gtin.isValid(barcode)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "barcode must be a valid GTIN (digits with a correct check digit)");
+            }
+        }
+        int updated;
+        try {
+            updated = jdbc.update("update foods set name=?, category=?, calories=?, protein_g=?, carbs_g=?,"
+                            + " fat_g=?, fiber_g=?, sugar_g=?, sodium_mg=?, barcode=?"
+                            + " where id=CAST(? AS uuid) and user_id=CAST(? AS uuid)",
+                    body.name().trim(), body.category(), body.calories(), body.proteinG(), body.carbsG(),
+                    body.fatG(), body.fiberG(), body.sugarG(), body.sodiumMg(), barcode, id, user);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You already have a custom food with that barcode");
+        }
+        if (updated == 0) throw new NoSuchElementException("Food not found");
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select id,name,category,serving_size,serving_unit,calories,protein_g,carbs_g,"
                         + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode from foods where id=?", id);

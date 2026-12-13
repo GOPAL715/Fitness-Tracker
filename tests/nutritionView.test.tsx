@@ -288,6 +288,33 @@ describe("custom foods", () => {
     await waitFor(() => expect(onRefresh).toHaveBeenCalled());
   });
 
+  it("edits an own custom food from the picker with the form pre-filled", async () => {
+    stubFetch((url, method) => {
+      if (url.includes("/foods/custom/custom1") && method === "PUT") {
+        return { status: 200, body: { ...food, id: "custom1", name: "Mom's Curry Sauce", calories: 200, protein_g: 3, carbs_g: 15, fat_g: 5, sodium_mg: 300, source: "custom" } };
+      }
+      return { status: 200, body: {} };
+    });
+    const onRefresh = renderNutrition({
+      foods: [{ ...food, id: "custom1", name: "Mom's Curry Sauce", calories: 120, protein_g: 3, carbs_g: 15, fat_g: 5, sodium_mg: 300, source: "custom" }],
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: /manual entry/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /add food/i }));
+    fireEvent.click(screen.getByRole("button", { name: /edit mom's curry sauce/i }));
+
+    // Pre-filled from the existing food, in edit mode.
+    expect((screen.getByPlaceholderText("e.g. Mom's curry sauce") as HTMLInputElement).value).toBe("Mom's Curry Sauce");
+    expect((screen.getByLabelText(/calories per 100 g/i) as HTMLInputElement).value).toBe("120");
+    fireEvent.change(screen.getByLabelText(/calories per 100 g/i), { target: { value: "200" } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/foods/custom/custom1") && c.method === "PUT")).toBe(true));
+    const putCall = calls.find((c) => c.url.includes("/foods/custom/custom1"));
+    expect(putCall?.body).toMatchObject({ name: "Mom's Curry Sauce", calories: 200 });
+    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+  });
+
   it("surfaces the server's duplicate-barcode conflict in the form", async () => {
     stubFetch(() => ({ status: 409, body: { message: "You already have a custom food with that barcode" } }));
     renderNutrition();

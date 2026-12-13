@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import {
   Plus, Trash2, Flame, Beef, Droplets, Utensils, Coffee, Sun, Moon,
-  Camera, Search, X, Check, AlertTriangle,
+  Camera, Search, X, Check, AlertTriangle, Pencil,
 } from "lucide-react";
 import { apiData, MEAL_TYPES, type Meal, type Profile, type DailyMetric } from "../lib/api/dataAdapter";
-import { completeMeal, createCustomFood, deleteCustomFood, lookupBarcode } from "../lib/api/nutritionApi";
+import { completeMeal, createCustomFood, deleteCustomFood, lookupBarcode, updateCustomFood } from "../lib/api/nutritionApi";
 import { ApiError } from "../lib/api/apiClient";
 import { BarcodeScanner } from "./BarcodeScanner";
 import type { Food, MealItem } from "../lib/types";
@@ -50,6 +50,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
+  const [customEditingId, setCustomEditingId] = useState<string | null>(null);
   const [customSaving, setCustomSaving] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
   const [customForm, setCustomForm] = useState({
@@ -108,6 +109,30 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     setFoodSearch("");
   }
 
+  function openCustomForCreate() {
+    setCustomEditingId(null);
+    setCustomError(null);
+    setCustomOpen(true);
+  }
+
+  function openCustomForEdit(food: Food) {
+    const num = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+    setCustomEditingId(food.id);
+    setCustomForm({
+      name: food.name,
+      barcode: food.barcode ?? "",
+      calories: num(food.calories),
+      protein_g: num(food.protein_g),
+      carbs_g: num(food.carbs_g),
+      fat_g: num(food.fat_g),
+      fiber_g: num(food.fiber_g),
+      sugar_g: num(food.sugar_g),
+      sodium_mg: num(food.sodium_mg),
+    });
+    setCustomError(null);
+    setCustomOpen(true);
+  }
+
   async function saveCustomFood() {
     const name = customForm.name.trim();
     if (!name) { setCustomError("Give the food a name."); return; }
@@ -134,15 +159,25 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     setCustomSaving(true);
     setCustomError(null);
     try {
-      const created = await createCustomFood<Food>({
+      const payload = {
         name,
         barcode: customForm.barcode.trim() || null,
         calories,
         protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
-      });
+      };
+      const saved = customEditingId
+        ? await updateCustomFood<Food>(customEditingId, payload)
+        : await createCustomFood<Food>(payload);
+      const editingId = customEditingId;
       setCustomOpen(false);
+      setCustomEditingId(null);
       setCustomForm({ name: "", barcode: "", calories: "", protein_g: "", carbs_g: "", fat_g: "", fiber_g: "", sugar_g: "", sodium_mg: "" });
-      addDraft(created);
+      if (editingId) {
+        // Editing refreshes any in-meal draft of the same food to the saved values.
+        setDrafts((prev) => prev.map((d) => (d.food.id === saved.id ? { ...d, food: saved } : d)));
+      } else {
+        addDraft(saved);
+      }
       onRefresh();
     } catch (e) {
       setCustomError(e instanceof ApiError && e.message
@@ -528,7 +563,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   </div>
                   {barcodeError && <p className="form-error" role="alert"><span>{barcodeError}</span></p>}
                   <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setCustomError(null); setCustomOpen(true); }}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={openCustomForCreate}>
                       <Plus size={14} /> Create custom food
                     </button>
                   </div>
@@ -554,14 +589,24 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                           <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
                         </button>
                         {f.source === "custom" && (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            aria-label={`Delete ${f.name}`}
-                            onClick={() => void deleteCustom(f)}
-                          >
-                            <Trash2 size={15} color="var(--danger)" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              aria-label={`Edit ${f.name}`}
+                              onClick={() => openCustomForEdit(f)}
+                            >
+                              <Pencil size={15} color="var(--text-muted)" />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              aria-label={`Delete ${f.name}`}
+                              onClick={() => void deleteCustom(f)}
+                            >
+                              <Trash2 size={15} color="var(--danger)" />
+                            </button>
+                          </>
                         )}
                       </div>
                     ))}
@@ -574,7 +619,10 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
             )}
 
             {customOpen && (
-              <Modal title="Create custom food" onClose={() => setCustomOpen(false)}>
+              <Modal
+                title={customEditingId ? "Edit custom food" : "Create custom food"}
+                onClose={() => { setCustomOpen(false); setCustomEditingId(null); }}
+              >
                 <div className="flex-col" style={{ gap: 14 }}>
                   <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
                     Your own food, saved to your personal list. Values are per 100 g — the same basis as the catalog. Barcode is optional.
@@ -634,9 +682,9 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Sodium per 100 g" value={customForm.sodium_mg} onChange={(e) => setCustomForm({ ...customForm, sodium_mg: e.target.value })} />
                   </div>
                   <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                    <button className="btn btn-secondary" onClick={() => setCustomOpen(false)}>Cancel</button>
+                    <button className="btn btn-secondary" onClick={() => { setCustomOpen(false); setCustomEditingId(null); }}>Cancel</button>
                     <button className="btn" onClick={() => void saveCustomFood()} disabled={customSaving}>
-                      {customSaving ? "Creating…" : "Create food"}
+                      {customSaving ? "Saving…" : customEditingId ? "Save changes" : "Create food"}
                     </button>
                   </div>
                 </div>

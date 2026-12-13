@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * User-owned custom foods (V24): creation, owner-only visibility across app-data, the
@@ -171,6 +172,76 @@ class CustomFoodAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(mvc.perform(delete("/api/v1/foods/custom/" + foodId)
                 .header("Authorization", "Bearer " + owner.access())).andReturn()
                 .getResponse().getStatus()).isEqualTo(409);
+    }
+
+    @Test
+    @DisplayName("editing an own custom food updates it everywhere; foreign edits 404, duplicate barcodes 409")
+    void editCustomFood() throws Exception {
+        Session owner = register("custom-edit-owner-");
+        Session other = register("custom-edit-other-");
+        String foodId = json(createCustom(owner, customBody("Edit Sauce", "5901234123457")))
+                .path("id").asText();
+        String secondId = json(createCustom(owner,
+                "{\"name\":\"Second Sauce\",\"calories\":90,\"protein_g\":2,\"carbs_g\":9,\"fat_g\":4}"))
+                .path("id").asText();
+
+        // Owner edits name + macros and clears the barcode.
+        MvcResult edited = mvc.perform(put("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + owner.access())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Renamed Sauce\",\"calories\":200,\"protein_g\":10,\"carbs_g\":20,\"fat_g\":8}"))
+                .andReturn();
+        assertStatus(edited, 200);
+        assertThat(json(edited).path("name").asText()).isEqualTo("Renamed Sauce");
+        assertThat(json(edited).path("calories").asInt()).isEqualTo(200);
+        assertThat(json(edited).path("barcode").isNull()).isTrue();
+
+        // The cleared barcode no longer resolves to the edited food.
+        assertStatus(getAs(owner, "/api/v1/foods/barcode/5901234123457"), 404);
+
+        // Foreign edit and catalog-row edit are both plain 404s.
+        assertThat(mvc.perform(put("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + other.access())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Hijacked\",\"calories\":1}")).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+        String catalogId = json(getAs(owner, "/api/v1/app-data")).path("foods").get(0).path("id").asText();
+        assertThat(mvc.perform(put("/api/v1/foods/custom/" + catalogId)
+                .header("Authorization", "Bearer " + owner.access())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Hijacked\",\"calories\":1}")).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+
+        // Editing onto a barcode the owner already holds elsewhere conflicts.
+        assertStatus(createCustom(owner, customBody("Barcode Holder", "036000291452")), 200);
+        MvcResult conflict = mvc.perform(put("/api/v1/foods/custom/" + secondId)
+                .header("Authorization", "Bearer " + owner.access())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Second Sauce\",\"barcode\":\"036000291452\",\"calories\":90}"))
+                .andReturn();
+        assertThat(conflict.getResponse().getStatus()).isEqualTo(409);
+    }
+
+    @Test
+    @DisplayName("editing a referenced custom food is allowed and leaves logged meal totals as recorded")
+    void editReferencedFoodKeepsHistory() throws Exception {
+        Session owner = register("custom-editref-");
+        String foodId = json(createCustom(owner, customBody("Logged Sauce", "5901234123457")))
+                .path("id").asText();
+        String meal = "{\"meal\":{\"meal_date\":\"2026-12-01\",\"meal_type\":\"DINNER\",\"name\":\"Saucy\",\"source\":\"manual\"},"
+                + "\"items\":[{\"food_id\":\"" + foodId + "\",\"grams\":150,\"quantity\":1}]}";
+        String mealId = json(postAs(owner, "/api/v1/meals/complete", meal)).path("id").asText();
+
+        assertStatus(mvc.perform(put("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + owner.access())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Logged Sauce\",\"calories\":200,\"protein_g\":3,\"carbs_g\":15,\"fat_g\":5}"))
+                .andReturn(), 200);
+
+        assertThat(jdbc.queryForObject("select calories from meals where id=CAST(? AS uuid)",
+                java.math.BigDecimal.class, mealId))
+                .as("the logged meal's stored total is history and does not move with the edit")
+                .isEqualByComparingTo("180.00");
     }
 
     @Test

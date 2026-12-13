@@ -13,6 +13,10 @@ export const completeMeal = (payload: unknown) => apiClient("/meals/complete", {
 export const createCustomFood = <T>(payload: unknown) =>
   apiClient<T>("/foods/custom", { method: "POST", ...json(payload) });
 
+/** Replaces an owned custom food's fields. Rejects (409) when the new barcode is already held. */
+export const updateCustomFood = <T>(id: string, payload: unknown) =>
+  apiClient<T>(`/foods/custom/${id}`, { method: "PUT", ...json(payload) });
+
 /** Deletes one of the caller's own custom foods. Rejects (409) when logged meals reference it. */
 export const deleteCustomFood = (id: string) =>
   apiClient<void>(`/foods/custom/${id}`, { method: "DELETE" });
