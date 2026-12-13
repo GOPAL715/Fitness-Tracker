@@ -184,7 +184,7 @@ describe("ProfileView avatar and CSV import", () => {
     stubFetch();
     renderProfile();
 
-    const input = screen.getByLabelText(/import metrics csv/i);
+    const input = screen.getByLabelText(/import daily metrics \(csv\)/i);
     fireEvent.change(input, { target: { files: [new File(["metric_date,steps\n2026-12-01,9000"], "m.csv", { type: "text/csv" })] } });
 
     await screen.findByText(/Imported 2 day\(s\), skipped 1/);

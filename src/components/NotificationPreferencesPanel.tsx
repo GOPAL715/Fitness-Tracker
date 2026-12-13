@@ -8,6 +8,10 @@ import {
   setWeeklyDigest,
   type NotificationPreferences,
 } from "../lib/api/notificationPreferencesApi";
+import { useLocale } from "../lib/i18n";
+import { translate, type TranslationKey } from "../lib/locales";
+
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 /**
  * The user's own notification preferences (Phase 19).
@@ -43,18 +47,19 @@ function defaults(): NotificationPreferences {
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Why the current quiet-hours values cannot be saved, if they cannot. */
-function validate(form: NotificationPreferences): string | null {
+function validate(form: NotificationPreferences, t: Translate): string | null {
   if (!form.quietHoursEnabled) return null;
-  if (!form.timezone) return "Choose a timezone before turning on quiet hours.";
-  if (!HHMM.test(form.quietHoursStart ?? "")) return "Quiet hours start must be a time like 22:00.";
-  if (!HHMM.test(form.quietHoursEnd ?? "")) return "Quiet hours end must be a time like 07:00.";
+  if (!form.timezone) return t("notif.tzRequired");
+  if (!HHMM.test(form.quietHoursStart ?? "")) return t("notif.quietStartInvalid");
+  if (!HHMM.test(form.quietHoursEnd ?? "")) return t("notif.quietEndInvalid");
   if (form.quietHoursStart === form.quietHoursEnd) {
-    return "Quiet hours start and end must differ - otherwise it is unclear whether you want all day or none.";
+    return t("notif.quietSame");
   }
   return null;
 }
 
 export function NotificationPreferencesPanel() {
+  const { t } = useLocale();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [form, setForm] = useState<NotificationPreferences>(defaults);
   const [saving, setSaving] = useState(false);
@@ -70,7 +75,7 @@ export function NotificationPreferencesPanel() {
       const result = await setWeeklyDigest(value);
       setDigestEnabled(result.enabled);
     } catch {
-      setDigestError("The weekly summary setting could not be saved.");
+      setDigestError(t("notif.digestSaveError"));
     } finally {
       setDigestBusy(false);
     }
@@ -91,9 +96,9 @@ export function NotificationPreferencesPanel() {
       }
     } catch {
       setStatus({ kind: "ready", message: null,
-        error: "Could not load your notification preferences. Nothing was changed." });
+        error: t("notif.loadPrefsError") });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -104,7 +109,7 @@ export function NotificationPreferencesPanel() {
       current.kind === "ready" ? { ...current, message: null, error: null } : current);
   }
 
-  const problem = validate(form);
+  const problem = validate(form, t);
 
   async function onSave() {
     // Never send a combination the client already knows is invalid, so a rejection always means a
@@ -120,10 +125,10 @@ export function NotificationPreferencesPanel() {
       const saved = await saveNotificationPreferences(form);
       setForm(saved);
       setDirty(false);
-      setStatus({ kind: "ready", message: "Your notification preferences were saved.", error: null });
+      setStatus({ kind: "ready", message: t("notif.savedPrefs"), error: null });
     } catch {
       setStatus({ kind: "ready", message: null,
-        error: "AI FitTrack could not save your preferences, so nothing was changed. Please try again." });
+        error: t("notif.savePrefsError") });
     } finally {
       setSaving(false);
     }
@@ -132,7 +137,7 @@ export function NotificationPreferencesPanel() {
   if (status.kind === "loading") {
     return (
       <div className="card" style={{ marginBottom: 12 }}>
-        <p className="stat-meta">Loading your notification preferences…</p>
+        <p className="stat-meta">{t("notif.loadingPrefs")}</p>
       </div>
     );
   }
@@ -142,31 +147,30 @@ export function NotificationPreferencesPanel() {
     <div className="card" style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
         <Moon size={18} color="var(--success)" />
-        <h3 style={{ margin: 0, fontSize: 15, color: "var(--text-primary)" }}>Your preferences</h3>
+        <h3 style={{ margin: 0, fontSize: 15, color: "var(--text-primary)" }}>{t("notif.title")}</h3>
       </div>
       <p className="stat-meta" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
-        These are your choices, kept separate from your browser and your devices. Turning them off
-        stops future reminders arriving; it does not unsubscribe this browser or pause any reminder.
+        {t("notif.intro")}
       </p>
 
       <div style={{ display: "grid", gap: 10 }}>
         <Toggle
-          label="Reminder notifications"
-          hint="Whether AI FitTrack should send you reminders at all."
+          label={t("notif.remindersLabel")}
+          hint={t("notif.remindersHint")}
           checked={form.reminderNotificationsEnabled}
           disabled={saving}
           onChange={(value) => update("reminderNotificationsEnabled", value)}
         />
         <Toggle
-          label="Push notifications"
-          hint="Applies to every device signed in to your account, not just this browser."
+          label={t("notif.pushLabel")}
+          hint={t("notif.pushHint")}
           checked={form.pushEnabled}
           disabled={saving}
           onChange={(value) => update("pushEnabled", value)}
         />
         <Toggle
-          label="Quiet hours"
-          hint="Reminders that come due in this window wait until it ends instead of waking you."
+          label={t("notif.quietLabel")}
+          hint={t("notif.quietHint")}
           checked={form.quietHoursEnabled}
           disabled={saving}
           onChange={(value) => update("quietHoursEnabled", value)}
@@ -184,7 +188,7 @@ export function NotificationPreferencesPanel() {
 
       <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center" }}>
         <button className="btn" onClick={onSave} disabled={saving || !dirty}>
-          <Save size={15} /> {saving ? "Saving…" : "Save preferences"}
+          <Save size={15} /> {saving ? t("common.saving") : t("notif.savePrefs")}
         </button>
         {problem && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--amber)" }}>
@@ -193,7 +197,7 @@ export function NotificationPreferencesPanel() {
         )}
         {status.message && !status.error && !problem && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--success)" }}>
-            <Check size={14} /> Saved
+            <Check size={14} /> {t("notif.savedWord")}
           </span>
         )}
       </div>
@@ -201,14 +205,13 @@ export function NotificationPreferencesPanel() {
 
     {digestEnabled !== null && (
       <div className="card" style={{ marginBottom: 12 }}>
-        <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "var(--text-primary)" }}>Weekly summary email</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "var(--text-primary)" }}>{t("notif.digestTitle")}</h3>
         <p className="stat-meta" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
-          One email each Monday with last week's workouts, steps, sleep and habit check-ins.
-          Only sent when you turn this on, and only when this deployment has mail configured.
+          {t("notif.digestIntro")}
         </p>
         <Toggle
-          label="Weekly summary email"
-          hint="Saved immediately, separate from the preferences above."
+          label={t("notif.digestLabel")}
+          hint={t("notif.digestHint")}
           checked={digestEnabled}
           disabled={digestBusy}
           onChange={(value) => void onToggleDigest(value)}
@@ -227,22 +230,23 @@ function QuietHoursFields({ form, saving, update }: {
   saving: boolean;
   update: <K extends keyof NotificationPreferences>(key: K, value: NotificationPreferences[K]) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div style={{ display: "grid", gap: 10, paddingLeft: 12, borderLeft: "2px solid var(--border)" }}>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "var(--text-muted)" }}>From</span>
+        <span style={{ color: "var(--text-muted)" }}>{t("notif.from")}</span>
         <input className="form-input" type="time" disabled={saving}
           value={form.quietHoursStart ?? ""}
           onChange={(e) => update("quietHoursStart", e.target.value)} />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "var(--text-muted)" }}>Until</span>
+        <span style={{ color: "var(--text-muted)" }}>{t("notif.until")}</span>
         <input className="form-input" type="time" disabled={saving}
           value={form.quietHoursEnd ?? ""}
           onChange={(e) => update("quietHoursEnd", e.target.value)} />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "var(--text-muted)" }}>Timezone</span>
+        <span style={{ color: "var(--text-muted)" }}>{t("notif.timezone")}</span>
         {/* An explicit field rather than a hidden browser default: the window is a wall-clock range,
             and quietly adopting the browser's zone would move it without telling anyone. */}
         <input className="form-input" type="text" disabled={saving} placeholder="Asia/Kolkata"
@@ -251,11 +255,9 @@ function QuietHoursFields({ form, saving, update }: {
       </label>
       {form.quietHoursStart && form.quietHoursEnd && form.quietHoursStart !== form.quietHoursEnd && (
         <p className="stat-meta" style={{ margin: 0 }}>
-          Quiet from {form.quietHoursStart} to {form.quietHoursEnd}
+          {t("notif.quietSummary", { start: form.quietHoursStart, end: form.quietHoursEnd })}
           {form.timezone ? ` (${form.timezone})` : ""}
-          {form.quietHoursStart > form.quietHoursEnd
-            ? " - spans midnight, so this covers the small hours too."
-            : "."}
+          {form.quietHoursStart > form.quietHoursEnd ? t("notif.quietSpans") : "."}
         </p>
       )}
     </div>

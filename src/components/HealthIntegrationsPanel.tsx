@@ -10,12 +10,13 @@ import {
   getHealthIntegrations,
   startFitbitConnect,
   syncFitbit,
-  availabilityLabel,
   connectionStateLabel,
   type ConnectionState,
   type HealthIntegration,
   type IntegrationConnection,
 } from "../lib/api/healthIntegrationsApi";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 /**
  * The health integrations surface (Phase 20).
@@ -56,6 +57,7 @@ function stateOf(connection: IntegrationConnection): ConnectionState {
 }
 
 export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void }) {
+  const { t } = useLocale();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [busy, setBusy] = useState<Busy>(null);
 
@@ -66,10 +68,10 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
     } catch {
       setStatus({
         kind: "error",
-        message: "Could not load your health integrations. Nothing has been changed.",
+        message: t("health.loadError"),
       });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -97,7 +99,7 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
   if (status.kind === "loading") {
     return (
       <div className="card" data-testid="health-integrations-loading">
-        <SectionHeader title="Health integrations" subtitle="Checking what is connected…" />
+        <SectionHeader title={t("health.title")} subtitle={t("health.checking")} />
         <div className="spinner" />
       </div>
     );
@@ -106,13 +108,13 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
   if (status.kind === "error") {
     return (
       <div className="card">
-        <SectionHeader title="Health integrations" />
+        <SectionHeader title={t("health.title")} />
         <div className="form-error" role="alert" style={{ marginBottom: 16 }}>
           <AlertTriangle size={16} />
           <span>{status.message}</span>
         </div>
         <button className="btn btn-secondary btn-sm" onClick={() => void load()}>
-          <RefreshCw size={14} /> Try again
+          <RefreshCw size={14} /> {t("health.tryAgain")}
         </button>
       </div>
     );
@@ -121,8 +123,8 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
   return (
     <div className="card">
       <SectionHeader
-        title="Health integrations"
-        subtitle="Where each health platform stands, and what you have connected."
+        title={t("health.title")}
+        subtitle={t("health.subtitle")}
       />
       {status.error && (
         <div className="form-error" role="alert" style={{ marginBottom: 16 }}>
@@ -134,8 +136,8 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
         {status.integrations.length === 0 ? (
           <EmptyState
             icon={<Watch size={28} color="var(--text-faint)" />}
-            title="No integrations available"
-            message="This build does not recognise any health provider."
+            title={t("health.emptyTitle")}
+            message={t("health.emptyMsg")}
           />
         ) : (
           status.integrations.map((integration) => (
@@ -172,8 +174,7 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
           ))
         )}
         <p className="stat-meta" style={{ marginTop: 12 }}>
-          Imported data is labelled with the provider it came from. Anything you type in stays marked
-          as manual entry.
+          {t("health.originNote")}
         </p>
       </div>
     </div>
@@ -188,7 +189,10 @@ type RowProps = {
 };
 
 function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: RowProps) {
+  const { t } = useLocale();
   const state = connectionStateLabel(integration.connection_state);
+  const stateText = t(({ connected: "health.stateConnected", connecting: "health.stateConnecting", syncing: "health.stateSyncing", sync_failed: "health.stateSyncFailed", disconnected: "health.stateDisconnected" })[integration.connection_state] as TranslationKey);
+  const availabilityText = t(({ native_bridge: "health.availNativeBridge", server_credentials_required: "health.availServerCreds", native_app_required: "health.availNativeApp", manual: "health.availManual" })[integration.availability] as TranslationKey | undefined ?? "health.availUnavailable" as TranslationKey);
   const connected = integration.connections.length > 0;
   // Manual entry is not a device. It is always available and there is nothing to connect or sync, so
   // offering it the same controls would imply a device that does not exist.
@@ -213,9 +217,9 @@ function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: 
         <div className="workout-meta">
           <span className="badge" data-testid={`state-${integration.provider}`}
             style={{ background: `color-mix(in srgb, ${state.tone} 13%, transparent)`, color: state.tone }}>
-            {state.label}
+            {stateText}
           </span>
-          <span>{availabilityLabel(integration.availability)}</span>
+          <span>{availabilityText}</span>
         </div>
         {/* The boundary is the server's own statement of what this provider would require, so the
             copy cannot go stale the way a client-side description could. */}
@@ -238,7 +242,7 @@ function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: 
               disabled={busy !== null}
             >
               <Plug size={14} />{" "}
-              {busy?.action === "connect" ? "Connecting…" : `Connect ${integration.label}`}
+              {busy?.action === "connect" ? t("health.connecting") : t("health.connect", { label: integration.label })}
             </button>
           </div>
         )}
@@ -254,30 +258,34 @@ function ConnectionRow({ connection, busy, canSync, onSync, onDisconnect }: {
   onSync: () => void;
   onDisconnect: () => void;
 }) {
-  const state = connectionStateLabel(stateOf(connection));
+  const { t } = useLocale();
+  const connState = stateOf(connection);
+  const state = connectionStateLabel(connState);
+  const stateText = t(({ connected: "health.stateConnected", connecting: "health.stateConnecting", syncing: "health.stateSyncing", sync_failed: "health.stateSyncFailed", disconnected: "health.stateDisconnected" })[connState] as TranslationKey);
+  const syncFailureKey = ({ unavailable: "health.syncFailUnavailable", auth: "health.syncFailAuth", timeout: "health.syncFailTimeout", malformed: "health.syncFailMalformed" })[connection.last_error ?? ""] as TranslationKey | undefined;
   return (
     <div
       style={{ marginTop: 8, paddingLeft: 12, borderLeft: "2px solid var(--border)" }}
       data-testid={`connection-${connection.id}`}
     >
       <div className="workout-meta">
-        <span>{connection.device_name ?? "Connected device"}</span>
+        <span>{connection.device_name ?? t("health.connectedDevice")}</span>
         <span className="badge" style={{ background: `color-mix(in srgb, ${state.tone} 13%, transparent)`, color: state.tone }}>
-          {state.label}
+          {stateText}
         </span>
       </div>
       <p className="stat-meta">
         {connection.last_sync_at
-          ? `Last sync ${relativeTime(connection.last_sync_at)}`
-          : "Has never synced"}
+          ? t("health.lastSync", { when: relativeTime(connection.last_sync_at) })
+          : t("health.neverSynced")}
       </p>
       {connection.last_error && (
         <p className="stat-meta" role="status">
           <AlertTriangle size={13} />{" "}
           {/* Known categories explain themselves in full; anything else is shown exactly as the
               server stored it, with underscores spaced, so a new category is never swallowed. */}
-          {syncFailureExplanation(connection.last_error) ??
-            `Last sync could not complete (${connection.last_error.replace(/_/g, " ")}).`}
+          {syncFailureKey ? t(syncFailureKey) : (syncFailureExplanation(connection.last_error) ??
+            t("health.lastSyncFailed", { error: connection.last_error.replace(/_/g, " ") }))}
         </p>
       )}
       {connection.permission_status && (
@@ -285,23 +293,23 @@ function ConnectionRow({ connection, busy, canSync, onSync, onDisconnect }: {
           {/* Phrased as what the device reported, because the server cannot verify these permissions
               itself: they are granted on the handset and are not observable from here. Presenting the
               claim as a verified fact is the actual failure this wording avoids. */}
-          <ShieldCheck size={13} /> The app reports:{" "}
+          <ShieldCheck size={13} /> {t("health.appReports")}{" "}
           {connection.permission_status.replace(/_/g, " ")}.
         </p>
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
         {canSync && (
           <button className="btn btn-secondary btn-sm" onClick={onSync} disabled={busy !== null}>
-            <RefreshCw size={14} /> {busy?.action === "sync" ? "Syncing" : "Sync now"}
+            <RefreshCw size={14} /> {busy?.action === "sync" ? t("health.syncingBtn") : t("health.syncNow")}
           </button>
         )}
         <button
           className="btn btn-secondary btn-sm"
           onClick={onDisconnect}
           disabled={busy !== null}
-          title="Disconnecting stops future syncing. Previously imported health data remains in AI FitTrack."
+          title={t("health.disconnectTitle")}
         >
-          Disconnect
+          {t("health.disconnect")}
         </button>
       </div>
     </div>

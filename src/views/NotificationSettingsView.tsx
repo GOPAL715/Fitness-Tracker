@@ -12,6 +12,10 @@ import {
   type PushSnapshot,
 } from "../lib/push/pushSubscription";
 import { NotificationPreferencesPanel } from "../components/NotificationPreferencesPanel";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
+
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 /**
  * The notification settings centre.
@@ -34,31 +38,31 @@ type ViewState =
   | { kind: "error"; message: string };
 
 /** Plain wording for a permission value, never the raw browser string alone. */
-function permissionLabel(permission: PushSnapshot["permission"]): string {
+function permissionLabel(permission: PushSnapshot["permission"], t: Translate): string {
   switch (permission) {
-    case "granted": return "Allowed";
-    case "denied": return "Blocked";
-    case "default": return "Not yet asked";
-    default: return "Not available in this browser";
+    case "granted": return t("notifSettings.permAllowed");
+    case "denied": return t("notifSettings.permBlocked");
+    case "default": return t("notifSettings.permNotAsked");
+    default: return t("notifSettings.permUnavailable");
   }
 }
 
-function permissionDetail(permission: PushSnapshot["permission"]): string {
+function permissionDetail(permission: PushSnapshot["permission"], t: Translate): string {
   switch (permission) {
     case "granted":
-      return "This browser allows AI FitTrack to show notifications.";
+      return t("notifSettings.permDetailGranted");
     case "denied":
-      return "Your browser is blocking notifications for this site. Only your browser's site settings can undo this - AI FitTrack cannot prompt for it again.";
+      return t("notifSettings.permDetailDenied");
     case "default":
-      return "AI FitTrack has not asked this browser for permission yet.";
+      return t("notifSettings.permDetailDefault");
     default:
-      return "This browser does not provide the notification API.";
+      return t("notifSettings.permDetailUnavailable");
   }
 }
 
-function otherDeviceLabel(count: number): string {
-  if (count === 0) return "No other devices";
-  return count === 1 ? "1 other device" : `${count} other devices`;
+function otherDeviceLabel(count: number, t: Translate): string {
+  if (count === 0) return t("notifSettings.noOtherDevices");
+  return count === 1 ? t("notifSettings.oneOtherDevice") : t("notifSettings.otherDevices", { count });
 }
 
 /**
@@ -76,15 +80,16 @@ function canEnable(snapshot: PushSnapshot): boolean {
   return !snapshot.thisDeviceSubscribed;
 }
 
-function blockedReason(snapshot: PushSnapshot): string {
-  if (!snapshot.browserSupported) return "This browser cannot receive notifications.";
-  if (!snapshot.secureContext) return "Open AI FitTrack over HTTPS to enable notifications.";
-  if (snapshot.permission === "denied") return "Notifications are blocked for this site. Re-allow them in your browser's site settings.";
+function blockedReason(snapshot: PushSnapshot, t: Translate): string {
+  if (!snapshot.browserSupported) return t("notifSettings.blockedUnsupported");
+  if (!snapshot.secureContext) return t("notifSettings.blockedInsecure");
+  if (snapshot.permission === "denied") return t("notifSettings.blockedDenied");
   if (!snapshot.serverConfigured) return PUSH_DISABLED_MESSAGE;
-  return "This device is already subscribed.";
+  return t("notifSettings.blockedAlready");
 }
 
 export default function NotificationSettingsView({ onBack }: Props) {
+  const { t } = useLocale();
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [busy, setBusy] = useState<"enable" | "disable" | null>(null);
   const [result, setResult] = useState<EnableResult | DisableResult | null>(null);
@@ -100,9 +105,9 @@ export default function NotificationSettingsView({ onBack }: Props) {
     try {
       setState({ kind: "ready", snapshot: await readPushSnapshot() });
     } catch {
-      setState({ kind: "error", message: "Could not load notification settings. Please try again." });
+      setState({ kind: "error", message: t("notifSettings.loadError") });
     }
-  }, []);
+  }, [t]);
 
   // Read-only on mount: never prompts, never subscribes.
   useEffect(() => {
@@ -111,9 +116,9 @@ export default function NotificationSettingsView({ onBack }: Props) {
     setResult(null);
     readPushSnapshot()
       .then((snapshot) => { if (active) setState({ kind: "ready", snapshot }); })
-      .catch(() => { if (active) setState({ kind: "error", message: "Could not load notification settings. Please try again." }); });
+      .catch(() => { if (active) setState({ kind: "error", message: t("notifSettings.loadError") }); });
     return () => { active = false; };
-  }, []);
+  }, [t]);
 
   async function onEnable() {
     setBusy("enable");
@@ -121,7 +126,7 @@ export default function NotificationSettingsView({ onBack }: Props) {
     try {
       setResult(await enablePush());
     } catch {
-      setResult({ ok: false, reason: "network-error", message: "Could not reach AI FitTrack. Nothing was changed." });
+      setResult({ ok: false, reason: "network-error", message: t("notifSettings.enableNetworkError") });
     } finally {
       setBusy(null);
       await reload();
@@ -135,7 +140,7 @@ export default function NotificationSettingsView({ onBack }: Props) {
       setResult(await disablePush());
     } catch {
       setResult({ ok: false, serverRemoved: false, browserCleaned: false,
-        message: "Could not reach AI FitTrack, so this subscription may still be active." });
+        message: t("notifSettings.disableNetworkError") });
     } finally {
       setBusy(null);
       await reload();
@@ -146,16 +151,16 @@ export default function NotificationSettingsView({ onBack }: Props) {
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <SectionHeader
-          title="Notification settings"
-          subtitle="What this browser can do, and what AI FitTrack has recorded for it"
+          title={t("notifSettings.title")}
+          subtitle={t("notifSettings.subtitle")}
         />
         {onBack && (
-          <button className="btn btn-secondary" onClick={onBack}>Back to profile</button>
+          <button className="btn btn-secondary" onClick={onBack}>{t("notifSettings.backToProfile")}</button>
         )}
       </div>
 
       {state.kind === "loading" && (
-        <p className="stat-meta">Loading notification settings…</p>
+        <p className="stat-meta">{t("notifSettings.loading")}</p>
       )}
 
       {state.kind === "error" && (
@@ -186,6 +191,7 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
   onEnable: () => void;
   onDisable: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <>
       {snapshot.error && (
@@ -196,26 +202,26 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
 
       {/* Browser support and permission: facts about this browser alone. */}
       <div className="card" style={{ marginBottom: 12 }}>
-        <CardTitle icon={<Smartphone size={18} color="var(--success)" />} title="Browser notifications" />
+        <CardTitle icon={<Smartphone size={18} color="var(--success)" />} title={t("notifSettings.browserCard")} />
         <dl style={{ display: "grid", gap: 10, margin: "10px 0 0" }}>
           <Fact
-            label="Browser support"
-            value={snapshot.browserSupported ? "Supported" : "Not supported"}
+            label={t("notifSettings.browserSupport")}
+            value={snapshot.browserSupported ? t("notifSettings.supported") : t("notifSettings.notSupported")}
             good={snapshot.browserSupported}
           />
           {snapshot.browserSupported && !snapshot.secureContext && (
             <Fact
-              label="Secure connection"
-              value="Required"
+              label={t("notifSettings.secureConnection")}
+              value={t("notifSettings.requiredWord")}
               good={false}
-              detail="The Push API is unavailable outside a secure context. localhost counts as secure during development."
+              detail={t("notifSettings.secureDetail")}
             />
           )}
           <Fact
-            label="Permission"
-            value={permissionLabel(snapshot.permission)}
+            label={t("notifSettings.permissionLabel")}
+            value={permissionLabel(snapshot.permission, t)}
             good={snapshot.permission === "granted"}
-            detail={permissionDetail(snapshot.permission)}
+            detail={permissionDetail(snapshot.permission, t)}
           />
         </dl>
       </div>
@@ -224,16 +230,16 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
       <div className="card" style={{ marginBottom: 12 }}>
         <CardTitle
           icon={<Info size={18} color={snapshot.serverConfigured ? "var(--success)" : "var(--text-muted)"} />}
-          title="Push notifications"
+          title={t("notifSettings.pushCard")}
         />
         <dl style={{ display: "grid", gap: 10, margin: "10px 0 0" }}>
           <Fact
-            label="Server configuration"
-            value={snapshot.serverConfigured ? "Configured" : "Not configured"}
+            label={t("notifSettings.serverConfig")}
+            value={snapshot.serverConfigured ? t("notifSettings.configured") : t("notifSettings.notConfigured")}
             good={snapshot.serverConfigured}
             detail={snapshot.serverConfigured
-              ? "This AI FitTrack deployment is set up to send push notifications."
-              : "This AI FitTrack deployment has push notifications switched off. This is a server setting, not something you can change."}
+              ? t("notifSettings.serverOnDetail")
+              : t("notifSettings.serverOffDetail")}
           />
         </dl>
       </div>
@@ -242,19 +248,19 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
       <div className="card" style={{ marginBottom: 12 }}>
         <CardTitle
           icon={<Bell size={18} color={snapshot.thisDeviceSubscribed ? "var(--success)" : "var(--text-muted)"} />}
-          title="Device status"
+          title={t("notifSettings.deviceCard")}
         />
         <dl style={{ display: "grid", gap: 10, margin: "10px 0 0" }}>
           <Fact
-            label="This device"
-            value={snapshot.thisDeviceSubscribed ? "Subscribed" : "Not subscribed"}
+            label={t("notifSettings.thisDevice")}
+            value={snapshot.thisDeviceSubscribed ? t("notifSettings.subscribed") : t("notifSettings.notSubscribed")}
             good={snapshot.thisDeviceSubscribed}
           />
           <Fact
-            label="Other devices"
-            value={otherDeviceLabel(snapshot.otherDeviceCount)}
+            label={t("notifSettings.otherDevicesLabel")}
+            value={otherDeviceLabel(snapshot.otherDeviceCount, t)}
             good={undefined}
-            detail="Turning notifications off below affects this device only. Devices you registered separately keep receiving reminders."
+            detail={t("notifSettings.otherDevicesDetail")}
           />
         </dl>
       </div>
@@ -282,7 +288,7 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
             style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
           >
             <Bell size={15} />
-            {busy === "enable" ? "Enabling…" : "Enable notifications on this device"}
+            {busy === "enable" ? t("notifSettings.enabling") : t("notifSettings.enableDevice")}
           </button>
         )}
         {snapshot.thisDeviceSubscribed && (
@@ -293,13 +299,13 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
             style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
           >
             <BellOff size={15} />
-            {busy === "disable" ? "Turning off…" : "Turn off on this device"}
+            {busy === "disable" ? t("notifSettings.turningOff") : t("notifSettings.turnOffDevice")}
           </button>
         )}
         {!canEnable(snapshot) && !snapshot.thisDeviceSubscribed && (
           <p className="stat-meta" style={{ display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
             <ShieldAlert size={14} />
-            {blockedReason(snapshot)}
+            {blockedReason(snapshot, t)}
           </p>
         )}
       </div>

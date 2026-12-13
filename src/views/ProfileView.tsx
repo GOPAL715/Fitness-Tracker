@@ -34,6 +34,10 @@ import {
 } from "../lib/api/auth";
 import { createCheckout } from "../lib/api/billingApi";
 import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
+import { useLocale } from "../lib/i18n";
+import { translate, type TranslationKey } from "../lib/locales";
+
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 type Props = {
   profile: Profile | null;
@@ -124,11 +128,8 @@ export function formToPayload(form: ProfileForm): Record<string, string | number
   return payload;
 }
 
-/** Shown when a save fails without a server message the UI can repeat verbatim. */
-const SAVE_FAILED = "Your changes could not be saved. Please try again.";
-
 /** One numeric rule, mirroring a bound the server also enforces. */
-type Rule = { field: keyof ProfileForm; label: string; min: number; max?: number };
+type Rule = { field: keyof ProfileForm; label: string; labelKey: TranslationKey; min: number; max?: number };
 
 /**
  * The numeric bounds of the profile form, matching OwnedResourceService's BOUNDS table.
@@ -138,29 +139,39 @@ type Rule = { field: keyof ProfileForm; label: string; min: number; max?: number
  * cover arrives as a 400 and is shown with the server's own message.
  */
 const PROFILE_BOUNDS: Rule[] = [
-  { field: "activity_target", label: "Workouts per week", min: 1, max: 14 },
-  { field: "weekly_minutes", label: "Training minutes per week", min: 30 },
-  { field: "sleep_target_hours", label: "Sleep target (hours)", min: 0, max: 24 },
-  { field: "step_target", label: "Daily step target", min: 1 },
-  { field: "calorie_target", label: "Daily calorie target", min: 0 },
-  { field: "protein_target_g", label: "Daily protein target (g)", min: 0 },
-  { field: "water_target_oz", label: "Daily water target (oz)", min: 0 },
+  { field: "activity_target", label: "Workouts per week", labelKey: "profile.ruleWorkouts", min: 1, max: 14 },
+  { field: "weekly_minutes", label: "Training minutes per week", labelKey: "profile.ruleMinutes", min: 30 },
+  { field: "sleep_target_hours", label: "Sleep target (hours)", labelKey: "profile.ruleSleep", min: 0, max: 24 },
+  { field: "step_target", label: "Daily step target", labelKey: "profile.ruleSteps", min: 1 },
+  { field: "calorie_target", label: "Daily calorie target", labelKey: "profile.ruleCalories", min: 0 },
+  { field: "protein_target_g", label: "Daily protein target (g)", labelKey: "profile.ruleProtein", min: 0 },
+  { field: "water_target_oz", label: "Daily water target (oz)", labelKey: "profile.ruleWater", min: 0 },
 ];
 
-/** The first violated bound, phrased for the person filling the form, or null when valid. */
-export function validateForm(form: ProfileForm): string | null {
+/**
+ * The first violated bound, phrased for the person filling the form, or null when valid.
+ * Without a translator the English wording is preserved exactly (existing callers/tests).
+ */
+export function validateForm(form: ProfileForm, tr?: Translate): string | null {
+  const t: Translate = tr ?? ((key, vars) => translate("en", key, vars));
   for (const rule of PROFILE_BOUNDS) {
     const value = Number(form[rule.field]);
-    if (!Number.isFinite(value)) return `${rule.label} must be a number.`;
+    const label = tr ? t(rule.labelKey) : rule.label;
+    if (!Number.isFinite(value)) return tr ? t("profile.ruleNumber", { label }) : `${rule.label} must be a number.`;
     if (value < rule.min) {
-      return rule.min === 0 ? `${rule.label} cannot be negative.` : `${rule.label} must be at least ${rule.min}.`;
+      return rule.min === 0
+        ? (tr ? t("profile.ruleNegative", { label }) : `${rule.label} cannot be negative.`)
+        : (tr ? t("profile.ruleAtLeast", { label, min: rule.min }) : `${rule.label} must be at least ${rule.min}.`);
     }
-    if (rule.max !== undefined && value > rule.max) return `${rule.label} must be at most ${rule.max}.`;
+    if (rule.max !== undefined && value > rule.max) {
+      return tr ? t("profile.ruleAtMost", { label, max: rule.max }) : `${rule.label} must be at most ${rule.max}.`;
+    }
   }
   return null;
 }
 
 export default function ProfileView({ profile, devices, notifications, onRefresh, onOpenNotificationSettings, onAccountDeleted, billing }: Props) {
+  const { t } = useLocale();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -190,9 +201,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       form.append("file", file);
       await apiClient("/me/avatar", { method: "PUT", body: form });
       setAvatarUrl(URL.createObjectURL(file));
-      setAccountNotice("Your avatar has been updated.");
+      setAccountNotice(t("profile.avatarUpdated"));
     } catch {
-      setAccountError("That image could not be used as an avatar (images up to 2 MB).");
+      setAccountError(t("profile.avatarInvalid"));
     } finally {
       setAccountBusy(null);
     }
@@ -206,9 +217,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       await apiClient("/me/avatar", { method: "DELETE" });
       if (avatarUrl) URL.revokeObjectURL(avatarUrl);
       setAvatarUrl(null);
-      setAccountNotice("Your avatar was removed.");
+      setAccountNotice(t("profile.avatarRemoved"));
     } catch {
-      setAccountError("Your avatar could not be removed. Please try again.");
+      setAccountError(t("profile.avatarRemoveError"));
     } finally {
       setAccountBusy(null);
     }
@@ -225,11 +236,11 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
         "/me/import/metrics", { method: "POST", body: form });
       const firstError = result.errors?.[0];
       setAccountNotice(
-        `Imported ${result.imported} day(s), skipped ${result.skipped}.` +
-        (firstError ? ` First problem (row ${firstError.row}): ${firstError.message}` : ""));
+        t("profile.importDone", { imported: result.imported, skipped: result.skipped }) +
+        (firstError ? t("profile.importFirstProblem", { row: firstError.row, message: firstError.message }) : ""));
       onRefresh();
     } catch {
-      setAccountError("That CSV could not be imported. Check the header row and try again.");
+      setAccountError(t("profile.importError"));
     } finally {
       setAccountBusy(null);
     }
@@ -243,9 +254,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   // Stripe returns to /profile?billing=success|cancelled; surface that outcome once.
   useEffect(() => {
     const outcome = new URLSearchParams(window.location.search).get("billing");
-    if (outcome === "success") setBillingNotice("Your Pro subscription is active. Welcome aboard!");
-    else if (outcome === "cancelled") setBillingNotice("Checkout was cancelled; your plan is unchanged.");
-  }, []);
+    if (outcome === "success") setBillingNotice(t("profile.billingSuccess"));
+    else if (outcome === "cancelled") setBillingNotice(t("profile.billingCancelled"));
+  }, [t]);
 
   async function upgradeToPro() {
     setBillingBusy(true);
@@ -254,7 +265,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       const { url } = await createCheckout();
       window.location.assign(url);
     } catch {
-      setBillingNotice("Checkout could not be started. Please try again.");
+      setBillingNotice(t("profile.checkoutError"));
       setBillingBusy(false);
     }
   }
@@ -272,9 +283,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       anchor.download = "ai-fittrack-export.json";
       anchor.click();
       URL.revokeObjectURL(url);
-      setAccountNotice("Your data export has downloaded.");
+      setAccountNotice(t("profile.exportDone"));
     } catch {
-      setAccountError("Your data export could not be prepared. Please try again.");
+      setAccountError(t("profile.exportError"));
     } finally {
       setAccountBusy(null);
     }
@@ -293,9 +304,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       anchor.download = "fittrack-metrics.csv";
       anchor.click();
       URL.revokeObjectURL(url);
-      setAccountNotice("Your metrics CSV has downloaded.");
+      setAccountNotice(t("profile.csvDone"));
     } catch {
-      setAccountError("Your metrics CSV could not be prepared. Please try again.");
+      setAccountError(t("profile.csvError"));
     } finally {
       setAccountBusy(null);
     }
@@ -310,7 +321,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       if (onAccountDeleted) await onAccountDeleted();
       else window.location.assign("/");
     } catch {
-      setAccountError("Your account could not be deleted. Please try again.");
+      setAccountError(t("profile.accountDeleteError"));
       setAccountBusy(null);
       setShowDeleteConfirm(false);
     }
@@ -322,9 +333,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
     setAccountNotice(null);
     try {
       await resendVerification();
-      setAccountNotice("A new verification link is on its way to your email.");
+      setAccountNotice(t("profile.verifySent"));
     } catch {
-      setAccountError("The verification email could not be sent. Please try again.");
+      setAccountError(t("profile.verifyError"));
     } finally {
       setAccountBusy(null);
     }
@@ -362,11 +373,11 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
     setSecurityError(null);
     setSecurityNotice(null);
     if (newPassword.length < 8) {
-      setSecurityError("Your new password must be at least 8 characters.");
+      setSecurityError(t("profile.passwordTooShort"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setSecurityError("Those passwords do not match.");
+      setSecurityError(t("profile.passwordsMismatch"));
       return;
     }
     setSecurityBusy("password");
@@ -375,7 +386,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setSecurityNotice("Password changed. Other sessions were signed out.");
+      setSecurityNotice(t("profile.passwordChanged"));
     } catch (err) {
       setSecurityError(authError(err));
     } finally {
@@ -392,7 +403,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setTotpSecret(setup.secret);
       setTotpUrl(setup.otpauthUrl);
     } catch {
-      setSecurityError("Two-factor setup could not be started. Please try again.");
+      setSecurityError(t("profile.totpStartError"));
     } finally {
       setSecurityBusy(null);
     }
@@ -407,9 +418,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setTotpSecret(null);
       setTotpUrl(null);
       setTotpCode("");
-      setSecurityNotice("Two-factor authentication is on. You will be asked for a code at sign-in.");
+      setSecurityNotice(t("profile.totpOn"));
     } catch {
-      setSecurityError("That authentication code is not correct. Try again.");
+      setSecurityError(t("profile.totpCodeWrong"));
     } finally {
       setSecurityBusy(null);
     }
@@ -424,14 +435,14 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setTotpEnabledOverride(false);
       setDisablePassword("");
       setDisableCode("");
-      setSecurityNotice("Two-factor authentication is off.");
+      setSecurityNotice(t("profile.totpOff"));
     } catch (err) {
       // Branch on the SERVER message, not the mapped one: after the authError fix, a wrong
       // current password also maps to a "not correct" sentence and must not be misread as a
       // bad authentication code.
       const raw = (err as Error)?.message?.toLowerCase() ?? "";
       setSecurityError(raw.includes("authentication code")
-        ? "That authentication code is not correct. Try again."
+        ? t("profile.totpCodeWrong")
         : authError(err));
     } finally {
       setSecurityBusy(null);
@@ -448,9 +459,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
         return;
       }
       setSessions((rows) => rows.filter((r) => r.familyId !== familyId));
-      setSecurityNotice("That session was signed out.");
+      setSecurityNotice(t("profile.sessionRevoked"));
     } catch {
-      setSecurityError("That session could not be signed out. Please try again.");
+      setSecurityError(t("profile.sessionRevokeError"));
     } finally {
       setSecurityBusy(null);
     }
@@ -486,7 +497,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
     // Client-side bounds mirror the server's own BOUNDS table in OwnedResourceService, so an
     // obviously invalid value is named here instead of costing a round trip. The server stays the
     // authority: anything this check does not know about still comes back as a 400 below.
-    const invalid = validateForm(form);
+    const invalid = validateForm(form, t);
     if (invalid) {
       setSaveError(invalid);
       return;
@@ -512,7 +523,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
         // The server's message is written for clients (GlobalExceptionHandler's contract is a safe
         // human-readable message plus a stable code), and it is the only text that can say which
         // field was rejected. A message-less failure still gets the generic sentence.
-        setSaveError(error.message?.trim() || SAVE_FAILED);
+        setSaveError(error.message?.trim() || t("profile.saveFailed"));
         return;
       }
       dirty.current = false;
@@ -520,7 +531,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       onRefresh();
       setTimeout(() => setSaved(false), 2500);
     } catch {
-      setSaveError(SAVE_FAILED);
+      setSaveError(t("profile.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -538,7 +549,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
     setCoachReadError(null);
     const { error } = await apiData.from("coach_notifications").update({ is_read: true }).eq("id", n.id);
     if (error) {
-      setCoachReadError("That message could not be marked as read. Please try again.");
+      setCoachReadError(t("profile.coachReadError"));
       return;
     }
     onRefresh();
@@ -568,7 +579,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       // Re-read rather than assume: success is only believed once the server and browser confirm it.
       setPushState(await pushSupport());
     } catch {
-      setPushNotice("Could not reach AI FitTrack, so nothing was changed.");
+      setPushNotice(t("profile.pushUnreachable"));
     } finally {
       setPushBusy(false);
     }
@@ -576,89 +587,101 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
-      <SectionHeader title="Profile" subtitle="Goals, preferences, connected devices, and coaching" />
+      <SectionHeader title={t("profile.title")} subtitle={t("profile.subtitle")} />
 
       {/* Goals */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
           <Target size={18} color="var(--accent)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Goals and targets</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("profile.goalsCard")}</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-display_name">Name</label>
+              <label className="form-label" htmlFor="profile-display_name">{t("profile.nameLabel")}</label>
               <input id="profile-display_name" className="form-input" value={form.display_name} onChange={(e) => edit("display_name", e.target.value)} />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-goal">Primary goal</label>
+              <label className="form-label" htmlFor="profile-goal">{t("profile.primaryGoal")}</label>
               <select id="profile-goal" className="form-select" value={form.goal} onChange={(e) => edit("goal", e.target.value)}>
-                {GOALS.map((g) => <option key={g} value={g}>{g}</option>)}
+                {GOALS.map((g) => (
+                  <option key={g} value={g}>
+                    {t(({ "Lose fat": "profile.goalLoseFat", "Build strength": "profile.goalBuildStrength", "Improve endurance": "profile.goalImproveEndurance", "Stay active": "profile.goalStayActive", "Improve mobility": "profile.goalImproveMobility", "General health": "profile.goalGeneralHealth" })[g] as TranslationKey | undefined ?? (g as TranslationKey), {})}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-fitness_level">Fitness level</label>
+              <label className="form-label" htmlFor="profile-fitness_level">{t("profile.fitnessLevel")}</label>
               <select id="profile-fitness_level" className="form-select" value={form.fitness_level} onChange={(e) => edit("fitness_level", e.target.value)}>
-                {FITNESS_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                {FITNESS_LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {t(({ Beginner: "profile.levelBeginner", Intermediate: "profile.levelIntermediate", Advanced: "profile.levelAdvanced" })[l] as TranslationKey | undefined ?? (l as TranslationKey), {})}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-equipment">Available equipment</label>
+              <label className="form-label" htmlFor="profile-equipment">{t("profile.equipment")}</label>
               <select id="profile-equipment" className="form-select" value={form.equipment} onChange={(e) => edit("equipment", e.target.value)}>
-                {EQUIPMENT_OPTIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+                {EQUIPMENT_OPTIONS.map((l) => (
+                  <option key={l} value={l}>
+                    {t(({ "Full gym": "profile.equipFullGym", "Home gym": "profile.equipHomeGym", "Dumbbells only": "profile.equipDumbbells", "Bodyweight only": "profile.equipBodyweight", "Outdoor only": "profile.equipOutdoor" })[l] as TranslationKey | undefined ?? (l as TranslationKey), {})}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="profile-limitations">Injuries or limitations</label>
-            <input id="profile-limitations" className="form-input" placeholder="e.g. Lower back sensitivity" value={form.limitations} onChange={(e) => edit("limitations", e.target.value)} />
+            <label className="form-label" htmlFor="profile-limitations">{t("profile.limitations")}</label>
+            <input id="profile-limitations" className="form-input" placeholder={t("profile.limitationsPlaceholder")} value={form.limitations} onChange={(e) => edit("limitations", e.target.value)} />
           </div>
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-activity_target">Workouts per week</label>
+              <label className="form-label" htmlFor="profile-activity_target">{t("profile.workoutsPerWeek")}</label>
               <input id="profile-activity_target" className="form-input" type="number" min={1} max={14} value={form.activity_target} onChange={(e) => edit("activity_target", Number(e.target.value))} />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-weekly_minutes">Training minutes per week</label>
+              <label className="form-label" htmlFor="profile-weekly_minutes">{t("profile.trainingMinutes")}</label>
               <input id="profile-weekly_minutes" className="form-input" type="number" min={30} value={form.weekly_minutes} onChange={(e) => edit("weekly_minutes", Number(e.target.value))} />
             </div>
           </div>
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-sleep_target_hours">Sleep target (hours)</label>
+              <label className="form-label" htmlFor="profile-sleep_target_hours">{t("profile.sleepTarget")}</label>
               <input id="profile-sleep_target_hours" className="form-input" type="number" step="0.5" value={form.sleep_target_hours} onChange={(e) => edit("sleep_target_hours", Number(e.target.value))} />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-step_target">Daily step target</label>
+              <label className="form-label" htmlFor="profile-step_target">{t("profile.stepTarget")}</label>
               <input id="profile-step_target" className="form-input" type="number" step="500" value={form.step_target} onChange={(e) => edit("step_target", Number(e.target.value))} />
             </div>
           </div>
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-calorie_target">Daily calorie target</label>
+              <label className="form-label" htmlFor="profile-calorie_target">{t("profile.calorieTarget")}</label>
               <input id="profile-calorie_target" className="form-input" type="number" step="50" value={form.calorie_target} onChange={(e) => edit("calorie_target", Number(e.target.value))} />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-protein_target_g">Daily protein target (g)</label>
+              <label className="form-label" htmlFor="profile-protein_target_g">{t("profile.proteinTarget")}</label>
               <input id="profile-protein_target_g" className="form-input" type="number" step="5" value={form.protein_target_g} onChange={(e) => edit("protein_target_g", Number(e.target.value))} />
             </div>
           </div>
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-water_target_oz">Daily water target (oz)</label>
+              <label className="form-label" htmlFor="profile-water_target_oz">{t("profile.waterTarget")}</label>
               <input id="profile-water_target_oz" className="form-input" type="number" step="5" value={form.water_target_oz} onChange={(e) => edit("water_target_oz", Number(e.target.value))} />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-target_weight_lb">Target weight ({weightUnit(normalizeUnits(form.units))})</label>
+              <label className="form-label" htmlFor="profile-target_weight_lb">{t("profile.targetWeight", { unit: weightUnit(normalizeUnits(form.units)) })}</label>
               <input id="profile-target_weight_lb" className="form-input" type="number" step="1"
                 value={toDisplayWeight(form.target_weight_lb, normalizeUnits(form.units))}
                 onChange={(e) => edit("target_weight_lb", fromDisplayWeight(Number(e.target.value), normalizeUnits(form.units)))} />
@@ -667,14 +690,14 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-units">Units</label>
+              <label className="form-label" htmlFor="profile-units">{t("profile.unitsLabel")}</label>
               <select id="profile-units" className="form-select" value={normalizeUnits(form.units)} onChange={(e) => edit("units", e.target.value)}>
-                <option value="imperial">Imperial (lb / in / miles)</option>
-                <option value="metric">Metric (kg / cm / km)</option>
+                <option value="imperial">{t("profile.imperial")}</option>
+                <option value="metric">{t("profile.metric")}</option>
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="profile-leaderboard">Weekly leaderboard</label>
+              <label className="form-label" htmlFor="profile-leaderboard">{t("profile.leaderboardLabel")}</label>
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-secondary)" }}>
                 <input
                   id="profile-leaderboard"
@@ -682,7 +705,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
                   checked={form.leaderboard_opt_in}
                   onChange={(e) => edit("leaderboard_opt_in", e.target.checked)}
                 />
-                Show me on the weekly leaderboard
+                {t("profile.leaderboardOptIn")}
               </label>
             </div>
           </div>
@@ -695,11 +718,11 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button className="btn" onClick={saveProfile} disabled={saving}>
-              <Save size={16} /> {saving ? "Saving…" : "Save changes"}
+              <Save size={16} /> {saving ? t("common.saving") : t("nutrition.saveChanges")}
             </button>
             {saved && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--success)", fontSize: 13, fontWeight: 600 }}>
-                <CheckCircle2 size={15} /> Saved
+                <CheckCircle2 size={15} /> {t("profile.saved")}
               </span>
             )}
           </div>
@@ -714,10 +737,15 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
           <Bell size={18} color="var(--success)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Reminder notifications</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("profile.remindersCard")}</span>
         </div>
         <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 14px", lineHeight: 1.55 }}>
-          {pushExplainText(pushState)}
+          {pushState === "unsupported" ? t("notifSettings.blockedUnsupported")
+            : pushState === "insecure" ? t("profile.pushExplainInsecure")
+            : pushState === "disabled" ? t("profile.pushExplainDisabled")
+            : pushState === "denied" ? t("profile.pushExplainDenied")
+            : pushState === "subscribed" ? t("profile.pushExplainSubscribed")
+            : t("profile.pushExplainDefault")}
         </p>
         {pushNotice && (
           <p role="status" style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>
@@ -733,7 +761,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
             >
               <Bell size={15} />
-              {pushState === "subscribed" ? "Turn off on this device" : "Enable reminders"}
+              {pushState === "subscribed" ? t("profile.pushOff") : t("profile.pushEnable")}
             </button>
           )}
           {onOpenNotificationSettings && (
@@ -743,7 +771,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
             >
               <Settings size={15} />
-              Notification settings
+              {t("profile.notifSettingsBtn")}
             </button>
           )}
         </div>
@@ -769,14 +797,13 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
           <Bell size={18} color="var(--amber)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Coach messages</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("profile.coachMessages")}</span>
           {unread > 0 && (
-            <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 16%, transparent)", color: "var(--accent)" }}>{unread} new</span>
+            <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 16%, transparent)", color: "var(--accent)" }}>{t("profile.newBadge", { count: unread })}</span>
           )}
         </div>
         <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 18px", lineHeight: 1.55 }}>
-          Personalized notes generated from your recent activity, recovery, and nutrition patterns.
-          Ask a question and get tailored guidance from the Coach tab.
+          {t("profile.coachMessagesIntro")}
         </p>
         {coachReadError && (
           <div className="form-error" role="alert" style={{ marginBottom: 16 }}>
@@ -795,8 +822,8 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
         {notifications.length === 0 ? (
           <EmptyState
             icon={<Bell size={28} color="var(--text-faint)" />}
-            title="No messages yet"
-            message="Your coach messages will appear here as your training history builds up."
+            title={t("profile.noCoachMessagesTitle")}
+            message={t("profile.noCoachMessagesMsg")}
           />
         ) : (
           <div className="flex-col" style={{ gap: 10 }}>
@@ -843,11 +870,11 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
       {/* Account: email verification, data export, and account deletion */}
       <div className="card">
-        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Account</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>{t("profile.accountCard")}</div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
           {avatarUrl ? (
-            <img src={avatarUrl} alt="Your avatar" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }} />
+            <img src={avatarUrl} alt={t("profile.yourAvatarAlt")} style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }} />
           ) : (
             <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--border)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontWeight: 700 }}>
               {(authUser?.email?.[0] ?? "?").toUpperCase()}
@@ -855,11 +882,11 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
-              {accountBusy === "avatar" ? "Uploading…" : "Upload avatar"}
+              {accountBusy === "avatar" ? t("profile.uploading") : t("profile.uploadAvatar")}
               <input
                 type="file"
                 accept="image/*"
-                aria-label="Upload avatar"
+                aria-label={t("profile.uploadAvatar")}
                 style={{ display: "none" }}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -870,7 +897,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
             </label>
             {avatarUrl && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => void removeAvatar()} disabled={accountBusy !== null}>
-                Remove avatar
+                {t("profile.removeAvatar")}
               </button>
             )}
           </div>
@@ -878,14 +905,14 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
         {authUser && authUser.emailVerified === false && (
           <div className="info-note" role="status" style={{ marginBottom: 12 }}>
-            <span>Your email is not verified yet. </span>
+            <span>{t("profile.emailNotVerified")} </span>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => void resendVerificationEmail()}
               disabled={accountBusy !== null}
             >
-              {accountBusy === "verify" ? "Sending…" : "Resend verification email"}
+              {accountBusy === "verify" ? t("profile.sending") : t("profile.resendVerification")}
             </button>
           </div>
         )}
@@ -899,29 +926,29 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
         )}
 
         <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
-          Download everything AI FitTrack holds about you, or permanently delete your account and all of its data.
+          {t("profile.accountIntro")}
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
           <button className="btn btn-secondary btn-sm" onClick={() => void exportMyData()} disabled={accountBusy !== null}>
-            {accountBusy === "export" ? "Preparing…" : "Export my data"}
+            {accountBusy === "export" ? t("profile.preparing") : t("profile.exportData")}
           </button>
           <button className="btn btn-secondary btn-sm" onClick={() => void exportMetricsCsv()} disabled={accountBusy !== null}>
-            {accountBusy === "csv" ? "Preparing…" : "Export metrics (CSV)"}
+            {accountBusy === "csv" ? t("profile.preparing") : t("profile.exportCsv")}
           </button>
           {!showDeleteConfirm && (
             <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(true)} disabled={accountBusy !== null}>
-              Delete account
+              {t("profile.deleteAccount")}
             </button>
           )}
         </div>
 
         <div style={{ marginTop: 14 }}>
           <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
-            {accountBusy === "import" ? "Importing…" : "Import daily metrics (CSV)"}
+            {accountBusy === "import" ? t("profile.importing") : t("profile.importCsv")}
             <input
               type="file"
               accept=".csv,text/csv"
-              aria-label="Import metrics CSV"
+              aria-label={t("profile.importCsv")}
               style={{ display: "none" }}
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -931,7 +958,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
             />
           </label>
           <p style={{ fontSize: 12, color: "var(--text-faint)", marginTop: 6 }}>
-            Columns: metric_date, steps, sleep_hours, water_oz, calories_burned, resting_heart_rate, hrv, active_minutes
+            {t("profile.importColumns")}
           </p>
         </div>
 
@@ -939,21 +966,21 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           <div className="form-error" role="alert" style={{ marginTop: 12 }}>
             <AlertTriangle size={16} />
             <span style={{ flex: 1 }}>
-              This permanently deletes your account and all of its data. This cannot be undone.
+              {t("profile.deleteConfirmText")}
             </span>
             {authUser?.authProvider !== "google" && (
               <input
                 type="password"
                 className="form-input"
-                aria-label="Current password"
-                placeholder="Current password"
+                aria-label={t("profile.currentPasswordPh")}
+                placeholder={t("profile.currentPasswordPh")}
                 value={deletePassword}
                 onChange={(e) => setDeletePassword(e.target.value)}
                 style={{ maxWidth: 180 }}
               />
             )}
             <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(false)} disabled={accountBusy !== null}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               className="btn btn-secondary btn-sm"
@@ -961,7 +988,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               disabled={accountBusy !== null}
               style={{ color: "var(--danger-strong)", borderColor: "var(--danger-strong)" }}
             >
-              {accountBusy === "delete" ? "Deleting…" : "Delete my account"}
+              {accountBusy === "delete" ? t("profile.deleting") : t("profile.deleteMyAccount")}
             </button>
           </div>
         )}
@@ -969,7 +996,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
       {/* Security: password change, two-factor authentication, active sessions */}
       <div className="card">
-        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Security</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>{t("profile.securityCard")}</div>
         {securityNotice && <div className="info-note" role="status">{securityNotice}</div>}
         {securityError && (
           <div className="form-error" role="alert">
@@ -980,93 +1007,91 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
         <form onSubmit={(e) => void submitChangePassword(e)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="form-group">
-            <label className="form-label" htmlFor="current-password">Current password</label>
+            <label className="form-label" htmlFor="current-password">{t("profile.currentPasswordLabel")}</label>
             <input id="current-password" className="form-input" type="password" autoComplete="current-password"
               value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="form-label" htmlFor="new-password">New password</label>
+            <label className="form-label" htmlFor="new-password">{t("profile.newPasswordLabel")}</label>
             <input id="new-password" className="form-input" type="password" autoComplete="new-password"
-              placeholder="At least 8 characters"
+              placeholder={t("profile.newPasswordPlaceholder")}
               value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="form-label" htmlFor="confirm-new-password">Confirm new password</label>
+            <label className="form-label" htmlFor="confirm-new-password">{t("profile.confirmNewPassword")}</label>
             <input id="confirm-new-password" className="form-input" type="password" autoComplete="new-password"
               value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
           </div>
           <div>
             <button className="btn btn-secondary btn-sm" type="submit" disabled={securityBusy !== null}>
-              {securityBusy === "password" ? "Changing…" : "Change password"}
+              {securityBusy === "password" ? t("profile.changingPassword") : t("profile.changePassword")}
             </button>
           </div>
         </form>
 
         <div style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)", marginTop: 16, paddingTop: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Two-factor authentication</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{t("profile.totpTitle")}</div>
           <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
-            {totpEnabled
-              ? "Two-factor authentication is on. Sign-in asks for a code from your authenticator app after your password."
-              : "Add an authenticator-app code as a second sign-in step."}
+            {totpEnabled ? t("profile.totpOnText") : t("profile.totpOffText")}
           </p>
           {!totpEnabled && !totpSecret && (
             <button className="btn btn-secondary btn-sm" onClick={() => void startTotpSetup()} disabled={securityBusy !== null} style={{ marginTop: 8 }}>
-              {securityBusy === "totp-setup" ? "Preparing…" : "Set up two-factor authentication"}
+              {securityBusy === "totp-setup" ? t("profile.preparing") : t("profile.totpSetup")}
             </button>
           )}
           {totpSecret && (
             <div style={{ marginTop: 10 }}>
               <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
-                Add this key to your authenticator app (or paste the setup link):
+                {t("profile.totpEnterKey")}
               </p>
               <p style={{ fontFamily: "monospace", fontSize: 13, color: "var(--text-primary)", wordBreak: "break-all" }}>{totpSecret}</p>
               <p style={{ fontFamily: "monospace", fontSize: 11, color: "var(--text-faint)", wordBreak: "break-all" }}>{totpUrl}</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                <input className="form-input" style={{ maxWidth: 180 }} aria-label="Authentication code"
+                <input className="form-input" style={{ maxWidth: 180 }} aria-label={t("profile.authCodeAria")}
                   inputMode="numeric" placeholder="123456" value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)} />
                 <button className="btn btn-secondary btn-sm" onClick={() => void confirmTotpSetup()} disabled={securityBusy !== null}>
-                  {securityBusy === "totp-confirm" ? "Confirming…" : "Confirm and turn on"}
+                  {securityBusy === "totp-confirm" ? t("profile.confirming") : t("profile.confirmTurnOn")}
                 </button>
               </div>
             </div>
           )}
           {totpEnabled && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-              <input className="form-input" style={{ maxWidth: 180 }} type="password" aria-label="Password to disable two-factor"
-                placeholder="Password" value={disablePassword} onChange={(e) => setDisablePassword(e.target.value)} />
-              <input className="form-input" style={{ maxWidth: 150 }} aria-label="Authentication code to disable"
-                inputMode="numeric" placeholder="Code" value={disableCode} onChange={(e) => setDisableCode(e.target.value)} />
+              <input className="form-input" style={{ maxWidth: 180 }} type="password" aria-label={t("profile.disablePasswordAria")}
+                placeholder={t("profile.disablePasswordPh")} value={disablePassword} onChange={(e) => setDisablePassword(e.target.value)} />
+              <input className="form-input" style={{ maxWidth: 150 }} aria-label={t("profile.disableCodeAria")}
+                inputMode="numeric" placeholder={t("profile.disableCodePh")} value={disableCode} onChange={(e) => setDisableCode(e.target.value)} />
               <button className="btn btn-secondary btn-sm" onClick={() => void disableTotpSubmit()} disabled={securityBusy !== null}>
-                {securityBusy === "totp-disable" ? "Turning off…" : "Turn off two-factor"}
+                {securityBusy === "totp-disable" ? t("profile.turningOff") : t("profile.turnOffTotp")}
               </button>
             </div>
           )}
         </div>
 
         <div style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)", marginTop: 16, paddingTop: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Active sessions</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{t("profile.sessionsTitle")}</div>
           {!sessionsLoaded ? (
             <button className="btn btn-secondary btn-sm" onClick={() => void loadSessions()}>
-              Show active sessions
+              {t("profile.showSessions")}
             </button>
           ) : sessions.length === 0 ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No active sessions found.</p>
+            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("profile.noSessions")}</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {sessions.map((s) => (
                 <div key={s.familyId} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 13, color: "var(--text-body)" }}>
-                    {s.userAgent || "Unknown device"}
-                    {s.current ? " (this device)" : ""}
-                    {s.lastUsedAt ? ` · last used ${s.lastUsedAt.slice(0, 16).replace("T", " ")}` : ""}
+                    {s.userAgent || t("profile.unknownDevice")}
+                    {s.current ? t("profile.thisDeviceSuffix") : ""}
+                    {s.lastUsedAt ? t("profile.lastUsed", { when: s.lastUsedAt.slice(0, 16).replace("T", " ") }) : ""}
                   </span>
                   <button
                     className="btn btn-secondary btn-sm"
                     onClick={() => void revokeOneSession(s.familyId, s.current)}
                     disabled={securityBusy !== null}
                   >
-                    {s.current ? "Sign out here" : "Revoke"}
+                    {s.current ? t("profile.signOutHere") : t("profile.revokeBtn")}
                   </button>
                 </div>
               ))}
@@ -1077,16 +1102,18 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
       {billing?.enabled && (
         <div className="card">
-          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Subscription</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>{t("profile.subscriptionCard")}</div>
           {billingNotice && <div className="info-note" role="status">{billingNotice}</div>}
           <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
             {billing.plan === "pro"
-              ? `You are on the Pro plan${billing.currentPeriodEnd ? ` (current period ends ${billing.currentPeriodEnd.slice(0, 10)})` : ""}.`
-              : "You are on the Free plan. Upgrade to Pro for advanced AI coaching, unlimited photo scans and priority support."}
+              ? billing.currentPeriodEnd
+                ? t("profile.proActive", { date: billing.currentPeriodEnd.slice(0, 10) })
+                : t("profile.proActiveNoDate")
+              : t("profile.freePlan")}
           </p>
           {billing.plan !== "pro" && (
             <button className="btn btn-secondary btn-sm" onClick={() => void upgradeToPro()} disabled={billingBusy} style={{ marginTop: 10 }}>
-              {billingBusy ? "Opening checkout…" : "Upgrade to Pro"}
+              {billingBusy ? t("profile.openingCheckout") : t("profile.upgradePro")}
             </button>
           )}
         </div>
@@ -1096,28 +1123,28 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <ShieldCheck size={18} color="var(--success)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Privacy and your data</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("profile.privacyCard")}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <PrivacyRow
             icon={<UserCog size={16} color="var(--accent)" />}
-            title="Private health records"
-            detail="Your workouts, body measurements, and daily metrics are stored securely and never shared."
+            title={t("profile.priv1Title")}
+            detail={t("profile.priv1Detail")}
           />
           <PrivacyRow
             icon={<ShieldCheck size={16} color="var(--success)" />}
-            title="Access controls enforced at the data layer"
-            detail="Every record is tied to your account and enforced by the database itself, so no other account can read or change your data."
+            title={t("profile.priv2Title")}
+            detail={t("profile.priv2Detail")}
           />
           <PrivacyRow
             icon={<Info size={16} color="var(--text-muted)" />}
-            title="Clear data origin labels"
-            detail="Imported device data and manually entered data are kept distinct so you always know the source."
+            title={t("profile.priv3Title")}
+            detail={t("profile.priv3Detail")}
           />
           <PrivacyRow
             icon={<Info size={16} color="var(--accent)" />}
-            title="AI features run on the server"
-            detail="Photo scanning and weekly coaching are processed by secure server functions. Your image is only ever read through a short-lived private link, and no AI credentials are ever present in the app you are using."
+            title={t("profile.priv4Title")}
+            detail={t("profile.priv4Detail")}
           />
         </div>
       </div>
