@@ -101,6 +101,112 @@ function normalise(raw: Partial<CoachInsight>): CoachInsight {
  * replay means the request already ran, and a 502 means the provider side failed. Collapsing them
  * into one "something went wrong" would leave the user unable to decide whether retrying is worth it.
  */
+// ------------------------------------------------------------------ conversations (V28)
+
+export const MAX_MESSAGE_LENGTH = 1000;
+
+export type CoachConversation = {
+  id: string;
+  title: string | null;
+  created_at: string;
+  updated_at: string;
+  message_count?: number;
+};
+
+export type CoachStoredMessage = {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  insight: CoachInsight | null;
+  model: string | null;
+  created_at: string;
+};
+
+export type CoachConversationDetail = CoachConversation & { messages: CoachStoredMessage[] };
+
+export type CoachMemoryKind = "injury" | "equipment" | "schedule" | "goal" | "preference" | "fact";
+export const COACH_MEMORY_KINDS: CoachMemoryKind[] = ["injury", "equipment", "schedule", "goal", "preference", "fact"];
+
+export type CoachMemory = {
+  id: string;
+  kind: CoachMemoryKind;
+  content: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SendConversationResult = {
+  conversation_id: string;
+  replay: boolean;
+  user_message: CoachStoredMessage | null;
+  assistant_message: CoachStoredMessage;
+};
+
+function normaliseStored(raw: Partial<CoachStoredMessage> & { insight?: Partial<CoachInsight> | null }): CoachStoredMessage {
+  return {
+    id: typeof raw.id === "string" ? raw.id : "",
+    conversation_id: typeof raw.conversation_id === "string" ? raw.conversation_id : "",
+    role: raw.role === "assistant" ? "assistant" : "user",
+    content: typeof raw.content === "string" ? raw.content : "",
+    insight: raw.insight ? normalise(raw.insight) : null,
+    model: typeof raw.model === "string" ? raw.model : null,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : "",
+  };
+}
+
+export const listConversations = () => apiClient<CoachConversation[]>("/coach/conversations");
+
+export const createConversation = (title?: string) =>
+  apiClient<CoachConversation>("/coach/conversations", { method: "POST", ...json(title ? { title } : {}) });
+
+export const getConversation = async (id: string): Promise<CoachConversationDetail> => {
+  const raw = await apiClient<CoachConversationDetail & { messages?: Array<Partial<CoachStoredMessage> & { insight?: Partial<CoachInsight> | null }> }>(
+    `/coach/conversations/${id}`,
+  );
+  return { ...raw, messages: (raw.messages ?? []).map(normaliseStored) };
+};
+
+export const deleteConversation = (id: string) =>
+  apiClient(`/coach/conversations/${id}`, { method: "DELETE" });
+
+export async function sendConversationMessage(
+  conversationId: string,
+  content: string,
+  windowDays: WindowDays = DEFAULT_WINDOW_DAYS,
+  idempotencyKey?: string,
+): Promise<SendConversationResult> {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const raw = await apiClient<{
+    conversation_id: string;
+    replay?: boolean;
+    user_message?: Partial<CoachStoredMessage> & { insight?: Partial<CoachInsight> | null };
+    assistant_message: Partial<CoachStoredMessage> & { insight?: Partial<CoachInsight> | null };
+  }>(`/coach/conversations/${conversationId}/messages`, {
+    method: "POST",
+    ...json({ content, window_days: windowDays }),
+    headers,
+  });
+  return {
+    conversation_id: raw.conversation_id,
+    replay: raw.replay === true,
+    user_message: raw.user_message ? normaliseStored(raw.user_message) : null,
+    assistant_message: normaliseStored(raw.assistant_message),
+  };
+}
+
+export const listMemories = () => apiClient<CoachMemory[]>("/coach/memories");
+
+export const createMemory = (kind: CoachMemoryKind, content: string) =>
+  apiClient<CoachMemory>("/coach/memories", { method: "POST", ...json({ kind, content }) });
+
+export const updateMemory = (id: string, kind: CoachMemoryKind, content: string) =>
+  apiClient<CoachMemory>(`/coach/memories/${id}`, { method: "PUT", ...json({ kind, content }) });
+
+export const deleteMemory = (id: string) =>
+  apiClient(`/coach/memories/${id}`, { method: "DELETE" });
+
 export function coachErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : "Something went wrong. Please try again.";
   switch (error.status) {

@@ -90,6 +90,7 @@ describe("LocaleProvider", () => {
   });
 
   it("localizes CoachView (3c) in Hindi", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline in test"); }));
     render(
       <LocaleProvider initialLocale="hi">
         <CoachView fallbackInput={{ sessions: [], dailyMetrics: [], profile: null, habits: [], habitLogs: [], meals: [] } as never} />

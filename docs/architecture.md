@@ -50,13 +50,19 @@ uploads are persisted as scan rows and private owner-scoped files; correction, c
 and cleanup are implemented. Provider-specific production timeouts, redaction, quotas, cost controls,
 and durable managed object storage remain future work.
 
-The Coach (`POST /api/v1/coach/insights`) is a single request, single response endpoint with no
-conversation and no persisted history. Its context is assembled by a dedicated owner-scoped
+The Coach (`POST /api/v1/coach/insights`) is a single request, single response endpoint that
+persists nothing. Its context is assembled by a dedicated owner-scoped
 `CoachContextService` from an explicit column allowlist, serialised to bounded JSON, and sent as
 separate system / question / context messages so untrusted input never joins the system instruction.
 The provider's reply is parsed and range-checked before it can reach the client. The Coach uses the
 configured text model while the scanner keeps the vision model. Its idempotency decision, quota and
 rate-limit layering, privacy boundary and safety limits are documented in [ai-coach.md](ai-coach.md).
+
+Persisted conversations (V28) reuse that machinery: `POST /api/v1/coach/conversations/{id}/messages`
+stores the user turn first (idempotency-keyed), enriches the same context JSON with the user's
+memory notes and recent turns (all still inside the fenced data block), and stores the assistant
+turn only after its payload validates — the local fallback is shown transiently and never persisted.
+Memory notes (`/api/v1/coach/memories`) are user-authored CRUD, deliberately not auto-extracted.
 
 ## Local Docker deployment
 

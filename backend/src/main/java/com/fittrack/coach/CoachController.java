@@ -4,30 +4,42 @@ import com.fittrack.ai.AiProvider;
 import com.fittrack.ai.AiProviderException;
 import com.fittrack.ai.AiUsageService;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fittrack.app.IdempotencyService;
 import com.fittrack.coach.CoachDtos.CoachInsightPayload;
 import com.fittrack.coach.CoachDtos.CoachInsightRequest;
 import com.fittrack.coach.CoachDtos.CoachInsightResponse;
+import com.fittrack.coach.CoachDtos.CreateConversationRequest;
+import com.fittrack.coach.CoachDtos.MemoryRequest;
+import com.fittrack.coach.CoachDtos.SendMessageRequest;
 import jakarta.validation.Valid;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
  * Phase 9 AI Coach.
  *
- * <p>One endpoint, one request, one response. There is no conversation, no memory and no history:
- * nothing about a Coach answer is persisted, and the response carries no user identifier, no raw
- * context and no provider payload.
+ * <p>The original endpoint is one request, one response, nothing persisted. The conversation
+ * endpoints (V28) reuse the same provider, quota and parser machinery over persisted threads and
+ * user-authored memory notes; a turn is recorded only after the provider answer validates.
  *
  * <p>Ownership is resolved exclusively from the authenticated principal. The request body has no
  * {@code user_id} field and none is read, so a caller cannot widen their own visibility by posting
@@ -56,10 +68,13 @@ public class CoachController {
     private final AiUsageService usage;
     private final IdempotencyService idempotency;
     private final com.fittrack.billing.EntitlementService entitlements;
+    private final CoachConversationService conversations;
+    private final ObjectMapper mapper;
 
     public CoachController(CoachContextService contextService, CoachPromptBuilder prompts,
             CoachInsightParser parser, AiProvider provider, AiUsageService usage,
-            IdempotencyService idempotency, com.fittrack.billing.EntitlementService entitlements) {
+            IdempotencyService idempotency, com.fittrack.billing.EntitlementService entitlements,
+            CoachConversationService conversations, ObjectMapper mapper) {
         this.contextService = contextService;
         this.prompts = prompts;
         this.parser = parser;
@@ -67,6 +82,8 @@ public class CoachController {
         this.usage = usage;
         this.idempotency = idempotency;
         this.entitlements = entitlements;
+        this.conversations = conversations;
+        this.mapper = mapper;
     }
 
     @PostMapping("/insights")
@@ -132,6 +149,157 @@ public class CoachController {
             usage.failure(attempt, e, null);
             throw e;
         }
+    }
+
+    // ------------------------------------------------------------ conversations & memory (V28)
+
+    @GetMapping("/conversations")
+    public List<Map<String, Object>> listConversations(@AuthenticationPrincipal String principal) {
+        return conversations.listConversations(owner(principal));
+    }
+
+    @PostMapping("/conversations")
+    public Map<String, Object> createConversation(
+            @RequestBody(required = false) CreateConversationRequest body,
+            @AuthenticationPrincipal String principal) {
+        return conversations.createConversation(owner(principal), body == null ? null : body.title());
+    }
+
+    @GetMapping("/conversations/{id}")
+    public Map<String, Object> getConversation(@PathVariable UUID id,
+                                               @AuthenticationPrincipal String principal) {
+        return conversations.getConversation(owner(principal), id);
+    }
+
+    @DeleteMapping("/conversations/{id}")
+    public Map<String, Object> deleteConversation(@PathVariable UUID id,
+                                                  @AuthenticationPrincipal String principal) {
+        return conversations.deleteConversation(owner(principal), id);
+    }
+
+    /**
+     * One chat turn. The user turn is persisted first (idempotency-keyed), then the provider is
+     * called with the enriched context (training facts + memory lines + recent history, all inside
+     * the fenced CONTEXT block). The assistant turn is persisted only after its payload validates;
+     * a provider failure leaves the user turn in place so the same key can resume the exchange.
+     */
+    @PostMapping("/conversations/{id}/messages")
+    public Map<String, Object> sendMessage(@PathVariable UUID id,
+                                           @Valid @RequestBody SendMessageRequest body,
+                                           @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                           @AuthenticationPrincipal String principal) {
+        UUID user = owner(principal);
+        int window = body.window();
+        if (!CoachDtos.ALLOWED_WINDOW_DAYS.contains(window)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "window_days must be 7, 30 or 90");
+        }
+        entitlements.assertCoachAllowed(user);
+
+        Map<String, Object> begin = conversations.beginExchange(user, id, body.content().trim(), key);
+        if (Boolean.TRUE.equals(begin.get("replay"))) {
+            Map<String, Object> replay = new LinkedHashMap<>();
+            replay.put("conversation_id", id);
+            replay.put("replay", true);
+            replay.put("assistant_message", begin.get("assistant_message"));
+            return replay;
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> history = (List<Map<String, Object>>) begin.get("history");
+        String contextJson = enrichedContext(user, window, history);
+        List<AiProvider.CoachMessage> messages = prompts.build(body.content().trim(), contextJson)
+                .stream()
+                .map(m -> new AiProvider.CoachMessage(m.role(), m.content()))
+                .toList();
+
+        AiUsageService.Attempt attempt;
+        try {
+            attempt = usage.start(principal, FEATURE);
+        } catch (AiUsageService.QuotaExceededException e) {
+            usage.quotaRejected(principal, FEATURE, "quota");
+            throw e;
+        }
+
+        try {
+            AiProvider.CoachAnalysis result = provider.analyzeCoachMessages(messages);
+            CoachInsightPayload payload = parser.parse(result.text());
+            usage.success(attempt, result.usage(), result.model());
+            Map<String, Object> insight = new LinkedHashMap<>();
+            insight.put("summary", payload.summary());
+            insight.put("observations", payload.observations());
+            insight.put("recommendations", payload.recommendations());
+            insight.put("next_actions", payload.nextActions());
+            insight.put("warnings", payload.warnings());
+            insight.put("model", result.model());
+            insight.put("request_id", requestId());
+            Map<String, Object> assistant = conversations.completeExchange(
+                    user, id, payload.summary(), insight, result.model(), key);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("conversation_id", id);
+            out.put("replay", false);
+            out.put("user_message", begin.get("user_message"));
+            out.put("assistant_message", assistant);
+            return out;
+        } catch (CoachInsightParser.InvalidCoachResponseException e) {
+            usage.failure(attempt, new AiProviderException("provider response failed validation", "malformed"), null);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI provider unavailable");
+        } catch (RuntimeException e) {
+            usage.failure(attempt, e, null);
+            throw e;
+        }
+    }
+
+    /**
+     * Base training context plus memory lines and recent turns. History is shed oldest-first
+     * until the enriched payload fits the ceiling, so a long thread can never silently become
+     * an unbounded cost.
+     */
+    private String enrichedContext(UUID user, int window, List<Map<String, Object>> history) {
+        try {
+            Map<String, Object> context = mapper.readValue(
+                    contextService.buildContextJson(user, window), new TypeReference<LinkedHashMap<String, Object>>() {});
+            context.put("coach_memories", conversations.memoryLines(user));
+            List<Map<String, Object>> turns = new ArrayList<>(history);
+            String json = mapper.writeValueAsString(enriched(context, turns));
+            while (json.length() > 32_000 && !turns.isEmpty()) {
+                turns.remove(0);
+                json = mapper.writeValueAsString(enriched(context, turns));
+            }
+            return json;
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("coach context enrichment failed", e);
+        }
+    }
+
+    private Map<String, Object> enriched(Map<String, Object> context, List<Map<String, Object>> turns) {
+        Map<String, Object> copy = new LinkedHashMap<>(context);
+        copy.put("conversation_history", turns);
+        return copy;
+    }
+
+    @GetMapping("/memories")
+    public List<Map<String, Object>> listMemories(@AuthenticationPrincipal String principal) {
+        return conversations.listMemories(owner(principal));
+    }
+
+    @PostMapping("/memories")
+    public Map<String, Object> createMemory(@Valid @RequestBody MemoryRequest body,
+                                            @AuthenticationPrincipal String principal) {
+        return conversations.createMemory(owner(principal), body.kind(), body.content());
+    }
+
+    @PutMapping("/memories/{id}")
+    public Map<String, Object> updateMemory(@PathVariable UUID id, @Valid @RequestBody MemoryRequest body,
+                                            @AuthenticationPrincipal String principal) {
+        return conversations.updateMemory(owner(principal), id, body.kind(), body.content());
+    }
+
+    @DeleteMapping("/memories/{id}")
+    public Map<String, Object> deleteMemory(@PathVariable UUID id,
+                                            @AuthenticationPrincipal String principal) {
+        return conversations.deleteMemory(owner(principal), id);
     }
 
     /**

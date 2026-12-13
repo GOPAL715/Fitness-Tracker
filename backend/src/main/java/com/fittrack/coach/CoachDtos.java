@@ -2,6 +2,7 @@ package com.fittrack.coach;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -9,9 +10,10 @@ import java.util.List;
 /**
  * Phase 9 Coach request and response contracts.
  *
- * <p>The Coach is a single-request, single-response endpoint. There is no conversation, no
- * memory and no history: nothing here is persisted, and the response deliberately carries no
- * user identifier, no raw context and no provider payload.
+ * <p>The single-turn Coach endpoint persists nothing and its response deliberately carries no
+ * user identifier, no raw context and no provider payload. The conversation/memory contracts
+ * below (V28) are the deliberate exception: turns are stored so a thread can be re-read, and
+ * memory lines are user-authored notes the owner can see and delete at any time.
  *
  * <p>Request validation is enforced by bean validation on {@link CoachInsightRequest}. The
  * response contract is enforced by {@link CoachInsightResponse}, which only the validated
@@ -55,6 +57,30 @@ public final class CoachDtos {
             return question == null || question.isBlank() ? null : question.trim();
         }
     }
+
+    /** Create-conversation body. Title optional; derived from the first user message when absent. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record CreateConversationRequest(@Size(max = 160) String title) {}
+
+    /**
+     * One chat turn. The content is untrusted user data, fenced in the QUESTION block exactly
+     * like the single-turn endpoint's question. Blank turns are a client error.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record SendMessageRequest(
+            @NotBlank @Size(max = 1000, message = "content must be at most 1000 characters") String content,
+            Integer windowDays) {
+
+        public int window() {
+            return windowDays == null ? DEFAULT_WINDOW_DAYS : windowDays;
+        }
+    }
+
+    /** Coach memory create/update body. Kind is re-validated in the service against the allowlist. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record MemoryRequest(
+            @Size(max = 30) String kind,
+            @NotBlank @Size(max = 300, message = "content must be at most 300 characters") String content) {}
 
     /**
      * The validated provider response.

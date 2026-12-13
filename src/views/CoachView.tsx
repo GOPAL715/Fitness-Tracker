@@ -1,13 +1,17 @@
-import { useCallback, useState } from "react";
-import { Sparkles, Loader2, AlertTriangle, RefreshCw, Lightbulb, ListChecks, ArrowRight, Info } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Sparkles, Loader2, AlertTriangle, RefreshCw, Lightbulb, ListChecks, ArrowRight, Info, Plus, Trash2 } from "lucide-react";
 import { EmptyState } from "../components/ui";
 import {
-  askCoach, coachErrorMessage, newIdempotencyKey,
+  coachErrorMessage, createConversation, createMemory, deleteConversation, deleteMemory,
+  getConversation, listConversations, listMemories, newIdempotencyKey, sendConversationMessage,
   ALLOWED_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, MAX_QUESTION_LENGTH,
-  type CoachInsight, type WindowDays,
+  COACH_MEMORY_KINDS,
+  type CoachConversation, type CoachInsight, type CoachMemory, type CoachMemoryKind,
+  type CoachStoredMessage, type WindowDays,
 } from "../lib/api/coachApi";
 import { buildLocalFallback, type LocalFallbackInput } from "../lib/coachFallback";
 import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Props = {
   /** Local aggregates used to build the fallback when the provider is unavailable. */
@@ -15,47 +19,129 @@ type Props = {
 };
 
 /**
- * The AI Coach surface.
+ * The AI Coach surface: persisted conversations (V28) over the single-turn machinery.
  *
- * <p>Single request, single response. There is no conversation to scroll through and no history,
- * because the server keeps neither: asking again is a fresh request, not a follow-up turn.
- *
- * <p>When the provider is unavailable the view can render a clearly-labelled local summary built
- * from the user's own numbers. It is never presented as AI output, and it is deterministic, so the
- * same data always produces the same text. Showing nothing at all would leave a dead screen, and
- * showing AI-styled text we did not generate would misrepresent where the words came from.
+ * <p>Each send is a real provider turn with server-assembled context (training facts, the
+ * user's own memory notes, and recent turns — all fenced as data). Only validated answers are
+ * persisted as assistant turns. When the provider is unavailable the view shows the
+ * clearly-labelled local summary instead; that fallback is transient and never written into
+ * the thread as if the AI had said it. A failed send keeps its idempotency key, so retrying
+ * the same content resumes the exchange instead of double-billing.
  */
 export default function CoachView({ fallbackInput }: Props) {
   const { t } = useLocale();
   const [question, setQuestion] = useState("");
   const [windowDays, setWindowDays] = useState<WindowDays>(DEFAULT_WINDOW_DAYS);
-  const [insight, setInsight] = useState<CoachInsight | null>(null);
+  const [conversations, setConversations] = useState<CoachConversation[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<CoachStoredMessage[]>([]);
+  const [memories, setMemories] = useState<CoachMemory[]>([]);
+  const [memoryKind, setMemoryKind] = useState<CoachMemoryKind>("fact");
+  const [memoryDraft, setMemoryDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [memoryError, setMemoryError] = useState<string | null>(null);
   const [showFallback, setShowFallback] = useState(false);
-  // One key per submitted question, so a retry of the *same* ask is a replay the server refuses
-  // rather than a second bill, while a genuinely new question gets a new key.
-  const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey());
+  const pendingKeyRef = useRef<{ content: string; key: string } | null>(null);
 
-  const ask = useCallback(async () => {
-    const trimmed = question.trim();
-    if (trimmed.length === 0 && question.length > 0) {
+  const refreshConversations = useCallback(async () => {
+    try {
+      setConversations(await listConversations());
+      setListError(null);
+    } catch {
+      setListError(t("coach.loadConversationsError"));
+    }
+  }, [t]);
+
+  const refreshMemories = useCallback(async () => {
+    try {
+      setMemories(await listMemories());
+      setMemoryError(null);
+    } catch {
+      setMemoryError(t("coach.loadMemoriesError"));
+    }
+  }, [t]);
+
+  useEffect(() => { void refreshConversations(); }, [refreshConversations]);
+  useEffect(() => { void refreshMemories(); }, [refreshMemories]);
+
+  function pendingKeyFor(content: string): string {
+    if (pendingKeyRef.current && pendingKeyRef.current.content === content) return pendingKeyRef.current.key;
+    const key = newIdempotencyKey();
+    pendingKeyRef.current = { content, key };
+    return key;
+  }
+
+  async function openConversation(id: string) {
+    setError(null);
+    setShowFallback(false);
+    try {
+      const detail = await getConversation(id);
+      setActiveId(detail.id);
+      setMessages(detail.messages);
+    } catch (e) {
+      setError(coachErrorMessage(e));
+    }
+  }
+
+  function startNewChat() {
+    setActiveId(null);
+    setMessages([]);
+    setQuestion("");
+    setError(null);
+    setShowFallback(false);
+    pendingKeyRef.current = null;
+  }
+
+  async function removeConversation(id: string) {
+    setError(null);
+    try {
+      await deleteConversation(id);
+      if (id === activeId) startNewChat();
+      await refreshConversations();
+    } catch (e) {
+      setError(coachErrorMessage(e) || t("coach.conversationDeleteError"));
+    }
+  }
+
+  async function send() {
+    if (question.length > 0 && question.trim().length === 0) {
       setError(t("coach.questionRequired"));
       return;
     }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      setError(`Keep your question under ${MAX_QUESTION_LENGTH} characters.`);
+      return;
+    }
+    const content = question.trim() || t("coach.generalReviewPrompt");
     setLoading(true);
     setError(null);
     setShowFallback(false);
     try {
-      const result = await askCoach({
-        question: trimmed.length > 0 ? trimmed : undefined,
-        windowDays,
-        idempotencyKey,
-      });
-      setInsight(result);
+      let conversationId = activeId;
+      if (!conversationId) {
+        const created = await createConversation();
+        conversationId = created.id;
+        setActiveId(conversationId);
+        setConversations((prev) => [created, ...prev]);
+      }
+      const result = await sendConversationMessage(conversationId, content, windowDays, pendingKeyFor(content));
+      if (result.replay) {
+        const detail = await getConversation(conversationId);
+        setMessages(detail.messages);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          ...(result.user_message ? [result.user_message] : []),
+          result.assistant_message,
+        ]);
+      }
+      setQuestion("");
+      pendingKeyRef.current = null;
+      void refreshConversations();
     } catch (err) {
       setError(coachErrorMessage(err));
-      setInsight(null);
       // Only the provider being unavailable is papered over. A quota refusal, a rejected request
       // or a replay each mean something specific, and silently substituting other content would
       // hide the reason the user is looking at.
@@ -64,17 +150,35 @@ export default function CoachView({ fallbackInput }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [idempotencyKey, question, windowDays, t]);
-
-  function startNewQuestion() {
-    setIdempotencyKey(newIdempotencyKey());
-    setInsight(null);
-    setError(null);
-    setShowFallback(false);
   }
 
-  const shown = showFallback ? buildLocalFallback(fallbackInput, windowDays) : insight;
+  async function addMemory() {
+    const content = memoryDraft.trim();
+    if (!content) return;
+    setMemoryError(null);
+    try {
+      const created = await createMemory(memoryKind, content);
+      setMemories((prev) => [...prev, created]);
+      setMemoryDraft("");
+    } catch (e) {
+      setMemoryError(coachErrorMessage(e) || t("coach.memorySaveError"));
+    }
+  }
 
+  async function removeMemory(id: string) {
+    setMemoryError(null);
+    try {
+      await deleteMemory(id);
+      setMemories((prev) => prev.filter((m) => m.id !== id));
+    } catch (e) {
+      setMemoryError(coachErrorMessage(e) || t("coach.memoryDeleteError"));
+    }
+  }
+
+  const kindLabel = (kind: CoachMemoryKind) =>
+    t(({ injury: "coach.kindInjury", equipment: "coach.kindEquipment", schedule: "coach.kindSchedule", goal: "coach.kindGoal", preference: "coach.kindPreference", fact: "coach.kindFact" })[kind] as TranslationKey);
+
+  const fallbackInsight = showFallback ? buildLocalFallback(fallbackInput, windowDays) : null;
 
   return (
     <div className="flex-col">
@@ -82,6 +186,77 @@ export default function CoachView({ fallbackInput }: Props) {
         <h2 className="section-title">{t("coach.title")}</h2>
         <p className="section-sub">{t("coach.subtitle")}</p>
       </div>
+
+      <div className="card form-group">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span className="stat-label">{t("coach.conversations")}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={startNewChat} disabled={loading}>
+            <Plus size={14} /> {t("coach.newChat")}
+          </button>
+        </div>
+        {listError && <div className="form-error" role="alert"><span>{listError}</span></div>}
+        {conversations.length === 0 ? (
+          <p className="stat-meta" style={{ margin: 0 }}>{t("coach.noConversations")}</p>
+        ) : (
+          <div className="flex-col" style={{ gap: 6 }}>
+            {conversations.map((c) => (
+              <div key={c.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className={`chip ${c.id === activeId ? "chip-on" : ""}`}
+                  style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                  onClick={() => void openConversation(c.id)}
+                >
+                  {c.title || t("coach.newConversation")}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`${t("coach.deleteConversation")}: ${c.title || t("coach.newConversation")}`}
+                  onClick={() => void removeConversation(c.id)}
+                >
+                  <Trash2 size={14} color="var(--danger)" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {messages.length === 0 && !loading && !showFallback && (
+        <EmptyState
+          icon={<Sparkles size={28} />}
+          title={t("coach.emptyTitle")}
+          message={t("coach.emptyMsg")}
+        />
+      )}
+
+      {messages.map((m) =>
+        m.role === "user" ? (
+          <div key={m.id} className="card form-group" style={{ margin: 0 }}>
+            <span className="stat-label">{t("coach.you")}</span>
+            <p className="reco-text" style={{ margin: "4px 0 0" }}>{m.content}</p>
+          </div>
+        ) : m.insight ? (
+          <InsightCard key={m.id} insight={m.insight} />
+        ) : (
+          <div key={m.id} className="card form-group" style={{ margin: 0 }}>
+            <p className="reco-text" style={{ margin: 0 }}>{m.content}</p>
+          </div>
+        ),
+      )}
+
+      {showFallback && fallbackInsight && (
+        <>
+          <div className="warn-note" role="status">
+            <AlertTriangle size={16} />
+            <span>
+              {t("coach.unavailableNote")}
+            </span>
+          </div>
+          <InsightCard insight={fallbackInsight} />
+        </>
+      )}
 
       <div className="card form-group">
         <label className="form-label" htmlFor="coach-question">{t("coach.questionLabel")}</label>
@@ -112,12 +287,12 @@ export default function CoachView({ fallbackInput }: Props) {
         </div>
 
         <div className="header-actions" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={startNewQuestion} disabled={loading}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={startNewChat} disabled={loading}>
             <RefreshCw size={16} /> {t("coach.clear")}
           </button>
-          <button type="button" className="btn" onClick={ask} disabled={loading}>
+          <button type="button" className="btn" onClick={() => void send()} disabled={loading}>
             {loading ? <Loader2 size={16} className="spinner" /> : <Sparkles size={16} />}
-            {loading ? t("coach.thinking") : t("coach.getInsights")}
+            {loading ? t("coach.sending") : question.trim() ? t("coach.send") : t("coach.getInsights")}
           </button>
         </div>
 
@@ -129,41 +304,62 @@ export default function CoachView({ fallbackInput }: Props) {
         )}
       </div>
 
-      {!shown && !loading && (
-        <EmptyState
-          icon={<Sparkles size={28} />}
-          title={t("coach.emptyTitle")}
-          message={t("coach.emptyMsg")}
-        />
-      )}
-
-      {showFallback && (
-        <div className="warn-note" role="status">
-          <AlertTriangle size={16} />
-          <span>
-            {t("coach.unavailableNote")}
-          </span>
-        </div>
-      )}
-
-      {shown && (
-        <article className="card form-group" aria-live="polite">
-          <p className="reco-text"><strong>{shown.summary}</strong></p>
-          <CoachSection icon={<ListChecks size={16} />} title={t("coach.observations")} items={shown.observations} />
-          <CoachSection icon={<Lightbulb size={16} />} title={t("coach.suggestions")} items={shown.recommendations} />
-          <CoachSection icon={<ArrowRight size={16} />} title={t("coach.nextSteps")} items={shown.next_actions} />
-          {shown.warnings.length > 0 && (
-            <section className="warn-note" aria-label={t("coach.safetyNotes")}>
-              <span className="reco-icon"><AlertTriangle size={16} /></span>
-              <div>
-                <strong>{t("coach.worthChecking")}</strong>
-                <ul className="reco-text">{shown.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+      <div className="card form-group">
+        <span className="stat-label">{t("coach.memoryTitle")}</span>
+        <p className="stat-meta" style={{ margin: "4px 0 10px" }}>{t("coach.memoryIntro")}</p>
+        {memoryError && (
+          <div className="form-error" role="alert" style={{ marginBottom: 10 }}>
+            <AlertTriangle size={16} />
+            <span>{memoryError}</span>
+          </div>
+        )}
+        {memories.length === 0 ? (
+          <p className="stat-meta" style={{ margin: "0 0 10px" }}>{t("coach.noMemories")}</p>
+        ) : (
+          <div className="flex-col" style={{ gap: 6, marginBottom: 10 }}>
+            {memories.map((m) => (
+              <div key={m.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <span className="badge badge-pending">{kindLabel(m.kind)}</span>
+                <span style={{ flex: 1, fontSize: 13, color: "var(--text-secondary)" }}>{m.content}</span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`${t("coach.deleteMemory")}: ${m.content}`}
+                  onClick={() => void removeMemory(m.id)}
+                >
+                  <Trash2 size={14} color="var(--danger)" />
+                </button>
               </div>
-            </section>
-          )}
-          {shown.model && <p className="stat-meta">{t("coach.generatedBy", { model: shown.model })}</p>}
-        </article>
-      )}
+            ))}
+          </div>
+        )}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <select
+            className="form-select"
+            style={{ width: "auto" }}
+            aria-label={t("coach.memoryKind")}
+            value={memoryKind}
+            onChange={(e) => setMemoryKind(e.target.value as CoachMemoryKind)}
+          >
+            {COACH_MEMORY_KINDS.map((kind) => (
+              <option key={kind} value={kind}>{kindLabel(kind)}</option>
+            ))}
+          </select>
+          <input
+            className="form-input"
+            style={{ flex: 1, minWidth: 180 }}
+            placeholder={t("coach.memoryPlaceholder")}
+            aria-label={t("coach.memoryTitle")}
+            maxLength={300}
+            value={memoryDraft}
+            onChange={(e) => setMemoryDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void addMemory(); }}
+          />
+          <button type="button" className="btn btn-secondary btn-sm" disabled={!memoryDraft.trim()} onClick={() => void addMemory()}>
+            {t("coach.addMemory")}
+          </button>
+        </div>
+      </div>
 
       <div className="info-note">
         <Info size={16} />
@@ -172,6 +368,28 @@ export default function CoachView({ fallbackInput }: Props) {
         </p>
       </div>
     </div>
+  );
+}
+
+function InsightCard({ insight }: { insight: CoachInsight }) {
+  const { t } = useLocale();
+  return (
+    <article className="card form-group" aria-live="polite" style={{ margin: 0 }}>
+      <p className="reco-text"><strong>{insight.summary}</strong></p>
+      <CoachSection icon={<ListChecks size={16} />} title={t("coach.observations")} items={insight.observations} />
+      <CoachSection icon={<Lightbulb size={16} />} title={t("coach.suggestions")} items={insight.recommendations} />
+      <CoachSection icon={<ArrowRight size={16} />} title={t("coach.nextSteps")} items={insight.next_actions} />
+      {insight.warnings.length > 0 && (
+        <section className="warn-note" aria-label={t("coach.safetyNotes")}>
+          <span className="reco-icon"><AlertTriangle size={16} /></span>
+          <div>
+            <strong>{t("coach.worthChecking")}</strong>
+            <ul className="reco-text">{insight.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+          </div>
+        </section>
+      )}
+      {insight.model && <p className="stat-meta">{t("coach.generatedBy", { model: insight.model })}</p>}
+    </article>
   );
 }
 
@@ -184,4 +402,3 @@ function CoachSection({ icon, title, items }: { icon: React.ReactNode; title: st
     </section>
   );
 }
-

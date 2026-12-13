@@ -20,7 +20,7 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | **Reminders** | Recurring reminders with quiet hours, timezones and a per-occurrence delivery ledger |
 | **Habits** | Daily habit check-ins, streaks, weekly rates, configurable reminders |
 | **Goals** | Goal tracking with progress, trend and projected completion dates |
-| **Coach** | AI coaching insights (with a labelled local fallback when no provider is configured) |
+| **Coach** | Chat-based AI coaching over persisted conversations and user-controlled memory notes, with a labelled local fallback when no provider is configured |
 | **History** | Month calendar with per-day dots and full day summaries, plus a filterable timeline |
 | **Friends** | Find training partners by exact email, friend requests, friends list, friends' workout activity with comments |
 | **Challenges** | Time-boxed goals (workouts/minutes/steps) with friend invites, participant comments and live leaderboards measured from tracked data |
@@ -234,11 +234,12 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V27:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V28:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
 billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
-user-owned custom foods, friendships and challenges, challenge and activity comments). The historical `supabase/migrations` directory is
+user-owned custom foods, friendships and challenges, challenge and activity comments,
+coach conversations and memories). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -344,8 +345,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-646 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 942 backend tests cover the API
+648 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 946 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -459,8 +460,12 @@ encrypted delivery, deep-link clicks) and activates with `npm run generate-vapid
 `FITTRACK_PUSH_ENABLED=true`; without them the config endpoint reports disabled and the UI explains why.
 
 **AI features need a server key.** Without `OPENAI_API_KEY` (or Gemini via `AI_PROVIDER=gemini`) the
-scanner returns a clear not-configured message and the Coach tab shows its labelled local fallback.
-Everything else works.
+scanner returns a clear not-configured message and the Coach shows its labelled local fallback
+(transient: never persisted into the thread as if AI had said it). Coach conversations and memory
+notes persist either way — a failed send keeps your message, and retrying with the same key
+resumes the exchange once a provider answers. Memory notes are always user-authored (injury,
+equipment, schedule, goal, preference, fact); nothing is auto-extracted from chat. Everything
+else works.
 
 **Localization is phased:** nine locales (English, Hindi, Spanish, French, German, Portuguese,
 Japanese, Korean, Chinese) cover navigation, Friends, Challenges, Habits, Goals, Reminders, Coach
