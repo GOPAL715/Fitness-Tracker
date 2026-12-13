@@ -522,6 +522,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
       {subTab === "library" && (
         <ExerciseLibraryView
           exercises={exercises}
+          sessions={sessions}
           templates={templates}
           onAddToTemplate={async (templateId, exercise) => {
             const template = templates.find((t) => t.id === templateId);

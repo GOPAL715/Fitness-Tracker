@@ -11,6 +11,51 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ExerciseLibraryView } from "../src/views/ExerciseLibraryView";
 import type { Exercise } from "../src/lib/types";
+import type { SessionWithDetail } from "../src/lib/workoutMetrics";
+import { formatDate } from "../src/lib/utils";
+
+/** A hydrated session carrying one exercise with the given sets, for history assertions. */
+function sessionWith(
+  id: string,
+  startedAt: string,
+  exerciseId: string,
+  sets: Array<{ reps: number; weight: number }>
+): SessionWithDetail {
+  return {
+    id,
+    user_id: "u1",
+    title: "Session",
+    workout_type: "Strength",
+    started_at: startedAt,
+    completed_at: startedAt,
+    duration_minutes: 30,
+    notes: null,
+    perceived_effort: 7,
+    completed: true,
+    created_at: startedAt,
+    exercises: [{
+      id: `we-${id}`,
+      workout_session_id: id,
+      exercise_id: exerciseId,
+      order_index: 0,
+      notes: null,
+      exercise: null,
+      sets: sets.map((s, i) => ({
+        id: `${id}-s${i}`,
+        workout_exercise_id: `we-${id}`,
+        set_number: i + 1,
+        reps: s.reps,
+        weight: s.weight,
+        weight_unit: "lb",
+        duration_seconds: null,
+        distance: null,
+        distance_unit: null,
+        rpe: null,
+        completed: true,
+      })),
+    }],
+  } as SessionWithDetail;
+}
 
 function exercise(overrides: Partial<Exercise> & { id: string; name: string }): Exercise {
   return {
@@ -316,6 +361,38 @@ describe("Exercise library details", () => {
     expect(region("triceps")?.getAttribute("fill-opacity")).toBe("1");
     expect(region("biceps")?.getAttribute("fill")).toBe("#2b3a4f");
     expect(region("lats")?.getAttribute("fill-opacity")).toBe("0.45");
+  });
+
+  it("shows personal history: sessions logged, last performed, best estimated 1RM", () => {
+    const target = exercise({ id: "e9", name: "Goblet Squat" });
+    const sessions = [
+      sessionWith("s1", "2026-12-01T10:00:00Z", "e9", [{ reps: 5, weight: 100 }]),
+      sessionWith("s2", "2026-12-10T10:00:00Z", "e9", [{ reps: 3, weight: 110 }]),
+      sessionWith("s3", "2026-12-11T10:00:00Z", "other-id", [{ reps: 5, weight: 999 }]),
+    ];
+    render(<ExerciseLibraryView exercises={[target]} sessions={sessions} />);
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    expect(within(modal).getByText("Your history")).toBeTruthy();
+    expect(within(modal).getByText("2 sessions logged")).toBeTruthy();
+    expect(within(modal).getByText(`Last performed ${formatDate("2026-12-10")}`)).toBeTruthy();
+    // Best across both sessions: max(100x5=116.7, 110x3=121) — the other exercise's 999 is excluded.
+    expect(within(modal).getByText("Best est. 1RM 121 lb")).toBeTruthy();
+  });
+
+  it("shows an honest empty history, and no history section without sessions data", () => {
+    const target = exercise({ id: "e9", name: "Goblet Squat" });
+    const { unmount } = render(<ExerciseLibraryView exercises={[target]} sessions={[]} />);
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    let modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+    expect(within(modal).getByText(/Not logged yet/)).toBeTruthy();
+    unmount();
+
+    render(<ExerciseLibraryView exercises={[target]} />);
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+    expect(within(modal).queryByText("Your history")).toBeNull();
   });
 
   it("adds the exercise to a chosen template and confirms inline", async () => {

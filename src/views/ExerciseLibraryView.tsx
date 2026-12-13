@@ -3,9 +3,13 @@ import { Search, Dumbbell, Info, Play, Plus } from "lucide-react";
 import { MUSCLE_GROUPS, type Exercise } from "../lib/types";
 import { EmptyState, Modal, SectionHeader } from "../components/ui";
 import { MuscleMap } from "../components/MuscleMap";
+import { bestOneRepMax, type SessionWithDetail } from "../lib/workoutMetrics";
+import { formatDate } from "../lib/utils";
 
 type Props = {
   exercises: Exercise[];
+  /** Logged sessions, used for the per-exercise history in the detail view when wired. */
+  sessions?: SessionWithDetail[];
   /** Opens the session logger pre-filled with this exercise, when the host wires it. */
   onLogExercise?: (exercise: Exercise) => void;
   /** Templates the exercise can be added to, when the host wires the action. */
@@ -40,7 +44,7 @@ const difficultyTone: Record<string, string> = {
   Advanced: "#f87171",
 };
 
-export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
+export function ExerciseLibraryView({ exercises, sessions, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [equipment, setEquipment] = useState("All");
@@ -59,6 +63,29 @@ export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAdd
     setAddTemplateError(null);
     setAddedToTemplate(null);
   }, [selected?.id]);
+
+  // Personal history for the selected exercise, derived from the hydrated sessions the
+  // host already loaded: how often it was logged, when last, and the best estimated 1RM
+  // across its completed sets (the same Epley figure the logger and PRs use).
+  const history = useMemo(() => {
+    if (!selected || !sessions) return null;
+    const containing = sessions.filter((s) =>
+      (s.exercises ?? []).some((e) => e.exercise_id === selected.id)
+    );
+    if (containing.length === 0) return { count: 0, lastDate: null as string | null, bestOrm: null as number | null };
+    const sets = containing.flatMap((s) =>
+      s.exercises.flatMap((e) => (e.exercise_id === selected.id ? e.sets : []))
+    );
+    const dates = containing
+      .map((s) => (s.started_at ?? "").slice(0, 10))
+      .filter((d) => d.length === 10)
+      .sort();
+    return {
+      count: containing.length,
+      lastDate: dates[dates.length - 1] ?? null,
+      bestOrm: bestOneRepMax(sets),
+    };
+  }, [sessions, selected]);
 
   async function addToTemplate(templateId: string, templateName: string) {
     if (!selected || !onAddToTemplate) return;
@@ -253,6 +280,23 @@ export function ExerciseLibraryView({ exercises, onLogExercise, templates, onAdd
               <div className="stat-label" style={{ marginBottom: 6 }}>Muscle map</div>
               <MuscleMap exercise={selected} />
             </div>
+
+            {history && (
+              <div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>Your history</div>
+                {history.count === 0 ? (
+                  <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
+                    Not logged yet — use “Log this exercise” to record your first session.
+                  </p>
+                ) : (
+                  <div className="workout-meta">
+                    <span>{history.count} session{history.count === 1 ? "" : "s"} logged</span>
+                    {history.lastDate && <span>Last performed {formatDate(history.lastDate)}</span>}
+                    {history.bestOrm !== null && <span>Best est. 1RM {history.bestOrm} lb</span>}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <div className="stat-label" style={{ marginBottom: 6 }}>How to perform it</div>
