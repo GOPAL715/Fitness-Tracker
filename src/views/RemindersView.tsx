@@ -3,7 +3,11 @@ import { Bell, BellOff, Plus } from "lucide-react";
 
 import { EmptyState, SectionHeader } from "../components/ui";
 import { listReminders, setReminderEnabled, type Reminder } from "../lib/api/reminderApi";
-import ReminderFormModal, { WEEK_DAYS } from "./ReminderFormModal";
+import ReminderFormModal from "./ReminderFormModal";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
+
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 /**
  * The Reminders tab: every reminder the signed-in user owns.
@@ -19,26 +23,23 @@ type State =
   | { kind: "ready"; reminders: Reminder[] }
   | { kind: "error"; message: string };
 
-function formatWhen(value: string | null | undefined): string {
-  if (!value) return "Not scheduled yet";
+function formatWhen(value: string | null | undefined, t: Translate): string {
+  if (!value) return t("reminders.notScheduledYet");
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleString();
 }
 
-function formatDays(stored: string | null | undefined, recurrence: string | null | undefined): string {
-  if (recurrence === "daily") return "Every day";
-  if (recurrence !== "weekly") return "Once";
+function formatDays(stored: string | null | undefined, recurrence: string | null | undefined, t: Translate): string {
+  if (recurrence === "daily") return t("reminders.everyDay");
+  if (recurrence !== "weekly") return t("reminders.once");
   const indices = (stored ?? "")
     .split(/[,;\s]+/)
-    .map((t) => Number(t.trim()))
+    .map((token) => Number(token.trim()))
     .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
-  if (indices.length === 0) return "No days selected";
-  if (indices.length === 7) return "Every day";
-  return indices
-    .map((i) => WEEK_DAYS.find((d) => d.index === i)?.label)
-    .filter(Boolean)
-    .join(", ");
+  if (indices.length === 0) return t("reminders.noDaysSelected");
+  if (indices.length === 7) return t("reminders.everyDay");
+  return indices.map((i) => t(`reminders.day${i}` as TranslationKey)).join(", ");
 }
 
 type Props = {
@@ -47,6 +48,7 @@ type Props = {
 };
 
 export default function RemindersView({ onOpen }: Props) {
+  const { t } = useLocale();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [editing, setEditing] = useState<Reminder | null | undefined>(undefined);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -55,9 +57,9 @@ export default function RemindersView({ onOpen }: Props) {
     try {
       setState({ kind: "ready", reminders: await listReminders() });
     } catch {
-      setState({ kind: "error", message: "Could not load your reminders. Please try again." });
+      setState({ kind: "error", message: t("reminders.loadError") });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -76,7 +78,7 @@ export default function RemindersView({ onOpen }: Props) {
   if (state.kind === "loading") {
     return (
       <div className="card">
-        <p style={{ color: "var(--text-muted)", margin: 0 }}>Loading reminders…</p>
+        <p style={{ color: "var(--text-muted)", margin: 0 }}>{t("reminders.loadingList")}</p>
       </div>
     );
   }
@@ -86,7 +88,7 @@ export default function RemindersView({ onOpen }: Props) {
       <div className="card">
         <p role="alert" style={{ color: "var(--danger)", margin: 0 }}>{state.message}</p>
         <button className="btn btn-secondary" onClick={() => void load()} style={{ marginTop: 12 }}>
-          Try again
+          {t("reminders.tryAgain")}
         </button>
       </div>
     );
@@ -96,7 +98,7 @@ export default function RemindersView({ onOpen }: Props) {
 
   return (
     <div className="flex-col">
-      <SectionHeader title="Reminders" subtitle="Scheduled nudges, and how they were last delivered" />
+      <SectionHeader title={t("reminders.listTitle")} subtitle={t("reminders.listSubtitle")} />
 
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <button
@@ -104,7 +106,7 @@ export default function RemindersView({ onOpen }: Props) {
           onClick={() => setEditing(null)}
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
         >
-          <Plus size={15} /> New reminder
+          <Plus size={15} /> {t("reminders.newReminder")}
         </button>
       </div>
 
@@ -112,8 +114,8 @@ export default function RemindersView({ onOpen }: Props) {
         <div className="card">
           <EmptyState
             icon={<Bell size={22} />}
-            title="No reminders yet"
-            message="Create one and AI FitTrack will nudge you at the time you choose."
+            title={t("reminders.emptyTitle")}
+            message={t("reminders.emptyMsg")}
           />
         </div>
       ) : (
@@ -132,20 +134,20 @@ export default function RemindersView({ onOpen }: Props) {
                     color: "var(--text-primary)", fontSize: 15, fontWeight: 700, textAlign: "left",
                   }}
                 >
-                  {reminder.title || "Untitled reminder"}
+                  {reminder.title || t("reminders.untitled")}
                 </button>
                 {reminder.message && (
                   <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: 13 }}>{reminder.message}</p>
                 )}
                 <p style={{ margin: "8px 0 0", color: "var(--text-muted)", fontSize: 13 }}>
-                  {reminder.enabled ? "Active" : "Paused"} · {formatDays(reminder.days_of_week, reminder.recurrence)}
+                  {reminder.enabled ? t("reminders.active") : t("reminders.paused")} · {formatDays(reminder.days_of_week, reminder.recurrence, t)}
                   {" · "}
                   {(reminder.scheduled_time ?? "").slice(0, 5)} {reminder.timezone ?? "UTC"}
                 </p>
                 <p style={{ margin: "4px 0 0", color: "var(--text-faint)", fontSize: 12 }}>
-                  Next: {formatWhen(reminder.next_occurrence_at)}
-                  {" · Last delivery: "}
-                  {reminder.delivery_status ?? "pending"}
+                  {t("reminders.nextLabel", { when: formatWhen(reminder.next_occurrence_at, t) })}
+                  {" · "}
+                  {t("reminders.lastDeliveryLabel", { status: reminder.delivery_status ?? "pending" })}
                 </p>
               </div>
               <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
@@ -154,14 +156,14 @@ export default function RemindersView({ onOpen }: Props) {
                   onClick={() => setEditing(reminder)}
                   disabled={busyId === reminder.id}
                 >
-                  Edit
+                  {t("common.edit")}
                 </button>
                 <button
                   className="btn btn-secondary btn-sm"
                   onClick={() => void toggle(reminder)}
                   disabled={busyId === reminder.id}
                 >
-                  {reminder.enabled ? "Pause" : "Resume"}
+                  {reminder.enabled ? t("reminders.pause") : t("reminders.resume")}
                 </button>
               </div>
             </div>

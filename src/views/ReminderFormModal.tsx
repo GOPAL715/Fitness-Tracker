@@ -6,6 +6,8 @@ import {
   createReminder, deleteReminder, rescheduleReminder, updateReminder,
   type Reminder, type ReminderWrite,
 } from "../lib/api/reminderApi";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 /**
  * Create or edit a reminder.
@@ -92,6 +94,7 @@ type Props = {
 };
 
 export default function ReminderFormModal({ reminder, onClose, onSaved, onDeleted }: Props) {
+  const { t } = useLocale();
   const editing = Boolean(reminder);
   const zones = useMemo(timezones, []);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(reminder ?? null, zones[0] ?? "UTC"));
@@ -114,12 +117,12 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
     }));
 
   function validate(): string | null {
-    if (!draft.title.trim()) return "Give the reminder a title.";
-    if (!/^\d{2}:\d{2}$/.test(draft.scheduled_time)) return "Choose a time of day.";
-    if (!draft.timezone) return "Choose a timezone.";
+    if (!draft.title.trim()) return t("reminders.titleRequired");
+    if (!/^\d{2}:\d{2}$/.test(draft.scheduled_time)) return t("reminders.timeRequired");
+    if (!draft.timezone) return t("reminders.timezoneRequired");
     // A weekly reminder with no day would silently become "every day" on the server.
     if (draft.recurrence === "weekly" && draft.days.length === 0) {
-      return "Choose at least one day for a weekly reminder.";
+      return t("reminders.weeklyDayRequired");
     }
     return null;
   }
@@ -163,7 +166,7 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
       }
       onSaved(saved);
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Could not save this reminder.");
+      setError(cause instanceof Error ? cause.message : t("reminders.saveError"));
     } finally {
       setSaving(false);
     }
@@ -177,39 +180,39 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
       await deleteReminder(reminder.id);
       onDeleted?.(reminder.id);
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Could not delete this reminder.");
+      setError(cause instanceof Error ? cause.message : t("reminders.deleteError"));
       setDeleting(false);
     }
   }
 
 
   return (
-    <Modal title={editing ? "Edit reminder" : "New reminder"} onClose={onClose}>
+    <Modal title={editing ? t("reminders.formEditTitle") : t("reminders.formNewTitle")} onClose={onClose}>
       <div className="form-group" style={{ marginBottom: 12 }}>
-        <label className="form-label" htmlFor="reminder-title">Title</label>
+        <label className="form-label" htmlFor="reminder-title">{t("common.title")}</label>
         <input
           id="reminder-title"
           className="form-input"
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
-          placeholder="Time to train"
+          placeholder={t("reminders.titlePlaceholder")}
         />
       </div>
 
       <div className="form-group" style={{ marginBottom: 12 }}>
-        <label className="form-label" htmlFor="reminder-message">Message</label>
+        <label className="form-label" htmlFor="reminder-message">{t("reminders.messageLabel")}</label>
         <input
           id="reminder-message"
           className="form-input"
           value={draft.message}
           onChange={(e) => set("message", e.target.value)}
-          placeholder="Session starts now"
+          placeholder={t("reminders.messagePlaceholder")}
         />
       </div>
 
       <div className="form-row" style={{ marginBottom: 12 }}>
         <div className="form-group">
-          <label className="form-label" htmlFor="reminder-time">Time</label>
+          <label className="form-label" htmlFor="reminder-time">{t("common.time")}</label>
           <input
             id="reminder-time"
             className="form-input"
@@ -219,7 +222,7 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
           />
         </div>
         <div className="form-group">
-          <label className="form-label" htmlFor="reminder-recurrence">Repeats</label>
+          <label className="form-label" htmlFor="reminder-recurrence">{t("reminders.repeatsLabel")}</label>
           <select
             id="reminder-recurrence"
             className="form-select"
@@ -227,14 +230,16 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
             onChange={(e) => set("recurrence", e.target.value as Recurrence)}
           >
             {RECURRENCES.map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>
+                {t(({ once: "reminders.recOnce", daily: "reminders.recDaily", weekly: "reminders.recWeekly" })[value] as TranslationKey)}
+              </option>
             ))}
           </select>
         </div>
       </div>
       {draft.recurrence === "weekly" && (
         <div className="form-group" style={{ marginBottom: 12 }}>
-          <span className="form-label">Days</span>
+          <span className="form-label">{t("reminders.daysLabel")}</span>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {WEEK_DAYS.map((day) => {
               const active = draft.days.includes(day.index);
@@ -244,10 +249,10 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
                   type="button"
                   className={active ? "btn btn-sm" : "btn btn-secondary btn-sm"}
                   aria-pressed={active}
-                  aria-label={day.label}
+                  aria-label={t(`reminders.day${day.index}` as TranslationKey)}
                   onClick={() => toggleDay(day.index)}
                 >
-                  {day.short}
+                  {t(`reminders.day${day.index}` as TranslationKey).slice(0, 1)}
                 </button>
               );
             })}
@@ -256,7 +261,7 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
       )}
 
       <div className="form-group" style={{ marginBottom: 12 }}>
-        <label className="form-label" htmlFor="reminder-timezone">Timezone</label>
+        <label className="form-label" htmlFor="reminder-timezone">{t("reminders.timezoneLabel")}</label>
         <select
           id="reminder-timezone"
           className="form-select"
@@ -273,7 +278,7 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
         </select>
         {draft.recurrence === "once" && (
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            A one-time reminder whose time has already passed today will run again tomorrow.
+            {t("reminders.onceNote")}
           </span>
         )}
       </div>
@@ -288,19 +293,19 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
             disabled={saving || deleting}
             style={{ marginRight: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            <Trash2 size={15} /> Delete
+            <Trash2 size={15} /> {t("reminders.deleteBtn")}
           </button>
         )}
         {editing && confirmDelete && (
           <span style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 13, color: "var(--danger)" }}>Delete this reminder?</span>
-            <button className="btn btn-sm" onClick={remove} disabled={deleting}>Yes, delete</button>
-            <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
+            <span style={{ fontSize: 13, color: "var(--danger)" }}>{t("reminders.deleteConfirmQ")}</span>
+            <button className="btn btn-sm" onClick={remove} disabled={deleting}>{t("reminders.yesDelete")}</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(false)}>{t("common.cancel")}</button>
           </span>
         )}
-        <button className="btn btn-secondary" onClick={onClose} disabled={saving || deleting}>Cancel</button>
+        <button className="btn btn-secondary" onClick={onClose} disabled={saving || deleting}>{t("common.cancel")}</button>
         <button className="btn" onClick={save} disabled={saving || deleting}>
-          {saving ? "Saving…" : editing ? "Save changes" : "Create reminder"}
+          {saving ? t("common.saving") : editing ? t("reminders.saveChanges") : t("reminders.createReminder")}
         </button>
       </div>
     </Modal>

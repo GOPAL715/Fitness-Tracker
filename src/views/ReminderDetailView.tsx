@@ -6,6 +6,10 @@ import {
   type DeliveryAttempt, type DeliveryHistory, type FailureCategory, type Reminder,
 } from "../lib/api/reminderApi";
 import { ApiError } from "../lib/api/apiClient";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
+
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 /**
  * One reminder, reached by tapping a push notification.
@@ -37,12 +41,17 @@ const HISTORY_PAGE = 20;
  * <p>`pending` is a claim, not a verdict: it means the scheduler reserved the occurrence and has not
  * finished recording an outcome, which is different from a failure and is worded as such.
  */
-const STATE_LABELS: Record<string, string> = {
-  delivered: "Delivered",
-  failed: "Not delivered",
-  exhausted: "Not delivered after several tries",
-  pending: "Not yet finished",
+const STATE_KEYS: Record<string, TranslationKey> = {
+  delivered: "reminders.stateDelivered",
+  failed: "reminders.stateFailed",
+  exhausted: "reminders.stateExhausted",
+  pending: "reminders.statePending",
 };
+
+function stateLabel(state: string, t: Translate): string {
+  const key = STATE_KEYS[state];
+  return key ? t(key) : t("reminders.stateUnknown");
+}
 
 /**
  * A plain sentence for each category, phrased as something the user can act on.
@@ -51,19 +60,19 @@ const STATE_LABELS: Record<string, string> = {
  * so there is nothing raw to leak into the DOM. `UNKNOWN` deliberately does not speculate about a
  * cause it was not told.
  */
-const CATEGORY_MESSAGES: Record<FailureCategory, string> = {
-  NO_SUBSCRIPTION: "Notifications are turned off for this account. Turn them on to receive reminders.",
-  INVALID_SUBSCRIPTION: "This device's subscription has expired. Turn notifications off and on again to re-register it.",
-  RATE_LIMITED: "The notification service was busy, so this was throttled. The next one is unaffected.",
-  TEMPORARY_PROVIDER_ERROR: "The notification service could not be reached. This usually clears on its own.",
-  PROVIDER_REJECTED: "The notification service declined to send this.",
-  UNKNOWN: "The reason was not recorded for this attempt.",
+const CATEGORY_KEYS: Record<FailureCategory, TranslationKey> = {
+  NO_SUBSCRIPTION: "reminders.catNoSubscription",
+  INVALID_SUBSCRIPTION: "reminders.catInvalidSubscription",
+  RATE_LIMITED: "reminders.catRateLimited",
+  TEMPORARY_PROVIDER_ERROR: "reminders.catTemporaryProviderError",
+  PROVIDER_REJECTED: "reminders.catProviderRejected",
+  UNKNOWN: "reminders.catUnknown",
 };
 
-function describeAttempt(attempt: DeliveryAttempt): string {
-  const state = STATE_LABELS[attempt.state] ?? "Status not recognised";
+function describeAttempt(attempt: DeliveryAttempt, t: Translate): string {
+  const state = stateLabel(attempt.state, t);
   if (attempt.state === "delivered") return state;
-  return `${state} - ${CATEGORY_MESSAGES[attempt.failureCategory] ?? CATEGORY_MESSAGES.UNKNOWN}`;
+  return `${state} - ${t(CATEGORY_KEYS[attempt.failureCategory] ?? CATEGORY_KEYS.UNKNOWN)}`;
 }
 
 function formatInstant(value: string | null | undefined): string {
@@ -73,16 +82,17 @@ function formatInstant(value: string | null | undefined): string {
   return parsed.toLocaleString();
 }
 
-function formatSchedule(reminder: Reminder): string {
+function formatSchedule(reminder: Reminder, t: Translate): string {
   const time = reminder.scheduled_time ?? "";
-  if (!time) return "No time set";
+  if (!time) return t("reminders.noTimeSet");
   const days = (reminder.days_of_week ?? "").split(/[,;\s]+/).filter(Boolean);
-  return days.length > 0 ? `${time} on ${days.join(", ")}` : time;
+  return days.length > 0 ? t("reminders.onDays", { time, days: days.join(", ") }) : time;
 }
 
 type Props = { id: string; onBack: () => void; onEdit?: (reminder: Reminder) => void };
 
 export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
+  const { t } = useLocale();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [history, setHistory] = useState<HistoryState>({ kind: "loading" });
   const [busy, setBusy] = useState<"toggle" | "reschedule" | null>(null);
@@ -118,9 +128,9 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
       // that another user's reminder exists.
       if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
       else if (error instanceof ApiError && error.status === 401) setState({ kind: "unauthenticated" });
-      else setState({ kind: "error", message: "Could not load this reminder. Please try again." });
+      else setState({ kind: "error", message: t("reminders.detailLoadError") });
     }
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
     let active = true;
@@ -138,10 +148,10 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
         if (!active) return;
         if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
         else if (error instanceof ApiError && error.status === 401) setState({ kind: "unauthenticated" });
-        else setState({ kind: "error", message: "Could not load this reminder. Please try again." });
+        else setState({ kind: "error", message: t("reminders.detailLoadError") });
       });
     return () => { active = false; };
-  }, [id]);
+  }, [id, t]);
 
   async function toggleEnabled(reminder: Reminder) {
     setBusy("toggle");
@@ -150,7 +160,7 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
       await setReminderEnabled(reminder.id, !reminder.enabled);
       await reload();
     } catch {
-      setActionError("Could not change whether this reminder is active.");
+      setActionError(t("reminders.toggleError"));
     } finally {
       setBusy(null);
     }
@@ -163,7 +173,7 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
       await rescheduleReminder(id);
       await reload();
     } catch {
-      setActionError("Could not recompute the next reminder time.");
+      setActionError(t("reminders.rescheduleError"));
     } finally {
       setBusy(null);
     }
@@ -176,25 +186,25 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
         onClick={onBack}
         style={{ display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 16 }}
       >
-        <ArrowLeft size={15} /> Back to AI FitTrack
+        <ArrowLeft size={15} /> {t("reminders.detailBack")}
       </button>
 
-      {state.kind === "loading" && <p style={{ color: "var(--text-muted)" }}>Loading reminder…</p>}
+      {state.kind === "loading" && <p style={{ color: "var(--text-muted)" }}>{t("reminders.detailLoading")}</p>}
 
       {state.kind === "missing" && (
         <div role="status">
-          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--text-primary)" }}>Reminder not found</h2>
+          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--text-primary)" }}>{t("reminders.notFoundTitle")}</h2>
           <p style={{ color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>
-            This reminder no longer exists, or it belongs to another account.
+            {t("reminders.notFoundMsg")}
           </p>
         </div>
       )}
 
       {state.kind === "unauthenticated" && (
         <div role="status">
-          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--text-primary)" }}>Sign in again</h2>
+          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--text-primary)" }}>{t("reminders.signInAgainTitle")}</h2>
           <p style={{ color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>
-            Your session has expired. Sign in and open this reminder again.
+            {t("reminders.signInAgainMsg")}
           </p>
         </div>
       )}
@@ -231,21 +241,22 @@ function Detail({
   onReschedule: () => void;
   onLoadMore: () => void;
 }) {
+  const { t } = useLocale();
   const next = formatInstant(reminder.next_occurrence_at);
   // The summary row is a single current value, so it is worded as a state rather than a cause. The
   // per-occurrence reasons live in the history below, where each one has its own occurrence to
   // belong to - this row cannot tell which occurrence it is describing.
   const lastDelivery = reminder.delivery_status
-    ? (STATE_LABELS[reminder.delivery_status] ?? reminder.delivery_status)
-    : "No delivery attempted yet";
+    ? (STATE_KEYS[reminder.delivery_status] ? stateLabel(reminder.delivery_status, t) : reminder.delivery_status)
+    : t("reminders.noDeliveryYet");
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
         <Bell size={18} color={reminder.enabled ? "var(--success)" : "var(--text-muted)"} />
-        <h2 style={{ margin: 0, fontSize: 17, color: "var(--text-primary)" }}>{reminder.title || "Reminder"}</h2>
+        <h2 style={{ margin: 0, fontSize: 17, color: "var(--text-primary)" }}>{reminder.title || t("reminders.defaultTitle")}</h2>
       </div>
       <p style={{ color: "var(--text-muted)", margin: "0 0 4px", fontSize: 13 }}>
-        {reminder.enabled ? "Active" : "Paused"}
+        {reminder.enabled ? t("reminders.active") : t("reminders.paused")}
         {reminder.type ? ` · ${reminder.type}` : ""}
       </p>
       {reminder.message && (
@@ -253,11 +264,11 @@ function Detail({
       )}
 
       <dl style={{ display: "grid", gap: 12, margin: 0 }}>
-        <Row icon={<CalendarClock size={15} />} label="Schedule" value={formatSchedule(reminder)} />
-        <Row icon={<Repeat size={15} />} label="Repeats" value={reminder.recurrence ?? "daily"} />
-        <Row icon={<Globe size={15} />} label="Timezone" value={reminder.timezone ?? "UTC"} />
-        <Row icon={<CalendarClock size={15} />} label="Next reminder" value={next || "Not scheduled"} />
-        <Row icon={<Bell size={15} />} label="Last delivery" value={lastDelivery} />
+        <Row icon={<CalendarClock size={15} />} label={t("reminders.scheduleLabel")} value={formatSchedule(reminder, t)} />
+        <Row icon={<Repeat size={15} />} label={t("reminders.repeatsLabel")} value={reminder.recurrence ?? "daily"} />
+        <Row icon={<Globe size={15} />} label={t("reminders.timezoneLabel")} value={reminder.timezone ?? "UTC"} />
+        <Row icon={<CalendarClock size={15} />} label={t("reminders.nextReminderLabel")} value={next || t("reminders.notScheduled")} />
+        <Row icon={<Bell size={15} />} label={t("reminders.lastDeliveryRow")} value={lastDelivery} />
       </dl>
 
       <DeliveryHistoryPanel history={history} onLoadMore={onLoadMore} />
@@ -270,14 +281,14 @@ function Detail({
         {onEdit && (
           <button className="btn btn-secondary btn-sm" onClick={onEdit} disabled={busy !== null}
             style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Pencil size={14} /> Edit
+            <Pencil size={14} /> {t("common.edit")}
           </button>
         )}
         <button className="btn btn-secondary btn-sm" onClick={onToggle} disabled={busy !== null}>
-          {reminder.enabled ? "Pause reminder" : "Resume reminder"}
+          {reminder.enabled ? t("reminders.pauseBtn") : t("reminders.resumeBtn")}
         </button>
         <button className="btn btn-secondary btn-sm" onClick={onReschedule} disabled={busy !== null}>
-          {busy === "reschedule" ? "Recomputing…" : "Recompute next time"}
+          {busy === "reschedule" ? t("reminders.recomputing") : t("reminders.recomputeBtn")}
         </button>
       </div>
     </div>
@@ -295,25 +306,26 @@ function DeliveryHistoryPanel({ history, onLoadMore }: {
   history: HistoryState;
   onLoadMore: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <section aria-labelledby="delivery-history-heading" style={{ marginTop: 22 }}>
       <h3 id="delivery-history-heading" style={{ margin: "0 0 8px", fontSize: 14, color: "var(--text-primary)" }}>
-        Delivery history
+        {t("reminders.historyTitle")}
       </h3>
 
       {history.kind === "loading" && (
-        <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Loading delivery history…</p>
+        <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>{t("reminders.historyLoading")}</p>
       )}
 
       {history.kind === "error" && (
         <p role="status" style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
-          Delivery history could not be loaded.
+          {t("reminders.historyError")}
         </p>
       )}
 
       {history.kind === "ready" && history.history.attempts.length === 0 && (
         <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
-          This reminder has not been due yet, so there is nothing to show.
+          {t("reminders.historyEmpty")}
         </p>
       )}
 
@@ -329,11 +341,11 @@ function DeliveryHistoryPanel({ history, onLoadMore }: {
                 }}
               >
                 <div style={{ color: "var(--text-body)", fontSize: 13 }}>
-                  {formatInstant(attempt.occurrenceAt) || "Unknown time"}
+                  {formatInstant(attempt.occurrenceAt) || t("reminders.unknownTime")}
                 </div>
                 <div style={{ color: "var(--text-muted)", fontSize: 12 }}>
-                  {describeAttempt(attempt)}
-                  {attempt.attempts > 1 ? ` (${attempt.attempts} tries)` : ""}
+                  {describeAttempt(attempt, t)}
+                  {attempt.attempts > 1 ? ` ${t("reminders.tries", { count: attempt.attempts })}` : ""}
                 </div>
               </li>
             ))}
@@ -345,7 +357,7 @@ function DeliveryHistoryPanel({ history, onLoadMore }: {
               onClick={onLoadMore}
               style={{ marginTop: 10 }}
             >
-              Load more
+              {t("reminders.loadMore")}
             </button>
           )}
         </>

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import RemindersView from "../src/views/RemindersView";
+import { LocaleProvider } from "../src/lib/i18n";
 import ReminderFormModal, { WEEK_DAYS, parseDays } from "../src/views/ReminderFormModal";
 import { ApiError } from "../src/lib/api/apiClient";
 import {
@@ -58,6 +59,20 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+describe("RemindersView localization (3b part 2)", () => {
+  it("renders the list in Hindi under LocaleProvider, weekday names included", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <RemindersView onOpen={() => undefined} />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "अनुस्मारक" })).toBeTruthy();
+    // Weekly reminder on Mon/Wed (indices 1,3) renders Hindi weekday names.
+    expect(await screen.findByText(/सोमवार, बुधवार/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /नया अनुस्मारक/ })).toBeTruthy();
+  });
+});
 
 describe("reminders list", () => {
   it("shows a loading state, then the reminders", async () => {
