@@ -14,9 +14,9 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | View | Purpose |
 | --- | --- |
 | **Today** | Daily readiness, recommended action, vitals, nutrition and habit snapshot |
-| **Workouts** | Weekly plan, set-level logging, templates, exercise library, session history |
+| **Workouts** | Weekly plan, set-level logging with rest timer, plate calculator and last-performance progression suggestions, GPS outdoor recording (run/walk/cycle/hike) with route history, templates, 39-exercise library, session history |
 | **Progress** | Readiness/sleep/step/HRV trends, training volume, muscle balance, PRs, body measurements, goal progress, opt-in weekly leaderboard |
-| **Nutrition** | Macro rings, manual meal composition (incl. barcode lookup), AI photo scanner, macro breakdown, weekly summary |
+| **Nutrition** | Macro rings, manual meal composition (incl. barcode lookup and voice search), AI photo scanner, intermittent-fasting timer and history, macro breakdown, weekly summary |
 | **Reminders** | Recurring reminders with quiet hours, timezones and a per-occurrence delivery ledger |
 | **Habits** | Daily habit check-ins, streaks, weekly rates, configurable reminders |
 | **Goals** | Goal tracking with progress, trend and projected completion dates |
@@ -234,12 +234,13 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V29:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V32:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
 billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
 user-owned custom foods, friendships and challenges, challenge and activity comments,
-coach conversations, memories and proposals). The historical `supabase/migrations` directory is
+coach conversations, memories and proposals, fasting periods, GPS activity tracks, and the
+second exercise batch). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -345,8 +346,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-657 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 950 backend tests cover the API
+681 frontend tests (Vitest + Testing Library, 57 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 954 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -441,9 +442,13 @@ troubleshooting, incident response and rollback.
 `GET /api/v1/health/integrations`, so what a person sees and what the backend accepts cannot drift.
 Fitbit OAuth connect + 7-day activity/sleep sync is implemented and activates with
 `FITBIT_CLIENT_ID/SECRET`. Android Health Connect's server ingest (steps, active calories, weight,
-body fat) is ready, but the phone-side companion app is a separate project. Apple Health needs a native
-iOS app, and Garmin's API is partner-approved only — all three are described honestly in the Profile
-screen instead of being faked. See `docs/account-and-integrations.md`.
+body fat) is ready, but the phone-side companion app is a separate project. For Apple Health there
+is a browser-side path that needs no native app: export from the Health app, unzip, and import
+`export.xml` in Profile — it is parsed locally and aggregated into daily metrics (steps, sleep,
+resting HR, HRV, active energy, workout minutes). Garmin's API is partner-approved only. GPS
+outdoor recording (run/walk/cycle/hike) runs in the browser via geolocation with the server
+recomputing distance from the track points; there is still no watch app or native passive sync.
+See `docs/account-and-integrations.md`.
 
 **Offline: shell cached, mutations queued, data online.** The service worker caches the app shell so
 AI FitTrack opens without a connection, and deliberately never caches private health data. Workout

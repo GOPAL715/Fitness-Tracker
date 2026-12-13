@@ -67,9 +67,10 @@ class BackupRestoreAcceptanceTest extends AbstractAcceptanceTest {
         // V27 adds activity_comments for comments on friends' completed workouts.
         // V28 adds coach_conversations, coach_messages and coach_memories.
         // V29 adds the proposal lifecycle columns on coach_messages.
+        // V30 adds fasting_periods. V31 adds activity_tracks. V32 adds 16 exercises.
         assertThat(applied).extracting(row -> String.valueOf(row.get("version")))
         .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-                "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29");
+                "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32");
     }
 
     /**
