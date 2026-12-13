@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { LocaleProvider, useLocale } from "../src/lib/i18n";
+import HabitsView from "../src/views/HabitsView";
 import {
   detectLocale, isLocale, translate, SUPPORTED_LOCALES, TRANSLATIONS, LOCALE_STORAGE_KEY,
 } from "../src/lib/locales";
@@ -77,5 +78,16 @@ describe("LocaleProvider", () => {
   it("defaults to English without a provider (existing tests render bare views)", () => {
     render(<Probe />);
     expect(screen.getByText("en:Friends")).toBeTruthy();
+  });
+
+  it("localizes HabitsView (3b) in Hindi", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <HabitsView habits={[]} logs={[]} reminders={[]} onRefresh={() => undefined} />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "आदतें" })).toBeTruthy();
+    expect(screen.getByText(/छोटी रोज़ की क्रियाएँ/)).toBeTruthy();
+    expect(screen.getByText(/अभी कोई आदत नहीं/)).toBeTruthy();
   });
 });

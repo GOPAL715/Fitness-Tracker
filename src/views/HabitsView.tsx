@@ -9,6 +9,8 @@ import { EmptyState, Modal, ProgressRing, SectionHeader, UndoBanner } from "../c
 import { useUndoDelete } from "../lib/useUndoDelete";
 import { habitStreak, habitWeeklyRate } from "../lib/workoutMetrics";
 import { todayISO, dateOffset, DAY_LABELS_MON } from "../lib/utils";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Props = {
   habits: Habit[];
@@ -35,6 +37,8 @@ function HabitIcon({ name, color }: { name: string; color: string }) {
 }
 
 export default function HabitsView({ habits, logs, reminders, onRefresh }: Props) {
+  const { t } = useLocale();
+  const dayMon = (indexMon0: number) => t(`habits.dayMon${indexMon0}` as TranslationKey);
   const [openNew, setOpenNew] = useState(false);
   const [openReminder, setOpenReminder] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,19 +105,19 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
     // reads the current logs, so a stale list produces a duplicate request rather than a wrong
     // state, and the server-side unique constraint is what actually prevents a second row.
     if (existing) {
-      await runMutation(habit.id, "That check-in could not be removed. Please try again.", () =>
+      await runMutation(habit.id, t("habits.checkInRemoveError"), () =>
         apiData.from("habit_logs").delete().eq("id", existing.id),
       );
       return;
     }
-    await runMutation(habit.id, "That check-in could not be saved. Please try again.", () =>
+    await runMutation(habit.id, t("habits.checkInSaveError"), () =>
       apiData.from("habit_logs").insert({ habit_id: habit.id, log_date: date, completed: true }),
     );
   }
 
   async function createHabit() {
     if (!form.name.trim()) {
-      setError("Give the habit a name.");
+      setError(t("habits.nameRequired"));
       return;
     }
     setSaving(true);
@@ -127,14 +131,14 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
       });
 
       if (insertError) {
-        setError("That habit could not be saved. Please try again.");
+        setError(t("habits.saveError"));
         return;
       }
       setForm({ name: "", icon: "check", color: "#38bdf8", target_per_week: 7 });
       setOpenNew(false);
       onRefresh();
     } catch {
-      setError("That habit could not be saved. Please try again.");
+      setError(t("habits.saveError"));
     } finally {
       // finally, so a thrown request can never leave the button stuck on "Saving".
       setSaving(false);
@@ -143,11 +147,11 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
 
   async function createReminder() {
     if (!reminderForm.title.trim()) {
-      setError("Give the reminder a title.");
+      setError(t("habits.reminderTitleRequired"));
       return;
     }
     if (reminderForm.days.length === 0) {
-      setError("Choose at least one day for the reminder.");
+      setError(t("habits.reminderDaysRequired"));
       return;
     }
     setSaving(true);
@@ -165,14 +169,14 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
       });
 
       if (insertError) {
-        setError("That reminder could not be saved. Please try again.");
+        setError(t("habits.reminderSaveError"));
         return;
       }
       setReminderForm({ ...reminderForm, title: "", message: "" });
       setOpenReminder(false);
       onRefresh();
     } catch {
-      setError("That reminder could not be saved. Please try again.");
+      setError(t("habits.reminderSaveError"));
     } finally {
       // finally, so a thrown request can never leave the button stuck on "Saving".
       setSaving(false);
@@ -180,13 +184,13 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
   }
 
   async function toggleReminder(r: Reminder) {
-    await runMutation(r.id, "That reminder could not be updated. Please try again.", () =>
+    await runMutation(r.id, t("habits.reminderUpdateError"), () =>
       apiData.from("reminders").update({ enabled: !r.enabled }).eq("id", r.id),
     );
   }
 
   async function deleteReminder(id: string) {
-    await runMutation(id, "That reminder could not be removed. Please try again.", () =>
+    await runMutation(id, t("habits.reminderRemoveError"), () =>
       apiData.from("reminders").delete().eq("id", id),
     );
   }
@@ -195,17 +199,17 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
     // The dialog is only closed once the delete is known to have succeeded, so a failure leaves
     // the confirmation on screen with the error beside it rather than quietly discarding it.
     const habitLogs = logs.filter((l) => l.habit_id === h.id);
-    const removed = await runMutation(h.id, "That habit could not be removed. Please try again.", () =>
+    const removed = await runMutation(h.id, t("habits.removeError"), () =>
       apiData.from("habits").delete().eq("id", h.id),
     );
     if (removed) {
       setConfirmDelete(null);
-      offerUndo(`Deleted habit ${h.name}`, async () => {
+      offerUndo(t("habits.deletedHabit", { name: h.name }), async () => {
         const { data, error: restoreError } = await apiData.from("habits").insert({
           name: h.name, icon: h.icon, color: h.color, target_per_week: h.target_per_week,
         }).select("id").maybeSingle();
         if (restoreError || !data?.id) {
-          setError("That habit could not be restored.");
+          setError(t("habits.restoreError"));
           return;
         }
         for (const log of habitLogs) {
@@ -219,9 +223,9 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title="Habits" subtitle="Small daily actions that compound into results" />
+        <SectionHeader title={t("habits.title")} subtitle={t("habits.subtitle")} />
         <button className="btn" onClick={() => { setError(null); setOpenNew(true); }}>
-          <Plus size={16} /> New habit
+          <Plus size={16} /> {t("habits.newHabit")}
         </button>
       </div>
 
@@ -229,11 +233,11 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
         <div className="card">
           <EmptyState
             icon={<Repeat size={28} color="var(--text-faint)" />}
-            title="No habits yet"
-            message="Add habits like drinking water, hitting your step goal or sleeping 7+ hours."
+            title={t("habits.emptyTitle")}
+            message={t("habits.emptyMsg")}
             action={
               <button className="btn btn-sm" onClick={() => setOpenNew(true)}>
-                <Plus size={14} /> Add your first habit
+                <Plus size={14} /> {t("habits.addFirst")}
               </button>
             }
           />
@@ -250,13 +254,15 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                   stroke={11}
                   color="var(--success)"
                   label={`${completedToday}/${habits.length}`}
-                  sublabel="TODAY"
+                  sublabel={t("habits.today")}
                 />
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
-                    {completedToday === habits.length ? "Every habit done today" : `${habits.length - completedToday} habit${habits.length - completedToday === 1 ? "" : "s"} left today`}
+                    {completedToday === habits.length
+                      ? t("habits.allDoneToday")
+                      : t(habits.length - completedToday === 1 ? "habits.leftTodayOne" : "habits.leftToday", { count: habits.length - completedToday })}
                   </div>
-                  <span className="stat-meta">Consistency beats intensity</span>
+                  <span className="stat-meta">{t("habits.consistencyNote")}</span>
                 </div>
               </div>
               <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
@@ -264,11 +270,11 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                   <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                     {Math.max(0, ...habits.map((h) => habitStreak(h.id, logs)))}
                   </div>
-                  <span className="stat-meta">current streak</span>
+                  <span className="stat-meta">{t("habits.currentStreak")}</span>
                 </div>
                 <div>
                   <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>{habits.length}</div>
-                  <span className="stat-meta">habits tracked</span>
+                  <span className="stat-meta">{t("habits.habitsTracked")}</span>
                 </div>
               </div>
             </div>
@@ -290,16 +296,16 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{h.name}</div>
                       <div className="workout-meta">
-                        <span>{doneCount}/{h.target_per_week} this week</span>
+                        <span>{t("habits.thisWeek", { done: doneCount, target: h.target_per_week })}</span>
                         {streak > 0 && (
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--warning)", fontWeight: 600 }}>
-                            <Flame size={13} /> {streak} day streak
+                            <Flame size={13} /> {t("habits.dayStreak", { count: streak })}
                           </span>
                         )}
-                        <span>{rate}% of target</span>
+                        <span>{t("habits.percentOfTarget", { rate })}</span>
                       </div>
                     </div>
-                    <button className="icon-btn" onClick={() => setConfirmDelete(h)} aria-label={`Delete ${h.name}`}>
+                    <button className="icon-btn" onClick={() => setConfirmDelete(h)} aria-label={t("habits.deleteHabitAria", { name: h.name })}>
                       <Trash2 size={15} color="var(--danger)" />
                     </button>
                   </div>
@@ -315,10 +321,10 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                           style={done ? { background: `color-mix(in srgb, ${h.color} 18%, transparent)`, borderColor: h.color } : undefined}
                           onClick={() => toggle(h, d)}
                           disabled={busyId === h.id}
-                          aria-label={`${h.name} on ${d}`}
+                          aria-label={t("habits.habitOnDayAria", { name: h.name, date: d })}
                           aria-pressed={done}
                         >
-                          <span>{DAY_LABELS_MON[(new Date(d + "T00:00:00").getDay() + 6) % 7].slice(0, 1)}</span>
+                          <span>{dayMon((new Date(d + "T00:00:00").getDay() + 6) % 7).slice(0, 1)}</span>
                           {done && <Check size={13} color={h.color} />}
                         </button>
                       );
@@ -336,10 +342,10 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Bell size={18} color="var(--accent)" />
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Reminders</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("habits.remindersTitle")}</h3>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={() => { setError(null); setOpenReminder(true); }}>
-            <Plus size={14} /> Add reminder
+            <Plus size={14} /> {t("habits.addReminder")}
           </button>
         </div>
 
@@ -347,8 +353,8 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
           <div className="card">
             <EmptyState
               icon={<Bell size={28} color="var(--text-faint)" />}
-              title="No reminders set"
-              message="Schedule nudges for workouts, water, meals and sleep with quiet hours respected."
+              title={t("habits.noRemindersTitle")}
+              message={t("habits.noRemindersMsg")}
             />
           </div>
         ) : (
@@ -363,16 +369,16 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                   <div className="workout-meta">
                     <span>{r.type.replace("_", " ")}</span>
                     <span>{r.scheduled_time.slice(0, 5)}</span>
-                    <span>{r.days_of_week.length === 7 ? "Every day" : r.days_of_week.map((d) => DAY_LABELS_MON[d]).join(", ")}</span>
-                    {r.quiet_hours_start && <span>Quiet {r.quiet_hours_start.slice(0, 5)}–{r.quiet_hours_end?.slice(0, 5)}</span>}
-                    <span className={`badge ${r.enabled ? "badge-done" : "badge-pending"}`}>{r.enabled ? "On" : "Off"}</span>
+                    <span>{r.days_of_week.length === 7 ? t("habits.everyDay") : r.days_of_week.map((d) => dayMon(d)).join(", ")}</span>
+                    {r.quiet_hours_start && <span>{t("habits.quietHours", { start: r.quiet_hours_start.slice(0, 5), end: r.quiet_hours_end?.slice(0, 5) ?? "" })}</span>}
+                    <span className={`badge ${r.enabled ? "badge-done" : "badge-pending"}`}>{r.enabled ? t("habits.on") : t("habits.off")}</span>
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="btn btn-secondary btn-sm" onClick={() => toggleReminder(r)} disabled={busyId === r.id}>
-                    {r.enabled ? "Disable" : "Enable"}
+                    {r.enabled ? t("habits.disable") : t("habits.enable")}
                   </button>
-                  <button className="btn btn-secondary btn-sm" onClick={() => deleteReminder(r.id)} disabled={busyId === r.id} aria-label="Delete reminder">
+                  <button className="btn btn-secondary btn-sm" onClick={() => deleteReminder(r.id)} disabled={busyId === r.id} aria-label={t("habits.deleteReminderAria")}>
                     <Trash2 size={14} color="var(--danger)" />
                   </button>
                 </div>
@@ -395,12 +401,12 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
 
 
       {openNew && (
-        <Modal title="New habit" onClose={() => setOpenNew(false)}>
+        <Modal title={t("habits.newHabit")} onClose={() => setOpenNew(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div>
-              <div className="stat-label" style={{ marginBottom: 8 }}>Quick presets</div>
+              <div className="stat-label" style={{ marginBottom: 8 }}>{t("habits.quickPresets")}</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {HABIT_PRESETS.map((p) => (
                   <button
@@ -415,54 +421,54 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
             </div>
 
             <div className="form-group">
-              <label className="form-label">Habit name</label>
-              <input className="form-input" placeholder="e.g. Walk after dinner" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <label className="form-label">{t("habits.habitNameLabel")}</label>
+              <input className="form-input" placeholder={t("habits.habitNamePlaceholder")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Target days per week</label>
+                <label className="form-label">{t("habits.targetDaysLabel")}</label>
                 <input className="form-input" type="number" min={1} max={7} value={form.target_per_week} onChange={(e) => setForm({ ...form, target_per_week: Number(e.target.value) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Colour</label>
+                <label className="form-label">{t("habits.colourLabel")}</label>
                 <input className="form-input" type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} style={{ height: 42, padding: 4 }} />
               </div>
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setOpenNew(false)}>Cancel</button>
-              <button className="btn" onClick={createHabit} disabled={saving}>{saving ? "Saving…" : "Save habit"}</button>
+              <button className="btn btn-secondary" onClick={() => setOpenNew(false)}>{t("common.cancel")}</button>
+              <button className="btn" onClick={createHabit} disabled={saving}>{saving ? t("common.saving") : t("habits.saveHabit")}</button>
             </div>
           </div>
         </Modal>
       )}
 
       {openReminder && (
-        <Modal title="New reminder" onClose={() => setOpenReminder(false)}>
+        <Modal title={t("habits.newReminder")} onClose={() => setOpenReminder(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Type</label>
+                <label className="form-label">{t("habits.typeLabel")}</label>
                 <select className="form-select" value={reminderForm.type} onChange={(e) => setReminderForm({ ...reminderForm, type: e.target.value })}>
                   {REMINDER_TYPES.map((t) => <option key={t} value={t}>{t.replace("_", " ")}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Time</label>
+                <label className="form-label">{t("common.time")}</label>
                 <input className="form-input" type="time" value={reminderForm.scheduled_time} onChange={(e) => setReminderForm({ ...reminderForm, scheduled_time: e.target.value })} />
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Title</label>
-              <input className="form-input" placeholder="e.g. Time to train" value={reminderForm.title} onChange={(e) => setReminderForm({ ...reminderForm, title: e.target.value })} />
+              <label className="form-label">{t("common.title")}</label>
+              <input className="form-input" placeholder={t("habits.titlePlaceholder")} value={reminderForm.title} onChange={(e) => setReminderForm({ ...reminderForm, title: e.target.value })} />
             </div>
 
             <div>
-              <div className="stat-label" style={{ marginBottom: 8 }}>Days</div>
+              <div className="stat-label" style={{ marginBottom: 8 }}>{t("habits.daysLabel")}</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {DAY_LABELS_MON.map((d, i) => {
                   const on = reminderForm.days.includes(i);
@@ -477,7 +483,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                         })
                       }
                     >
-                      {d}
+                      {dayMon(i)}
                     </button>
                   );
                 })}
@@ -486,37 +492,37 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Quiet hours start</label>
+                <label className="form-label">{t("habits.quietStart")}</label>
                 <input className="form-input" type="time" value={reminderForm.quiet_hours_start} onChange={(e) => setReminderForm({ ...reminderForm, quiet_hours_start: e.target.value })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Quiet hours end</label>
+                <label className="form-label">{t("habits.quietEnd")}</label>
                 <input className="form-input" type="time" value={reminderForm.quiet_hours_end} onChange={(e) => setReminderForm({ ...reminderForm, quiet_hours_end: e.target.value })} />
               </div>
             </div>
 
             <p className="estimate-note">
-              Reminders are stored with your preferences now. Browser and push notifications can be layered on top later.
+              {t("habits.reminderNote")}
             </p>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setOpenReminder(false)}>Cancel</button>
-              <button className="btn" onClick={createReminder} disabled={saving}>{saving ? "Saving…" : "Save reminder"}</button>
+              <button className="btn btn-secondary" onClick={() => setOpenReminder(false)}>{t("common.cancel")}</button>
+              <button className="btn" onClick={createReminder} disabled={saving}>{saving ? t("common.saving") : t("habits.saveReminder")}</button>
             </div>
           </div>
         </Modal>
       )}
 
       {confirmDelete && (
-        <Modal title="Delete habit?" onClose={() => setConfirmDelete(null)}>
+        <Modal title={t("habits.deleteTitle")} onClose={() => setConfirmDelete(null)}>
           <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-            &ldquo;{confirmDelete.name}&rdquo; and its check-in history will be removed.
+            {t("habits.deleteMsg", { name: confirmDelete.name })}
           </p>
           {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 20 }}>
-            <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>Keep it</button>
+            <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>{t("common.keepIt")}</button>
             <button className="btn btn-danger" onClick={() => deleteHabit(confirmDelete)} disabled={busyId === confirmDelete.id}>
-              {busyId === confirmDelete.id ? "Deleting..." : "Delete habit"}
+              {busyId === confirmDelete.id ? t("habits.deleting") : t("habits.deleteHabitBtn")}
             </button>
           </div>
         </Modal>

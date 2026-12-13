@@ -5,6 +5,8 @@ import { GOAL_TYPES, type Goal } from "../lib/types";
 import { EmptyState, Modal, ProgressRing, SectionHeader, UndoBanner } from "../components/ui";
 import { useUndoDelete } from "../lib/useUndoDelete";
 import { todayISO, round } from "../lib/utils";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Props = {
   goals: Goal[];
@@ -17,7 +19,9 @@ export type GoalProgress = {
   remaining: number;
   direction: "up" | "down" | "none";
   estimatedDate: string | null;
+  /** English label kept for existing callers/tests; the view localizes via trendKey. */
   trend: string;
+  trendKey: "reached" | "onTrack" | "started" | "notStarted";
 };
 
 /**
@@ -44,13 +48,17 @@ export function computeGoalProgress(goal: Goal): GoalProgress {
     }
   }
 
+  const trendKey = pct >= 100 ? "reached" : pct >= 60 ? "onTrack" : pct > 0 ? "started" : "notStarted";
   const trend =
-    pct >= 100 ? "Goal reached" : pct >= 60 ? "On track" : pct > 0 ? "Progress started" : "Not started yet";
+    trendKey === "reached" ? "Goal reached" : trendKey === "onTrack" ? "On track" : trendKey === "started" ? "Progress started" : "Not started yet";
 
-  return { pct: Math.max(0, Math.min(100, pct)), remaining, direction, estimatedDate, trend };
+  return { pct: Math.max(0, Math.min(100, pct)), remaining, direction, estimatedDate, trend, trendKey };
 }
 
 export default function GoalsView({ goals, onRefresh }: Props) {
+  const { t } = useLocale();
+  const trendText = (key: GoalProgress["trendKey"]) =>
+    t(({ reached: "goals.trendReached", onTrack: "goals.trendOnTrack", started: "goals.trendStarted", notStarted: "goals.trendNotStarted" })[key] as TranslationKey);
   const [openNew, setOpenNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -80,15 +88,15 @@ export default function GoalsView({ goals, onRefresh }: Props) {
 
   async function saveGoal() {
     if (!form.title.trim()) {
-      setError("Give the goal a title.");
+      setError(t("goals.titleRequired"));
       return;
     }
     if (Number(form.target_value) === Number(form.start_value)) {
-      setError("The target must be different from the starting value.");
+      setError(t("goals.targetDifferentError"));
       return;
     }
     if (form.target_date && form.target_date < todayISO()) {
-      setError("Choose a target date in the future.");
+      setError(t("goals.targetDateFutureError"));
       return;
     }
     setSaving(true);
@@ -108,14 +116,14 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       });
 
       if (insertError) {
-        setError("That goal could not be saved. Please try again.");
+        setError(t("goals.saveError"));
         return;
       }
       setForm({ goal_type: "Build Strength", title: "", description: "", start_value: 0, target_value: 100, current_value: 0, unit: "lbs", target_date: "" });
       setOpenNew(false);
       onRefresh();
     } catch {
-      setError("That goal could not be saved. Please try again.");
+      setError(t("goals.saveError"));
     } finally {
       // finally, so a thrown request can never leave the button stuck on "Saving".
       setSaving(false);
@@ -150,7 +158,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
     if (!Number.isFinite(value)) return;
     const reached =
       goal.target_value >= goal.start_value ? value >= goal.target_value : value <= goal.target_value;
-    return runGoalMutation(goal.id, "That goal could not be updated. Please try again.", () =>
+    return runGoalMutation(goal.id, t("goals.updateError"), () =>
       apiData
         .from("goals")
         .update({ current_value: value, status: reached ? "achieved" : "active" })
@@ -162,12 +170,12 @@ export default function GoalsView({ goals, onRefresh }: Props) {
     try {
       const { error: deleteError } = await apiData.from("goals").delete().eq("id", goal.id);
       if (deleteError) {
-        setError("That goal could not be deleted. Please try again.");
+        setError(t("goals.deleteError"));
         return;
       }
       setConfirmDelete(null);
       onRefresh();
-      offerUndo(`Deleted goal “${goal.title}”`, async () => {
+      offerUndo(t("goals.deletedGoal", { title: goal.title }), async () => {
         const { error: restoreError } = await apiData.from("goals").insert({
           goal_type: goal.goal_type,
           title: goal.title,
@@ -180,13 +188,13 @@ export default function GoalsView({ goals, onRefresh }: Props) {
           status: goal.status,
         });
         if (restoreError) {
-          setError("That goal could not be restored.");
+          setError(t("goals.restoreError"));
           return;
         }
         onRefresh();
       });
     } catch {
-      setError("That goal could not be deleted. Please try again.");
+      setError(t("goals.deleteError"));
     } finally {
       setBusyId(null);
     }
@@ -195,21 +203,21 @@ export default function GoalsView({ goals, onRefresh }: Props) {
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title="Goals" subtitle="Track progress against the outcomes that matter to you" />
+        <SectionHeader title={t("goals.title")} subtitle={t("goals.subtitle")} />
         <button className="btn" onClick={() => { setError(null); setOpenNew(true); }}>
-          <Plus size={16} /> New goal
+          <Plus size={16} /> {t("goals.newGoal")}
         </button>
       </div>
 
       {summary && (
         <div className="card">
           <div className="ring-wrap" style={{ gap: 24, flexWrap: "wrap" }}>
-            <ProgressRing value={summary.avg} max={100} size={110} stroke={11} color="var(--accent)" sublabel="AVG PROGRESS" />
+            <ProgressRing value={summary.avg} max={100} size={110} stroke={11} color="var(--accent)" sublabel={t("goals.avgProgress")} />
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
-                {summary.onTrack} of {active.length} goal{active.length === 1 ? "" : "s"} at or past halfway
+                {t(active.length === 1 ? "goals.halfwayOne" : "goals.halfway", { onTrack: summary.onTrack, total: active.length })}
               </div>
-              <span className="stat-meta">Keep updating each goal as you make progress</span>
+              <span className="stat-meta">{t("goals.keepUpdating")}</span>
             </div>
           </div>
         </div>
@@ -219,11 +227,11 @@ export default function GoalsView({ goals, onRefresh }: Props) {
         <div className="card">
           <EmptyState
             icon={<Target size={28} color="var(--text-faint)" />}
-            title="No goals yet"
-            message="Set a goal like reaching a target weight, a strength number or a weekly step target."
+            title={t("goals.emptyTitle")}
+            message={t("goals.emptyMsg")}
             action={
               <button className="btn btn-sm" onClick={() => setOpenNew(true)}>
-                <Plus size={14} /> Create a goal
+                <Plus size={14} /> {t("goals.createGoal")}
               </button>
             }
           />
@@ -240,7 +248,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                       <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{g.title}</div>
                       <div className="stat-meta" style={{ marginTop: 4 }}>{g.goal_type}</div>
                     </div>
-                    <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>{p.trend}</span>
+                    <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>{trendText(p.trendKey)}</span>
                   </div>
 
                   {g.description && (
@@ -253,12 +261,12 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                       <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>
                         {g.current_value} <span className="stat-unit">/ {g.target_value} {g.unit}</span>
                       </div>
-                      <span className="stat-meta">{p.remaining} {g.unit} to go</span>
+                      <span className="stat-meta">{t("goals.toGo", { remaining: p.remaining, unit: g.unit })}</span>
                     </div>
                   </div>
 
                   <div className="form-group" style={{ marginBottom: 12 }}>
-                    <label className="form-label">Update your current value</label>
+                    <label className="form-label">{t("goals.updateCurrentLabel")}</label>
                     <input
                       className="form-input"
                       type="number"
@@ -270,18 +278,17 @@ export default function GoalsView({ goals, onRefresh }: Props) {
 
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <button className="btn btn-secondary btn-sm" disabled={busyId === g.id} onClick={() => updateProgress(g, g.target_value)}>
-                      <Check size={14} /> Mark achieved
+                      <Check size={14} /> {t("goals.markAchieved")}
                     </button>
-                    <button className="btn btn-secondary btn-sm" disabled={busyId === g.id} onClick={() => setConfirmDelete(g)} aria-label="Delete goal">
+                    <button className="btn btn-secondary btn-sm" disabled={busyId === g.id} onClick={() => setConfirmDelete(g)} aria-label={t("goals.deleteGoalAria")}>
                       <Trash2 size={14} color="var(--danger)" />
                     </button>
-                    {g.target_date && <span className="stat-meta">Target date {g.target_date}</span>}
+                    {g.target_date && <span className="stat-meta">{t("goals.targetDate", { date: g.target_date })}</span>}
                   </div>
 
                   {p.estimatedDate && (
                     <p className="estimate-note" style={{ marginTop: 12 }}>
-                      At your current pace you could reach this around {p.estimatedDate}. This is a projection from your
-                      logged data, not a guarantee.
+                      {t("goals.estimateNote", { date: p.estimatedDate })}
                     </p>
                   )}
                 </div>
@@ -291,7 +298,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
 
           {achieved.length > 0 && (
             <div>
-              <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Achieved</h3>
+              <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("goals.achieved")}</h3>
               <div className="grid-3">
                 {achieved.map((g) => (
                   <div className="card" key={g.id}>
@@ -303,12 +310,12 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                       {g.current_value} <span className="stat-unit">{g.unit}</span>
                     </div>
                     <button className="btn btn-secondary btn-sm" style={{ marginTop: 12, marginRight: 8 }} disabled={busyId === g.id}
-                      onClick={() => runGoalMutation(g.id, "That goal could not be reopened. Please try again.", () =>
+                      onClick={() => runGoalMutation(g.id, t("goals.reopenError"), () =>
                         apiData.from("goals").update({ status: "active" }).eq("id", g.id))}>
-                      <RotateCcw size={14} /> Reopen
+                      <RotateCcw size={14} /> {t("goals.reopen")}
                     </button>
                     <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} disabled={busyId === g.id} onClick={() => setConfirmDelete(g)}>
-                      <Trash2 size={14} color="var(--danger)" /> Remove
+                      <Trash2 size={14} color="var(--danger)" /> {t("goals.remove")}
                     </button>
                   </div>
                 ))}
@@ -331,12 +338,12 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       )}
 
       {openNew && (
-        <Modal title="New goal" onClose={() => setOpenNew(false)}>
+        <Modal title={t("goals.newGoal")} onClose={() => setOpenNew(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div className="form-group">
-              <label className="form-label">Goal type</label>
+              <label className="form-label">{t("goals.goalType")}</label>
               <select
                 className="form-select"
                 value={form.goal_type}
@@ -355,61 +362,61 @@ export default function GoalsView({ goals, onRefresh }: Props) {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Title</label>
-              <input className="form-input" placeholder="e.g. Reach 175 lbs" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              <label className="form-label">{t("common.title")}</label>
+              <input className="form-input" placeholder={t("goals.titlePlaceholder")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Description (optional)</label>
-              <input className="form-input" placeholder="Why does this matter?" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <label className="form-label">{t("goals.descriptionLabel")}</label>
+              <input className="form-input" placeholder={t("goals.descriptionPlaceholder")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Starting value</label>
+                <label className="form-label">{t("goals.startingValue")}</label>
                 <input className="form-input" type="number" step="0.1" value={form.start_value} onChange={(e) => setForm({ ...form, start_value: Number(e.target.value) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Current value</label>
+                <label className="form-label">{t("goals.currentValue")}</label>
                 <input className="form-input" type="number" step="0.1" value={form.current_value} onChange={(e) => setForm({ ...form, current_value: Number(e.target.value) })} />
               </div>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Target value</label>
+                <label className="form-label">{t("goals.targetValue")}</label>
                 <input className="form-input" type="number" step="0.1" value={form.target_value} onChange={(e) => setForm({ ...form, target_value: Number(e.target.value) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Unit</label>
+                <label className="form-label">{t("goals.unit")}</label>
                 <input className="form-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Target date (optional)</label>
+              <label className="form-label">{t("goals.targetDateOpt")}</label>
               <input className="form-input" type="date" min={todayISO()} value={form.target_date} onChange={(e) => setForm({ ...form, target_date: e.target.value })} />
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setOpenNew(false)}>Cancel</button>
-              <button className="btn" onClick={saveGoal} disabled={saving}>{saving ? "Saving…" : "Save goal"}</button>
+              <button className="btn btn-secondary" onClick={() => setOpenNew(false)}>{t("common.cancel")}</button>
+              <button className="btn" onClick={saveGoal} disabled={saving}>{saving ? t("common.saving") : t("goals.saveGoal")}</button>
             </div>
           </div>
         </Modal>
       )}
 
       {confirmDelete && (
-        <Modal title="Delete goal?" onClose={() => setConfirmDelete(null)}>
+        <Modal title={t("goals.deleteTitle")} onClose={() => setConfirmDelete(null)}>
           <div style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 16 }}>
             <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0, marginTop: 2 }} />
             <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, margin: 0 }}>
-              “{confirmDelete.title}” will be removed along with its progress history.
+              {t("goals.deleteMsg", { title: confirmDelete.title })}
             </p>
           </div>
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-            <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>Keep it</button>
-            <button className="btn btn-danger" disabled={busyId === confirmDelete.id} onClick={() => deleteGoal(confirmDelete)}>Delete goal</button>
+            <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>{t("common.keepIt")}</button>
+            <button className="btn btn-danger" disabled={busyId === confirmDelete.id} onClick={() => deleteGoal(confirmDelete)}>{t("goals.deleteBtn")}</button>
           </div>
         </Modal>
       )}

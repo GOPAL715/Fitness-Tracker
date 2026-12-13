@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useLocale } from "../lib/i18n";
 
 type RingProps = {
   value: number;
@@ -230,11 +231,12 @@ export function UndoBanner({ message, onUndo, onDismiss }: {
   onUndo: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="form-error" role="status" style={{ display: "flex", alignItems: "center", gap: 10 }}>
       <span style={{ flex: 1 }}>{message}</span>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={onUndo}>Undo</button>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={onDismiss}>Dismiss</button>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={onUndo}>{t("common.undo")}</button>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={onDismiss}>{t("common.dismiss")}</button>
     </div>
   );
 }
