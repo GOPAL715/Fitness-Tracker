@@ -4,7 +4,7 @@ import {
   Camera, Search, X, Check, AlertTriangle,
 } from "lucide-react";
 import { apiData, MEAL_TYPES, type Meal, type Profile, type DailyMetric } from "../lib/api/dataAdapter";
-import { completeMeal, createCustomFood, lookupBarcode } from "../lib/api/nutritionApi";
+import { completeMeal, createCustomFood, deleteCustomFood, lookupBarcode } from "../lib/api/nutritionApi";
 import { ApiError } from "../lib/api/apiClient";
 import { BarcodeScanner } from "./BarcodeScanner";
 import type { Food, MealItem } from "../lib/types";
@@ -150,6 +150,18 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
         : "That food could not be created. Please try again.");
     } finally {
       setCustomSaving(false);
+    }
+  }
+
+  async function deleteCustom(food: Food) {
+    setBarcodeError(null);
+    try {
+      await deleteCustomFood(food.id);
+      onRefresh();
+    } catch (e) {
+      setBarcodeError(e instanceof ApiError && e.message
+        ? e.message
+        : "That food could not be deleted. Please try again.");
     }
   }
 
@@ -532,10 +544,26 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   </div>
                   <div className="picker-list">
                     {filteredFoods.map((f) => (
-                      <button key={f.id} className="picker-item" onClick={() => addDraft(f)}>
-                        <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{f.name}</span>
-                        <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
-                      </button>
+                      <div key={f.id} className="picker-item" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <button
+                          type="button"
+                          style={{ flex: 1, background: "none", border: "none", textAlign: "left", cursor: "pointer", display: "flex", flexDirection: "column", gap: 3, padding: 0 }}
+                          onClick={() => addDraft(f)}
+                        >
+                          <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{f.name}</span>
+                          <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
+                        </button>
+                        {f.source === "custom" && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={`Delete ${f.name}`}
+                            onClick={() => void deleteCustom(f)}
+                          >
+                            <Trash2 size={15} color="var(--danger)" />
+                          </button>
+                        )}
+                      </div>
                     ))}
                     {filteredFoods.length === 0 && (
                       <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food found.</p>

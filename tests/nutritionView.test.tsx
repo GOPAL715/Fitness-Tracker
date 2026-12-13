@@ -271,6 +271,23 @@ describe("custom foods", () => {
     expect(onRefresh).toHaveBeenCalled();
   });
 
+  it("deletes an own custom food from the picker and refreshes", async () => {
+    stubFetch((url, method) => {
+      if (url.includes("/foods/custom/custom1") && method === "DELETE") return { status: 200, body: { deleted: true } };
+      return { status: 200, body: {} };
+    });
+    const onRefresh = renderNutrition({
+      foods: [{ ...food, id: "custom1", name: "Mom's Curry Sauce", source: "custom" }],
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: /manual entry/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /add food/i }));
+    fireEvent.click(screen.getByRole("button", { name: /delete mom's curry sauce/i }));
+
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/foods/custom/custom1") && c.method === "DELETE")).toBe(true));
+    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+  });
+
   it("surfaces the server's duplicate-barcode conflict in the form", async () => {
     stubFetch(() => ({ status: 409, body: { message: "You already have a custom food with that barcode" } }));
     renderNutrition();

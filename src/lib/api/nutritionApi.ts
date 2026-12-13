@@ -13,6 +13,10 @@ export const completeMeal = (payload: unknown) => apiClient("/meals/complete", {
 export const createCustomFood = <T>(payload: unknown) =>
   apiClient<T>("/foods/custom", { method: "POST", ...json(payload) });
 
+/** Deletes one of the caller's own custom foods. Rejects (409) when logged meals reference it. */
+export const deleteCustomFood = (id: string) =>
+  apiClient<void>(`/foods/custom/${id}`, { method: "DELETE" });
+
 /**
  * Resolves a scanned/typed barcode to a catalog food (Open Food Facts fallback server-side:
  * a valid-GTIN catalog miss is fetched and catalogued on first scan). Rejects (404) when the

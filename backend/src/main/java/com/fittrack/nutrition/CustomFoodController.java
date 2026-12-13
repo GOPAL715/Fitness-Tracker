@@ -12,6 +12,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 /**
@@ -84,6 +87,32 @@ public class CustomFoodController {
                 "select id,name,category,serving_size,serving_unit,calories,protein_g,carbs_g,"
                         + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode from foods where id=?", id);
         return rows.get(0);
+    }
+
+    /**
+     * Deletes one of the caller's own custom foods. Other accounts' foods and shared
+     * catalog rows are indistinguishable from a missing id (404), and a food already
+     * logged in meals cannot be deleted under them (409) — meal history keeps its
+     * reference rather than silently losing the food behind its stored macros.
+     */
+    @DeleteMapping("/custom/{id}")
+    public Map<String, Object> delete(@PathVariable UUID id, @AuthenticationPrincipal String principal) {
+        UUID user = owner(principal);
+        Integer referenced = jdbc.queryForObject(
+                "select count(*) from meal_items where food_id=CAST(? AS uuid)", Integer.class, id);
+        if (referenced != null && referenced > 0) {
+            Integer owned = jdbc.queryForObject(
+                    "select count(*) from foods where id=CAST(? AS uuid) and user_id=CAST(? AS uuid)",
+                    Integer.class, id, user);
+            if (owned != null && owned > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This food is used in logged meals and cannot be deleted");
+            }
+            throw new NoSuchElementException("Food not found");
+        }
+        int removed = jdbc.update("delete from foods where id=CAST(? AS uuid) and user_id=CAST(? AS uuid)", id, user);
+        if (removed == 0) throw new NoSuchElementException("Food not found");
+        return Map.of("deleted", true);
     }
 
     private static UUID owner(String principal) {

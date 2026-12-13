@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
@@ -56,6 +57,11 @@ class CustomFoodAcceptanceTest extends AbstractAcceptanceTest {
     @DynamicPropertySource
     static void offUrl(DynamicPropertyRegistry registry) {
         registry.add("app.openfoodfacts.base-url", () -> "http://127.0.0.1:" + OFF_PORT);
+    }
+
+    private MvcResult postAs(Session s, String path, String body) throws Exception {
+        return mvc.perform(post(path).header("Authorization", "Bearer " + s.access())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
     }
 
     private MvcResult createCustom(Session s, String body) throws Exception {
@@ -124,6 +130,47 @@ class CustomFoodAcceptanceTest extends AbstractAcceptanceTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
         assertThat(jdbc.queryForObject("select count(*) from foods where user_id=CAST(? AS uuid)",
                 Integer.class, session.id())).isZero();
+    }
+
+    @Test
+    @DisplayName("deleting a custom food: owner-only, gone afterwards, catalog rows refuse")
+    void deleteCustomFood() throws Exception {
+        Session owner = register("custom-del-owner-");
+        Session other = register("custom-del-other-");
+        String foodId = json(createCustom(owner, customBody("Disposable Sauce", "5901234123457")))
+                .path("id").asText();
+
+        // Another account cannot delete it, and the shared catalog cannot be deleted either.
+        assertThat(mvc.perform(delete("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + other.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+        String catalogId = json(getAs(owner, "/api/v1/app-data")).path("foods").get(0).path("id").asText();
+        assertThat(mvc.perform(delete("/api/v1/foods/custom/" + catalogId)
+                .header("Authorization", "Bearer " + owner.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+
+        assertStatus(mvc.perform(delete("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + owner.access())).andReturn(), 200);
+        assertThat(json(getAs(owner, "/api/v1/app-data")).path("foods"))
+                .noneMatch(f -> foodId.equals(f.path("id").asText()));
+        assertThat(mvc.perform(delete("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + owner.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("a custom food referenced by logged meals cannot be deleted (409)")
+    void deleteReferencedCustomFoodBlocked() throws Exception {
+        Session owner = register("custom-delref-");
+        String foodId = json(createCustom(owner, customBody("Logged Sauce", "5901234123457")))
+                .path("id").asText();
+        String meal = "{\"meal\":{\"meal_date\":\"2026-12-01\",\"meal_type\":\"DINNER\",\"name\":\"Saucy\",\"source\":\"manual\"},"
+                + "\"items\":[{\"food_id\":\"" + foodId + "\",\"grams\":150,\"quantity\":1}]}";
+        assertStatus(postAs(owner, "/api/v1/meals/complete", meal), 200);
+
+        assertThat(mvc.perform(delete("/api/v1/foods/custom/" + foodId)
+                .header("Authorization", "Bearer " + owner.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(409);
     }
 
     @Test
