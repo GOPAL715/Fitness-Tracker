@@ -41,6 +41,8 @@ import {
   Measure,
   TimezoneNotice,
 } from "../features/analytics/AnalyticsStates";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Props = {
   profile: Profile | null;
@@ -85,6 +87,9 @@ export default function TodayView({
   onQuickLog,
   onOpenWorkouts,
 }: Props) {
+  const { t } = useLocale();
+  const loc = (key: TranslationKey | undefined, vars: Record<string, string | number> | undefined, fallback: string) =>
+    key ? t(key, vars) : fallback;
   const [loggingWater, setLoggingWater] = useState(false);
   const readiness = computeReadiness(todayMetric, recent);
   const scores = buildScoreCards(todayMetric, recent, workouts, readiness, profile);
@@ -131,9 +136,9 @@ export default function TodayView({
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div>
         <h1 className="section-title" style={{ fontSize: 28 }}>
-          Good to see you, {firstName}
+          {t("today.greeting", { name: firstName })}
         </h1>
-        <p className="section-sub">{formatLongDate(todayISO())} · Your daily readiness and plan</p>
+        <p className="section-sub">{formatLongDate(todayISO())} · {t("today.subtitleSuffix")}</p>
       </div>
 
       {/* Hero readiness */}
@@ -145,28 +150,28 @@ export default function TodayView({
             size={150}
             stroke={13}
             color={readinessColor}
-            sublabel="READINESS"
+            sublabel={t("today.readiness")}
           />
           <div style={{ flex: 1, minWidth: 260 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
               <Sparkles size={18} color="var(--accent)" />
               <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: 1 }}>
-                Daily briefing
+                {t("today.dailyBriefing")}
               </span>
             </div>
             <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--text-secondary)", margin: "0 0 16px" }}>
-              {scores[0].explanation}
+              {loc(scores[0].explanationKey, scores[0].explanationVars, scores[0].explanation)}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button className="btn" onClick={onQuickLog}>
-                <Plus size={16} /> Log today's session
+                <Plus size={16} /> {t("today.logSession")}
               </button>
               <button
                 className="btn btn-secondary"
                 onClick={handleWater}
                 disabled={loggingWater}
               >
-                <Droplets size={16} /> {loggingWater ? "Logging…" : "Log 8 oz water"}
+                <Droplets size={16} /> {loggingWater ? t("today.logging") : t("today.logWater")}
               </button>
             </div>
           </div>
@@ -177,51 +182,51 @@ export default function TodayView({
       <div className="reco">
         <div className="reco-icon">{recoIcon[reco.kind]}</div>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", marginBottom: 4 }}>{reco.headline}</div>
-          <p className="reco-text" style={{ margin: 0 }}>{reco.body}</p>
+          <div style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", marginBottom: 4 }}>{loc(reco.headlineKey, reco.headlineVars, reco.headline)}</div>
+          <p className="reco-text" style={{ margin: 0 }}>{loc(reco.bodyKey, reco.bodyVars, reco.body)}</p>
         </div>
         <button
           className="btn btn-secondary btn-sm"
           style={{ alignSelf: "center" }}
           onClick={reco.kind === "train" ? onOpenWorkouts : onQuickLog}
         >
-          {reco.action} <ChevronRight size={14} />
+          {loc(reco.actionKey, undefined, reco.action)} <ChevronRight size={14} />
         </button>
       </div>
 
       {/* Today's vital stats */}
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Today's numbers</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("today.numbers")}</h3>
         <div className="grid-4">
           <StatTile
             icon={<Footprints size={18} />}
-            label="Steps"
+            label={t("today.steps")}
             value={(todayMetric?.steps ?? 0).toLocaleString()}
             color="var(--success)"
             barValue={todayMetric?.steps ?? 0}
             barMax={profile?.step_target ?? 10000}
-            meta={`${Math.round(((todayMetric?.steps ?? 0) / (profile?.step_target ?? 10000)) * 100)}% of daily target`}
+            meta={t("today.stepsMeta", { pct: Math.round(((todayMetric?.steps ?? 0) / (profile?.step_target ?? 10000)) * 100) })}
           />
           <StatTile
             icon={<Moon size={18} />}
-            label="Sleep"
+            label={t("today.sleep")}
             value={todayMetric?.sleep_hours ?? 0}
-            unit="hrs"
+            unit={t("today.hoursUnit")}
             color="var(--violet)"
             barValue={todayMetric?.sleep_hours ?? 0}
             barMax={profile?.sleep_target_hours ?? 8}
-            meta={`Target ${profile?.sleep_target_hours ?? 8} hrs`}
+            meta={t("today.sleepMeta", { target: profile?.sleep_target_hours ?? 8 })}
           />
           <StatTile
             icon={<Flame size={18} />}
-            label="Calories burned"
+            label={t("today.caloriesBurned")}
             value={(todayMetric?.calories_burned ?? 0).toLocaleString()}
             color="var(--warning)"
-            meta={`${todayMetric?.active_minutes ?? 0} active minutes`}
+            meta={t("today.activeMinutes", { count: todayMetric?.active_minutes ?? 0 })}
           />
           <StatTile
             icon={<Droplets size={18} />}
-            label="Water"
+            label={t("today.water")}
             value={todayMetric?.water_oz ?? 0}
             unit={`/ ${profile?.water_target_oz ?? 100} oz`}
             color="var(--cyan)"
@@ -233,12 +238,12 @@ export default function TodayView({
 
       {/* Health scores */}
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Health scores</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("today.healthScores")}</h3>
         <div className="grid-3">
           {scores.slice(1).map((s) => (
             <div className="card" key={s.label}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
-                <span className="stat-label">{s.label}</span>
+                <span className="stat-label">{loc(s.labelKey, undefined, s.label)}</span>
                 <span style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>
                   {s.value}
                   <span style={{ fontSize: 12, color: "var(--text-faint)", fontWeight: 600 }}>/{s.max}</span>
@@ -253,7 +258,7 @@ export default function TodayView({
                   }}
                 />
               </div>
-              <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>{s.explanation}</p>
+              <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>{loc(s.explanationKey, s.explanationVars, s.explanation)}</p>
             </div>
           ))}
         </div>
@@ -264,7 +269,7 @@ export default function TodayView({
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
             <Award size={18} color="var(--amber)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Weekly goal</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("today.weeklyGoal")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
             <ProgressRing
@@ -274,13 +279,13 @@ export default function TodayView({
               stroke={10}
               color="var(--accent)"
               label={`${week.count}/${week.target}`}
-              sublabel="SESSIONS"
+              sublabel={t("today.sessionsSub")}
             />
             <div style={{ flex: 1 }}>
               <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 10px", lineHeight: 1.5 }}>
                 {week.count >= week.target
-                  ? "Weekly session target complete. Anything else this week is a bonus."
-                  : `${week.target - week.count} more session${week.target - week.count === 1 ? "" : "s"} to hit this week's target.`}
+                  ? t("today.weekComplete")
+                  : t(week.target - week.count === 1 ? "today.moreSessionsOne" : "today.moreSessions", { count: week.target - week.count })}
               </p>
               <div className="stat-bar" style={{ marginBottom: 6 }}>
                 <div
@@ -289,7 +294,7 @@ export default function TodayView({
                 />
               </div>
               <span className="stat-meta">
-                {week.minutes} of {week.minuteTarget} training minutes
+                {t("today.trainingMinutes", { minutes: week.minutes, target: week.minuteTarget })}
               </span>
             </div>
           </div>
@@ -298,16 +303,19 @@ export default function TodayView({
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
             <Flame size={18} color="var(--warning)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Momentum</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("today.momentum")}</span>
           </div>
           <div className="grid-2" style={{ gap: 12 }}>
             <div>
               <div style={{ fontSize: 32, fontWeight: 800, color: "var(--text-primary)", letterSpacing: -1 }}>{streak}</div>
-              <span className="stat-meta">day active streak</span>
+              <span className="stat-meta">{t("today.dayActiveStreak")}</span>
             </div>
             <div>
               <div style={{ fontSize: 32, fontWeight: 800, color: "var(--text-primary)", letterSpacing: -1 }}>{load.load}</div>
-              <span className="stat-meta">load points this week · {load.label.toLowerCase()}</span>
+              <span className="stat-meta">{t("today.loadPoints", {
+                points: load.load,
+                label: t(({ Light: "today.loadLight", Moderate: "today.loadModerate", High: "today.loadHigh", "Very high": "today.loadVeryHigh" })[load.label] as TranslationKey),
+              })}</span>
             </div>
           </div>
         </div>
@@ -316,20 +324,20 @@ export default function TodayView({
       {/* Today's sessions */}
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Today's sessions</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("today.sessionsTitle")}</h3>
           <button className="btn btn-secondary btn-sm" onClick={onOpenWorkouts}>
-            View all <ChevronRight size={14} />
+            {t("today.viewAll")} <ChevronRight size={14} />
           </button>
         </div>
         {todayWorkouts.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<Timer size={28} color="var(--text-faint)" />}
-              title="Nothing logged yet today"
-              message="Log a session to keep your streak and weekly progress moving."
+              title={t("today.nothingTitle")}
+              message={t("today.nothingMsg")}
               action={
                 <button className="btn btn-sm" onClick={onQuickLog}>
-                  <Plus size={14} /> Log a workout
+                  <Plus size={14} /> {t("today.logWorkout")}
                 </button>
               }
             />
@@ -345,13 +353,13 @@ export default function TodayView({
                   <div className="workout-title">{w.title}</div>
                   <div className="workout-meta">
                     <span>{w.workout_type}</span>
-                    <span>{w.duration_minutes} min</span>
-                    <span>{w.calories_burned} cal</span>
+                    <span>{t("common.minutesShort", { count: w.duration_minutes })}</span>
+                    <span>{t("today.calUnit", { count: w.calories_burned })}</span>
                     {w.distance_miles ? <span>{round(w.distance_miles, 2)} mi</span> : null}
                   </div>
                 </div>
                 <span className={`badge ${w.completed ? "badge-done" : "badge-pending"}`}>
-                  {w.completed ? "Completed" : "Planned"}
+                  {w.completed ? t("common.completed") : t("today.planned")}
                 </span>
               </div>
             ))}
@@ -365,21 +373,21 @@ export default function TodayView({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Utensils size={18} color="var(--warning)" />
-              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Nutrition today</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("today.nutritionToday")}</span>
             </div>
             <span className="stat-meta">{nutrition.calories} / {profile?.calorie_target ?? 2400} kcal</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <NutritionBar label="Protein" value={nutrition.protein} target={profile?.protein_target_g ?? 150} color="var(--accent)" />
-            <NutritionBar label="Carbs" value={nutrition.carbs} target={Math.round((profile?.calorie_target ?? 2400) * 0.45 / 4)} color="var(--success)" />
-            <NutritionBar label="Fat" value={nutrition.fat} target={Math.round((profile?.calorie_target ?? 2400) * 0.28 / 9)} color="var(--violet)" />
+            <NutritionBar label={t("today.protein")} value={nutrition.protein} target={profile?.protein_target_g ?? 150} color="var(--accent)" />
+            <NutritionBar label={t("today.carbs")} value={nutrition.carbs} target={Math.round((profile?.calorie_target ?? 2400) * 0.45 / 4)} color="var(--success)" />
+            <NutritionBar label={t("today.fat")} value={nutrition.fat} target={Math.round((profile?.calorie_target ?? 2400) * 0.28 / 9)} color="var(--violet)" />
             {/*
               Fiber is new in Phase 21. It is only rendered once the server has answered, because
               before that there is genuinely no fiber figure in the app: the local meal sum did not
               carry one. Showing 0 g while loading would claim the user ate no fiber today.
             */}
             {serverNutrition && (
-              <NutritionBar label="Fiber" value={serverNutrition.fiber_g} target={30} color="var(--text-body)" />
+              <NutritionBar label={t("today.fiber")} value={serverNutrition.fiber_g} target={30} color="var(--text-body)" />
             )}
           </div>
         </div>
@@ -388,21 +396,21 @@ export default function TodayView({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Award size={18} color="var(--success)" />
-              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Habits today</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("today.habitsToday")}</span>
             </div>
             <button className="btn btn-secondary btn-sm" onClick={onOpenHabits}>
-              Open habits <ChevronRight size={12} />
+              {t("today.openHabits")} <ChevronRight size={12} />
             </button>
           </div>
           {habits.length === 0 ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>
-              Add a few daily habits to build the small routines that drive results.
+              {t("today.noHabitsToday")}
             </p>
           ) : (
             <>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
                 <span style={{ fontSize: 30, fontWeight: 800, color: "var(--text-primary)", letterSpacing: -1 }}>{habitsDone}</span>
-                <span className="stat-meta">of {habits.length} completed</span>
+                <span className="stat-meta">{t("today.ofCompleted", { total: habits.length })}</span>
               </div>
               <div className="stat-bar" style={{ marginBottom: 12 }}>
                 <div className="stat-bar-fill" style={{ width: `${(habitsDone / habits.length) * 100}%`, background: "var(--success)" }} />
@@ -420,7 +428,7 @@ export default function TodayView({
             </>
           )}
           <button className="btn btn-secondary btn-sm" style={{ marginTop: 14 }} onClick={onOpenGoals}>
-            View goals <ChevronRight size={12} />
+            {t("today.viewGoals")} <ChevronRight size={12} />
           </button>
         </div>
       </div>
@@ -429,12 +437,12 @@ export default function TodayView({
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <Lightbulb size={18} color="var(--amber)" />
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>What your data says</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("today.insightsTitle")}</h3>
         </div>
         {insights.length === 0 ? (
           <div className="card">
             <p style={{ fontSize: 14, color: "var(--text-muted)", margin: 0 }}>
-              Keep logging for a few more days and AI FitTrack will start surfacing trends and explanations here.
+              {t("today.insightsEmpty")}
             </p>
           </div>
         ) : (
@@ -443,9 +451,9 @@ export default function TodayView({
               <div className="card" key={ins.title}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                   {toneIcon[ins.tone]}
-                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{ins.title}</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{loc(ins.titleKey, ins.titleVars, ins.title)}</span>
                 </div>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{ins.detail}</p>
+                <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{loc(ins.detailKey, ins.detailVars, ins.detail)}</p>
               </div>
             ))}
           </div>
@@ -466,11 +474,11 @@ export default function TodayView({
             `workout_sessions` has no calorie column and a zero would assert one.
       */}
       <AnalyticsPanel
-        title="Today from your analytics"
+        title={t("today.analyticsTitle")}
         icon={<TrendingUp size={18} color="var(--accent)" />}
       >
         {analytics.loading && !analytics.data ? (
-          <AnalyticsLoading label="Loading today's analytics" />
+          <AnalyticsLoading label={t("today.loadingAnalytics")} />
         ) : analytics.error && !analytics.data ? (
           <AnalyticsError message={analytics.error} onRetry={analytics.reload} />
         ) : analytics.data ? (
@@ -484,35 +492,34 @@ export default function TodayView({
                 <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>
                   <Measure value={analytics.data.activity.steps} format={(v) => v.toLocaleString()} />
                 </div>
-                <span className="stat-meta">steps</span>
+                <span className="stat-meta">{t("today.stepsLower")}</span>
               </div>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>
                   <Measure value={analytics.data.activity.calories_burned} format={(v) => v.toLocaleString()} />
                 </div>
-                <span className="stat-meta">activity calories (device estimate)</span>
+                <span className="stat-meta">{t("today.activityCalories")}</span>
               </div>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>
                   <Measure
                     value={analytics.data.workout.calories}
                     format={(v) => v.toLocaleString()}
-                    absent="Not recorded"
+                    absent={t("today.notRecorded")}
                   />
                 </div>
-                <span className="stat-meta">session calories (typed)</span>
+                <span className="stat-meta">{t("today.sessionCalories")}</span>
               </div>
             </div>
             <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "12px 0 0", lineHeight: 1.5 }}>
-              {analytics.data.workout.sessions} training{" "}
-              {analytics.data.workout.sessions === 1 ? "session" : "sessions"} today
+              {t(analytics.data.workout.sessions === 1 ? "today.sessionsTodayOne" : "today.sessionsToday", { count: analytics.data.workout.sessions })}
               {analytics.data.workout.logged_sessions > 0 && (
-                <> · {analytics.data.workout.logged_sessions} logged with exercise detail</>
+                <> · {t("today.loggedDetail", { count: analytics.data.workout.logged_sessions })}</>
               )}
               {analytics.data.workout.quick_logged > 0 && (
-                <> · {analytics.data.workout.quick_logged} quick logged</>
+                <> · {t("today.quickLogged", { count: analytics.data.workout.quick_logged })}</>
               )}
-              . Activity and session calories are separate measures and are never added together.
+              . {t("today.analyticsNote")}
             </p>
           </>
         ) : null}
@@ -522,26 +529,26 @@ export default function TodayView({
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
           <HeartPulse size={18} color="var(--danger)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Heart and recovery markers</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("today.heartTitle")}</span>
         </div>
         <div className="grid-3">
           <div>
             <div style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>
               {todayMetric?.resting_heart_rate ?? 0} <span className="stat-unit">bpm</span>
             </div>
-            <span className="stat-meta">Resting heart rate</span>
+            <span className="stat-meta">{t("today.restingHr")}</span>
           </div>
           <div>
             <div style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>
               {todayMetric?.hrv ?? 0} <span className="stat-unit">ms</span>
             </div>
-            <span className="stat-meta">Heart rate variability</span>
+            <span className="stat-meta">{t("today.hrv")}</span>
           </div>
           <div>
             <div style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>
               {todayMetric?.stress_level ?? 0} <span className="stat-unit">/ 10</span>
             </div>
-            <span className="stat-meta">Stress level</span>
+            <span className="stat-meta">{t("today.stress")}</span>
           </div>
         </div>
       </div>

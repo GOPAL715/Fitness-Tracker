@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, BarChart3, Clock } from "lucide-react";
 import { EmptyState } from "../../components/ui";
+import { useLocale } from "../../lib/i18n";
 
 /**
  * Phase 21: the three states an analytics panel can be in besides "has data".
@@ -11,15 +12,16 @@ import { EmptyState } from "../../components/ui";
  */
 
 /** A request is in flight. Says so, rather than showing a blank panel that looks like no data. */
-export function AnalyticsLoading({ label = "Loading your analytics" }: { label?: string }) {
+export function AnalyticsLoading({ label }: { label?: string }) {
+  const { t } = useLocale();
   return (
     <div className="empty-state" role="status" aria-live="polite">
       <div className="empty-icon">
         <Clock size={28} color="var(--accent)" />
       </div>
-      <h3 style={{ color: "var(--text-secondary)", fontSize: 16, fontWeight: 700, margin: "0 0 6px" }}>{label}</h3>
+      <h3 style={{ color: "var(--text-secondary)", fontSize: 16, fontWeight: 700, margin: "0 0 6px" }}>{label ?? t("analytics.loading")}</h3>
       <p style={{ fontSize: 14, margin: 0, maxWidth: 320, marginLeft: "auto", marginRight: "auto", lineHeight: 1.5 }}>
-        One moment.
+        {t("analytics.oneMoment")}
       </p>
     </div>
   );
@@ -33,20 +35,21 @@ export function AnalyticsError({
   message: string;
   onRetry?: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="empty-state" role="alert">
       <div className="empty-icon">
         <AlertTriangle size={28} color="var(--warning)" />
       </div>
       <h3 style={{ color: "var(--text-secondary)", fontSize: 16, fontWeight: 700, margin: "0 0 6px" }}>
-        Analytics unavailable
+        {t("analytics.unavailable")}
       </h3>
       <p style={{ fontSize: 14, margin: "0 0 16px", maxWidth: 340, marginLeft: "auto", marginRight: "auto", lineHeight: 1.5 }}>
         {message}
       </p>
       {onRetry && (
         <button className="btn btn-secondary btn-sm" onClick={onRetry}>
-          Try again
+          {t("analytics.tryAgain")}
         </button>
       )}
     </div>
@@ -55,13 +58,20 @@ export function AnalyticsError({
 
 /** The request succeeded and there is genuinely nothing to show. */
 export function AnalyticsEmpty({
-  title = "No analytics yet",
-  message = "Log activity, meals or sessions and your trends will appear here.",
+  title,
+  message,
 }: {
   title?: string;
   message?: string;
 }) {
-  return <EmptyState icon={<BarChart3 size={28} color="var(--text-faint)" />} title={title} message={message} />;
+  const { t } = useLocale();
+  return (
+    <EmptyState
+      icon={<BarChart3 size={28} color="var(--text-faint)" />}
+      title={title ?? t("analytics.emptyTitle")}
+      message={message ?? t("analytics.emptyMsg")}
+    />
+  );
 }
 
 /**
@@ -73,10 +83,11 @@ export function AnalyticsEmpty({
  * and does not block the data.
  */
 export function TimezoneNotice({ timezone, resolved }: { timezone: string; resolved: boolean }) {
+  const { t } = useLocale();
   if (resolved) return null;
   return (
     <span className="stat-meta" data-testid="analytics-timezone-notice">
-      Times shown in UTC — set your timezone in Profile for your local day.
+      {t("analytics.timezoneNotice")}
     </span>
   );
 }
@@ -91,16 +102,17 @@ export function TimezoneNotice({ timezone, resolved }: { timezone: string; resol
 export function Measure({
   value,
   format,
-  absent = "No data",
+  absent,
 }: {
   value: number | null | undefined;
   format?: (value: number) => string;
   absent?: string;
 }) {
+  const { t } = useLocale();
   if (value === null || value === undefined || Number.isNaN(value)) {
     return (
       <span data-testid="measure-absent" style={{ color: "var(--text-faint)" }}>
-        {absent}
+        {absent ?? t("analytics.noData")}
       </span>
     );
   }

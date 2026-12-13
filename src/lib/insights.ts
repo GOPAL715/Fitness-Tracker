@@ -1,14 +1,21 @@
 import type { DailyMetric, Workout, Meal, Profile, PersonalRecord } from "./domain";
 import { clamp, round, todayISO, dateOffset } from "./utils";
+import type { TranslationKey } from "./locales";
 
-/** The API returns null for an unmeasured field; never let it leak into arithmetic or text. */
-const num = (v: number | null | undefined) =>
-  typeof v === "number" && Number.isFinite(v) ? v : 0;
+/**
+ * Localization descriptors: the English text fields remain the canonical rendering for
+ * existing callers/tests, while views that have a locale render `t(key, vars)` instead.
+ */
+export type TextVars = Record<string, string | number>;
 
 export type Insight = {
   title: string;
   detail: string;
   tone: "positive" | "caution" | "neutral";
+  titleKey?: TranslationKey;
+  titleVars?: TextVars;
+  detailKey?: TranslationKey;
+  detailVars?: TextVars;
 };
 
 export type Recommendation = {
@@ -16,6 +23,11 @@ export type Recommendation = {
   body: string;
   action: string;
   kind: "train" | "recover" | "move" | "eat";
+  headlineKey?: TranslationKey;
+  headlineVars?: TextVars;
+  bodyKey?: TranslationKey;
+  bodyVars?: TextVars;
+  actionKey?: TranslationKey;
 };
 
 export type ScoreCard = {
@@ -23,7 +35,16 @@ export type ScoreCard = {
   value: number;
   max: number;
   explanation: string;
+  labelKey?: TranslationKey;
+  explanationKey?: TranslationKey;
+  explanationVars?: TextVars;
 };
+
+/** The API returns null for an unmeasured field; never let it leak into arithmetic or text. */
+const num = (v: number | null | undefined) =>
+  typeof v === "number" && Number.isFinite(v) ? v : 0;
+
+
 
 export function computeReadiness(metric: DailyMetric | null, recent: DailyMetric[]): number {
   if (!metric) return 0;
@@ -119,6 +140,9 @@ export function buildInsights(
                 ? "Your heart rate variability is trending above last week. Your body is adapting well to the current training load."
                 : "Heart rate variability fell below last week. Consider an easier session and prioritize sleep.",
             tone: pct > 0 ? "positive" : "caution",
+            titleKey: pct > 0 ? "insights.recoveryUp" : "insights.recoveryDown",
+            titleVars: { pct: Math.abs(pct) },
+            detailKey: pct > 0 ? "insights.recoveryUpDetail" : "insights.recoveryDownDetail",
           });
         }
       }
@@ -135,12 +159,19 @@ export function buildInsights(
           ? `You logged ${loggedSleep} hours against a target of ${profile.sleep_target_hours}. Sleep is the strongest driver of recovery and strength gains.`
           : `No sleep has been logged against a target of ${profile.sleep_target_hours} hours. Sleep is the strongest driver of recovery and strength gains.`,
         tone: "caution",
+        titleKey: loggedSleep > 0 ? "insights.sleepShort" : "insights.noSleepTitle",
+        titleVars: { gap: sleepGap },
+        detailKey: loggedSleep > 0 ? "insights.sleepShortDetail" : "insights.noSleepDetail",
+        detailVars: { logged: loggedSleep, target: profile.sleep_target_hours },
       });
     } else if (sleepGap <= 0.5) {
       insights.push({
         title: "Sleep on target",
         detail: `You hit ${loggedSleep} hours, right at your goal. Expect better recovery and focus today.`,
         tone: "positive",
+        titleKey: "insights.sleepOnTarget",
+        detailKey: "insights.sleepOnTargetDetail",
+        detailVars: { logged: loggedSleep },
       });
     }
   }
@@ -152,12 +183,18 @@ export function buildInsights(
         title: "High intensity week",
         detail: `Your average effort across ${week.length} sessions is ${avgEffort} out of 10. Mixing in an easy day will protect your recovery.`,
         tone: "caution",
+        titleKey: "insights.highIntensity",
+        detailKey: "insights.highIntensityDetail",
+        detailVars: { count: week.length, effort: avgEffort },
       });
     } else {
       insights.push({
         title: "Balanced training intensity",
         detail: `Your average effort is ${avgEffort} out of 10 across ${week.length} sessions this week. Sustainable pacing.`,
         tone: "positive",
+        titleKey: "insights.balancedIntensity",
+        detailKey: "insights.balancedDetail",
+        detailVars: { effort: avgEffort, count: week.length },
       });
     }
   }
@@ -168,6 +205,9 @@ export function buildInsights(
       title: `${streak} day active streak`,
       detail: "Consistency is the biggest predictor of long-term results. Keep the chain going.",
       tone: "positive",
+      titleKey: "insights.streakTitle",
+      titleVars: { count: streak },
+      detailKey: "insights.streakDetail",
     });
   }
 
@@ -189,6 +229,15 @@ export function buildRecommendation(
       body: `You have ${planned[0].duration_minutes} minutes of ${planned[0].workout_type.toLowerCase()} scheduled at ${planned[0].intensity.toLowerCase()} intensity.`,
       action: "Start session",
       kind: "train",
+      headlineKey: "today.planTitle",
+      headlineVars: { title: planned[0].title },
+      bodyKey: "today.planBody",
+      bodyVars: {
+        minutes: planned[0].duration_minutes,
+        type: planned[0].workout_type.toLowerCase(),
+        intensity: planned[0].intensity.toLowerCase(),
+      },
+      actionKey: "today.actionStartSession",
     };
   }
 
@@ -198,6 +247,9 @@ export function buildRecommendation(
       body: "Your readiness is below your baseline because of short sleep or elevated resting heart rate. A lighter day now means a stronger session tomorrow.",
       action: "See recovery plan",
       kind: "recover",
+      headlineKey: "today.recoverHeadline",
+      bodyKey: "today.recoverBody",
+      actionKey: "today.actionRecoveryPlan",
     };
   }
 
@@ -207,6 +259,9 @@ export function buildRecommendation(
       body: `Training load is ${load.label.toLowerCase()} this week. A 25 minute walk plus mobility work keeps momentum without adding strain.`,
       action: "Log a light session",
       kind: "move",
+      headlineKey: "today.easyDayHeadline",
+      bodyKey: load.label === "Very high" ? "today.easyDayBodyVeryHigh" : "today.easyDayBodyHigh",
+      actionKey: "today.actionLightSession",
     };
   }
 
@@ -217,6 +272,10 @@ export function buildRecommendation(
       body: `You are at ${loggedWater} of ${profile.water_target_oz} ounces. Dehydration reduces strength output and slows recovery.`,
       action: "Log water",
       kind: "eat",
+      headlineKey: "today.hydrationHeadline",
+      bodyKey: "today.hydrationBody",
+      bodyVars: { logged: loggedWater, target: profile.water_target_oz },
+      actionKey: "today.actionLogWater",
     };
   }
 
@@ -226,6 +285,9 @@ export function buildRecommendation(
       body: "Recovery markers look strong. This is a good window for a quality strength or interval session.",
       action: "Pick a workout",
       kind: "train",
+      headlineKey: "today.strongHeadline",
+      bodyKey: "today.strongBody",
+      actionKey: "today.actionPickWorkout",
     };
   }
 
@@ -234,6 +296,9 @@ export function buildRecommendation(
     body: "A moderate 30 minute session would keep your week on track without pushing recovery limits.",
     action: "Browse workouts",
     kind: "move",
+    headlineKey: "today.steadyHeadline",
+    bodyKey: "today.steadyBody",
+    actionKey: "today.actionBrowseWorkouts",
   };
 }
 
@@ -260,6 +325,8 @@ export function buildScoreCards(
           : readiness >= 55
           ? "Composed of sleep, heart rate variability, resting heart rate, and stress. You are in a normal training range."
           : "Composed of sleep, heart rate variability, resting heart rate, and stress. Recovery is lagging today.",
+      labelKey: "today.scoreReadiness",
+      explanationKey: readiness >= 75 ? "today.readinessHigh" : readiness >= 55 ? "today.readinessMid" : "today.readinessLow",
     },
     {
       label: "Recovery",
@@ -268,18 +335,31 @@ export function buildScoreCards(
       explanation: todayMetric?.resting_heart_rate
         ? `Your resting heart rate is ${todayMetric.resting_heart_rate} bpm against a 28 day baseline of ${Math.round(rhrBaseline)} bpm.`
         : "No resting heart rate recorded yet — log today's metrics or sync a device to see recovery.",
+      labelKey: "today.scoreRecovery",
+      explanationKey: todayMetric?.resting_heart_rate ? "today.recoveryExpl" : "today.recoveryExplNone",
+      explanationVars: { rhr: todayMetric?.resting_heart_rate ?? 0, baseline: Math.round(rhrBaseline) },
     },
     {
       label: "Training load",
       value: Math.round(clamp((load.load / 900) * 100, 0, 100)),
       max: 100,
       explanation: `${load.label} load this week at ${load.load} points. Calculated from session duration multiplied by perceived effort.`,
+      labelKey: "today.scoreLoad",
+      explanationKey:
+        load.label === "Very high" ? "today.loadExplVeryHigh"
+        : load.label === "High" ? "today.loadExplHigh"
+        : load.label === "Moderate" ? "today.loadExplModerate"
+        : "today.loadExplLight",
+      explanationVars: { points: load.load },
     },
     {
       label: "Consistency",
       value: consistency,
       max: 100,
       explanation: `You trained on ${consistency}% of the last 28 days. Consistency drives long-term adaptation more than any single session.`,
+      labelKey: "today.scoreConsistency",
+      explanationKey: "today.consistencyExpl",
+      explanationVars: { pct: consistency },
     },
   ];
 }

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { LocaleProvider, useLocale } from "../src/lib/i18n";
 import HabitsView from "../src/views/HabitsView";
+import TodayView from "../src/views/TodayView";
 import CoachView from "../src/views/CoachView";
 import CalendarView from "../src/views/CalendarView";
 import { vi } from "vitest";
@@ -111,6 +112,31 @@ describe("LocaleProvider", () => {
     expect(await screen.findByRole("heading", { name: "कैलेंडर और इतिहास" })).toBeTruthy();
     expect(await screen.findByText(/इस दिन कुछ दर्ज नहीं/)).toBeTruthy();
     expect(screen.getByText(/सब कुछ/)).toBeTruthy();
+  });
+
+  it("localizes TodayView (3c) in Hindi including insight templates", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline in test"); }));
+    render(
+      <LocaleProvider initialLocale="hi">
+        <TodayView
+          profile={{ display_name: "Asha Kumar" } as never}
+          todayMetric={null}
+          recent={[]}
+          workouts={[]}
+          meals={[]}
+          habits={[]}
+          habitLogs={[]}
+          onRefresh={() => undefined}
+          onLogWater={async () => undefined}
+          onOpenWorkouts={() => undefined}
+          onOpenHabits={() => undefined}
+          onOpenGoals={() => undefined}
+        />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: /आपको देखकर अच्छा लगा, Asha/ })).toBeTruthy();
+    expect(screen.getByText(/आज के आंकड़े/)).toBeTruthy();
+    expect(screen.getByText(/स्थिर प्रगति भी प्रगति है/)).toBeTruthy();
   });
 
   it("localizes HabitsView (3b) in Hindi", async () => {
