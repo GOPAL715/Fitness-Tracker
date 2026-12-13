@@ -234,7 +234,7 @@ export function ExerciseLibraryView({ exercises, sessions, onLogExercise, templa
                       preload="metadata"
                       poster={localAnimationStills(selected.video_url)?.poster}
                       src={selected.video_url}
-                      style={{ width: "100%", borderRadius: 10 }}
+                      style={{ width: "100%", maxHeight: 420, objectFit: "contain", background: "#000", borderRadius: 10, display: "block", margin: "0 auto" }}
                     />
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                       <button
@@ -271,7 +271,7 @@ export function ExerciseLibraryView({ exercises, sessions, onLogExercise, templa
                   </div>
                 )}
                 <p style={{ fontSize: 11, color: "#64748b", margin: "6px 0 0", lineHeight: 1.5 }}>
-                  Animated demos built from Free Exercise DB photos (public domain); Burpee animation from Taco fleur's Wikimedia Commons sequence (CC BY-SA 4.0).
+                  Filmed demos via Wikimedia Commons contributors (CC BY / CC BY-SA); animated demos built from Free Exercise DB photos (public domain); Burpee animation from Taco fleur's Wikimedia Commons sequence (CC BY-SA 4.0).
                 </p>
               </div>
             )}

@@ -127,12 +127,16 @@ class ExerciseCatalogSeedAcceptanceTest extends AbstractAcceptanceTest {
             assertThat(url)
                     .as("exercise " + row.get("name") + " must catalogue demo media")
                     .isNotNull();
-            // V22 vendored looping WebM animations under public/exercises/ (same-origin),
-            // replacing V21's static photos: the Demo section must show movement.
-            assertThat(url.toString())
-                    .as("exercise " + row.get("name") + " demo must be a vendored animation")
-                    .startsWith("/exercises/")
+            // V22 vendored looping WebM animations (same-origin) replaced V21's static
+            // photos; V23 catalogues filmed Commons demos where they genuinely match.
+            // Either way the Demo section must show movement: a .webm animation URL.
+            String demo = url.toString();
+            assertThat(demo)
+                    .as("exercise " + row.get("name") + " demo must be an animation")
                     .endsWith(".webm");
+            assertThat(demo.startsWith("/exercises/") || demo.startsWith("https://upload.wikimedia.org/"))
+                    .as("exercise " + row.get("name") + " demo must be vendored or Commons-hosted")
+                    .isTrue();
         }
     }
 
