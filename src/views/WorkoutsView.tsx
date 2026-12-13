@@ -619,6 +619,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           onClose={() => { setLoggerOpen(false); setLoggerExercise(null); }}
           onSaved={onRefresh}
           onQueued={onRefresh}
+          previousSessions={sessions}
         />
       )}
 

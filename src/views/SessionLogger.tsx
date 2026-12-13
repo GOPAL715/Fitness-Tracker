@@ -1,8 +1,13 @@
-import { useMemo, useState } from "react";
-import { Plus, Trash2, Search, Dumbbell, Save, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Trash2, Search, Dumbbell, Save, X, Timer, Calculator } from "lucide-react";
 import { WORKOUT_TYPES } from "../lib/api/dataAdapter";
 import { submitWorkoutSession } from "../lib/offline/workoutSync";
 import type { Exercise } from "../lib/types";
+import type { SessionWithDetail } from "../lib/workoutMetrics";
+import {
+  BAR_WEIGHTS, PLATES_KG, PLATES_LB, formatSetsSummary, plateLoad, suggestProgression,
+  type LoggedSet,
+} from "../lib/trainingTools";
 import { Modal } from "../components/ui";
 import { estimateOneRepMax } from "../lib/workoutMetrics";
 import { round, todayISO } from "../lib/utils";
@@ -22,13 +27,15 @@ type Props = {
   initialType?: string;
   /** Pre-adds this exercise to the draft (e.g. from the exercise library's "Log this exercise"). */
   initialExercise?: Exercise;
+  /** Completed history used for "last time" lines and deterministic progression suggestions. */
+  previousSessions?: SessionWithDetail[];
 };
 
 let keyCounter = 0;
 const nextKey = () => `k${++keyCounter}`;
 const blankSet = (): SetDraft => ({ key: nextKey(), reps: "8", weight: "", rpe: "" });
 
-export default function SessionLogger({ exercises, onClose, onSaved, onQueued, initialTitle = "", initialType = "Strength", initialExercise }: Props) {
+export default function SessionLogger({ exercises, onClose, onSaved, onQueued, initialTitle = "", initialType = "Strength", initialExercise, previousSessions }: Props) {
   const { t } = useLocale();
   const [title, setTitle] = useState(initialTitle || (initialExercise ? t("logger.sessionTitle", { group: initialExercise.muscle_group }) : ""));
   const [workoutType, setWorkoutType] = useState<string>(initialType);
@@ -41,6 +48,99 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Rest timer: presets + optional auto-start when the next set is added (the gym-floor flow).
+  const [restPreset, setRestPreset] = useState(90);
+  const [restLeft, setRestLeft] = useState<number | null>(null);
+  const [restRunning, setRestRunning] = useState(false);
+  const [restAuto, setRestAuto] = useState(true);
+  const [restFinished, setRestFinished] = useState(false);
+  const restEndAt = useRef<number | null>(null);
+
+  // Plate calculator (unit is a display choice; logger weights follow the entered values).
+  const [plateUnit, setPlateUnit] = useState<"kg" | "lb">("lb");
+  const [plateTarget, setPlateTarget] = useState("");
+  const [plateBar, setPlateBar] = useState(45);
+
+  useEffect(() => {
+    if (!restRunning) return;
+    const timer = setInterval(() => {
+      if (restEndAt.current === null) return;
+      const left = Math.max(0, Math.round((restEndAt.current - Date.now()) / 1000));
+      setRestLeft(left);
+      if (left <= 0) {
+        setRestRunning(false);
+        setRestFinished(true);
+        try { navigator.vibrate?.([200, 100, 200]); } catch { /* unsupported: visual cue remains */ }
+        try {
+          const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          const ctx = new Ctx();
+          const osc = ctx.createOscillator();
+          osc.frequency.value = 880;
+          osc.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.25);
+        } catch { /* audio unavailable: visual cue remains */ }
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [restRunning]);
+
+  function startRest(seconds = restPreset) {
+    setRestLeft(seconds);
+    setRestFinished(false);
+    restEndAt.current = Date.now() + seconds * 1000;
+    setRestRunning(true);
+  }
+
+  function pauseRest() {
+    if (restEndAt.current !== null && restLeft !== null) {
+      restEndAt.current = Date.now() + restLeft * 1000;
+    }
+    setRestRunning(false);
+  }
+
+  function resetRest() {
+    setRestRunning(false);
+    setRestLeft(null);
+    setRestFinished(false);
+    restEndAt.current = null;
+  }
+
+  /** Most recent completed performance per exercise id, for last-time lines + suggestions. */
+  const lastPerformance = useMemo(() => {
+    const map = new Map<string, LoggedSet[]>();
+    if (!previousSessions) return map;
+    const sorted = [...previousSessions]
+      .filter((s) => s.completed)
+      .sort((a, b) => String(b.started_at ?? b.created_at).localeCompare(String(a.started_at ?? a.created_at)));
+    for (const session of sorted) {
+      for (const we of session.exercises ?? []) {
+        if (map.has(we.exercise_id)) continue;
+        const sets = (we.sets ?? []).filter((s) => s.completed && (s.reps ?? 0) > 0)
+          .map((s) => ({ reps: s.reps, weight: s.weight }));
+        if (sets.length > 0) map.set(we.exercise_id, sets);
+      }
+    }
+    return map;
+  }, [previousSessions]);
+
+  function applySuggestion(exKey: string, exerciseId: string) {
+    const last = lastPerformance.get(exerciseId);
+    if (!last) return;
+    const suggestion = suggestProgression(last);
+    if (!suggestion) return;
+    setDrafts((prev) => prev.map((d) => d.key !== exKey ? d : {
+      ...d,
+      sets: suggestion.sets.map((s) => ({ ...blankSet(), reps: String(s.reps), weight: s.weight > 0 ? String(s.weight) : "" })),
+    }));
+  }
+
+  const plateResult = useMemo(() => {
+    const target = Number(plateTarget);
+    if (!plateTarget.trim() || !Number.isFinite(target) || target <= 0) return null;
+    return plateLoad(target, plateBar, plateUnit === "kg" ? PLATES_KG : PLATES_LB);
+  }, [plateTarget, plateBar, plateUnit]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -87,6 +187,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
           : d
       )
     );
+    if (restAuto) startRest();
   }
 
   function removeSet(exKey: string, setKey: string) {
@@ -175,6 +276,26 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
                 <Trash2 size={15} color="var(--danger)" />
               </button>
             </div>
+            {lastPerformance.has(d.exercise.id) && (() => {
+              const last = lastPerformance.get(d.exercise.id) as LoggedSet[];
+              const suggestion = suggestProgression(last);
+              return (
+                <div style={{ margin: "0 0 10px" }}>
+                  <p className="stat-meta" style={{ margin: 0 }}>{t("logger.lastTime", { summary: formatSetsSummary(last) })}</p>
+                  {suggestion && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                      <span className="stat-meta" style={{ margin: 0 }}>
+                        {t("logger.suggestSummary", { summary: formatSetsSummary(suggestion.sets) })} —{" "}
+                        {t(suggestion.reason === "increase-weight" ? "logger.suggestReasonWeight" : suggestion.reason === "increase-reps" ? "logger.suggestReasonReps" : "logger.suggestReasonRepeat")}
+                      </span>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => applySuggestion(d.key, d.exercise.id)}>
+                        {t("logger.suggestApply")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="set-grid-head">
               <span>{t("logger.setCol")}</span><span>{t("logger.repsCol")}</span><span>{t("logger.weightCol")}</span><span>{t("logger.rpeCol")}</span><span />
@@ -207,6 +328,86 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
         <button className="btn btn-secondary" onClick={() => setPickerOpen(true)}>
           <Plus size={16} /> {t("logger.addExercise")}
         </button>
+
+        <div className="set-block">
+          <div className="set-block-head">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
+              <Timer size={15} color="var(--accent)" /> {t("logger.restTimer")}
+            </span>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
+              <input type="checkbox" checked={restAuto} onChange={(e) => setRestAuto(e.target.checked)} />
+              {t("logger.restAuto")}
+            </label>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {[60, 90, 120, 180].map((s) => (
+              <button key={s} type="button" className={`chip ${restPreset === s ? "chip-on" : ""}`}
+                onClick={() => { setRestPreset(s); if (!restRunning) setRestLeft(s); }}>
+                {t("logger.restPreset", { seconds: s })}
+              </button>
+            ))}
+            <span style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)", minWidth: 64, textAlign: "center" }}>
+              {restLeft !== null ? `${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, "0")}` : `${Math.floor(restPreset / 60)}:${String(restPreset % 60).padStart(2, "0")}`}
+            </span>
+            {!restRunning ? (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => (restLeft !== null && restLeft > 0 && restLeft < restPreset ? startRest(restLeft) : startRest())}>
+                {restLeft !== null && restLeft > 0 && restLeft < restPreset ? t("logger.restResume") : t("logger.restStart")}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={pauseRest}>{t("logger.restPause")}</button>
+            )}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={resetRest}>{t("logger.restReset")}</button>
+          </div>
+          {restLeft !== null && (
+            <div style={{ height: 6, borderRadius: 3, background: "color-mix(in srgb, var(--text-muted) 18%, transparent)", marginTop: 10, overflow: "hidden" }}>
+              <div style={{ height: "100%", width: `${Math.min(100, (restLeft / restPreset) * 100)}%`, background: "var(--accent)", transition: "width 0.2s linear" }} />
+            </div>
+          )}
+          {restFinished && <p role="status" style={{ margin: "8px 0 0", fontSize: 13, fontWeight: 600, color: "var(--success)" }}>{t("logger.restDone")}</p>}
+        </div>
+
+        <div className="set-block">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
+            <Calculator size={15} color="var(--accent)" /> {t("logger.plateTitle")}
+          </span>
+          <div className="form-row" style={{ marginTop: 10 }}>
+            <div className="form-group">
+              <label className="form-label">{t("logger.plateTarget")}</label>
+              <input className="form-input" type="number" min={0} step="0.5" inputMode="decimal"
+                value={plateTarget} onChange={(e) => setPlateTarget(e.target.value)} placeholder={plateUnit === "kg" ? "100" : "225"} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("logger.plateBar")}</label>
+              <select className="form-select" value={plateBar} onChange={(e) => setPlateBar(Number(e.target.value))}>
+                {BAR_WEIGHTS[plateUnit].map((w) => (
+                  <option key={w} value={w}>{t("logger.barLabel", { weight: w, unit: plateUnit === "kg" ? t("logger.plateUnitKg") : t("logger.plateUnitLb") })}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("logger.plateUnitKg")}/{t("logger.plateUnitLb")}</label>
+              <div style={{ display: "flex", gap: 6 }}>
+                {(["kg", "lb"] as const).map((u) => (
+                  <button key={u} type="button" className={`chip ${plateUnit === u ? "chip-on" : ""}`}
+                    onClick={() => { setPlateUnit(u); setPlateBar(BAR_WEIGHTS[u][0]); }}>
+                    {u === "kg" ? t("logger.plateUnitKg") : t("logger.plateUnitLb")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {plateResult && (
+            <p className="stat-meta" style={{ margin: "8px 0 0" }}>
+              {t("logger.platePerSide")}:{" "}
+              {plateResult.perSide.length > 0
+                ? plateResult.perSide.map((p) => (p.count > 1 ? `${p.weight}×${p.count}` : `${p.weight}`)).join(" + ")
+                : "—"}
+              {plateResult.remainderPerSide > 0 && (
+                <> · <span style={{ color: "var(--warning)" }}>{t("logger.plateRemainder", { amount: `${plateResult.remainderPerSide} ${plateUnit}` })}</span></>
+              )}
+            </p>
+          )}
+        </div>
 
         {totals.sets > 0 && (
           <div className="set-totals">
