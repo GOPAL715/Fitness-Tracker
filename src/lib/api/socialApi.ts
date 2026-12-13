@@ -1,0 +1,118 @@
+import { apiClient, json } from "./apiClient";
+
+export type FriendRef = {
+  user_id: string;
+  email?: string | null;
+  display_name?: string | null;
+};
+
+export type FriendRequestRef = FriendRef & { request_id: string };
+
+export type FriendsOverview = {
+  friends: FriendRef[];
+  incoming: FriendRequestRef[];
+  outgoing: FriendRequestRef[];
+};
+
+export type FriendSearchResult = FriendRef & {
+  status: "none" | "outgoing" | "incoming" | "friends";
+  request_id?: string;
+};
+
+export type ChallengeMetric = "WORKOUTS" | "MINUTES" | "STEPS";
+
+export type Challenge = {
+  id: string;
+  creator_id: string;
+  title: string;
+  description?: string | null;
+  metric: ChallengeMetric;
+  target: number;
+  starts_on: string;
+  ends_on: string;
+  participant_count: number;
+  joined: boolean;
+  mine: number;
+  completed: boolean;
+};
+
+export type LeaderboardEntry = {
+  user_id: string;
+  display_name?: string | null;
+  email?: string | null;
+  me: boolean;
+  progress: number;
+  completed: boolean;
+  joined_at: string;
+};
+
+export type ChallengeDetail = Challenge & { leaderboard: LeaderboardEntry[] };
+
+export type ChallengeInvite = {
+  invite_id: string;
+  challenge_id: string;
+  title: string;
+  metric: ChallengeMetric;
+  target: number;
+  ends_on: string;
+  invited_by: string;
+  invited_by_name?: string | null;
+  created_at: string;
+};
+
+export type CreateChallengePayload = {
+  title: string;
+  description?: string | null;
+  metric: ChallengeMetric;
+  target: number;
+  starts_on?: string | null;
+  ends_on?: string | null;
+};
+
+export const getFriendsOverview = () =>
+  apiClient<FriendsOverview>("/friends");
+
+export const searchFriends = (email: string) =>
+  apiClient<FriendSearchResult[]>(`/friends/search?email=${encodeURIComponent(email.trim())}`);
+
+export const sendFriendRequest = (userId: string) =>
+  apiClient<{ request_id: string; status: string }>("/friends/requests", {
+    method: "POST",
+    ...json({ addressee_id: userId }),
+  });
+
+export const acceptFriendRequest = (requestId: string) =>
+  apiClient(`/friends/requests/${requestId}/accept`, { method: "POST", ...json({}) });
+
+export const declineFriendRequest = (requestId: string) =>
+  apiClient(`/friends/requests/${requestId}/decline`, { method: "POST", ...json({}) });
+
+export const removeFriend = (userId: string) =>
+  apiClient(`/friends/${userId}`, { method: "DELETE" });
+
+export const createChallenge = (payload: CreateChallengePayload) =>
+  apiClient<Challenge>("/challenges", { method: "POST", ...json(payload) });
+
+export const listMyChallenges = () => apiClient<Challenge[]>("/challenges");
+
+export const discoverChallenges = () => apiClient<Challenge[]>("/challenges/discover");
+
+export const getChallenge = (id: string) => apiClient<ChallengeDetail>(`/challenges/${id}`);
+
+export const joinChallenge = (id: string) =>
+  apiClient<Challenge>(`/challenges/${id}/join`, { method: "POST", ...json({}) });
+
+export const leaveChallenge = (id: string) =>
+  apiClient(`/challenges/${id}/leave`, { method: "DELETE" });
+
+export const inviteToChallenge = (challengeId: string, userId: string) =>
+  apiClient(`/challenges/${challengeId}/invite`, { method: "POST", ...json({ user_id: userId }) });
+
+export const listIncomingInvites = () =>
+  apiClient<ChallengeInvite[]>("/challenges/invites/incoming");
+
+export const acceptChallengeInvite = (inviteId: string) =>
+  apiClient(`/challenges/invites/${inviteId}/accept`, { method: "POST", ...json({}) });
+
+export const declineChallengeInvite = (inviteId: string) =>
+  apiClient(`/challenges/invites/${inviteId}/decline`, { method: "POST", ...json({}) });

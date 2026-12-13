@@ -22,6 +22,8 @@ const CoachView = lazy(() => import("./views/CoachView"));
 const CalendarView = lazy(() => import("./views/CalendarView"));
 const ProfileView = lazy(() => import("./views/ProfileView"));
 const NotificationSettingsView = lazy(() => import("./views/NotificationSettingsView"));
+const FriendsView = lazy(() => import("./views/FriendsView"));
+const ChallengesView = lazy(() => import("./views/ChallengesView"));
 const ReminderDetailView = lazy(() => import("./views/ReminderDetailView"));
 const RemindersView = lazy(() => import("./views/RemindersView"));
 const ReminderFormModal = lazy(() => import("./views/ReminderFormModal"));
@@ -324,6 +326,10 @@ export default function App() {
       }} />}
 
       {tab === "calendar" && <CalendarView />}
+
+      {tab === "friends" && <FriendsView />}
+
+      {tab === "challenges" && <ChallengesView />}
 
       {/* Phase 18: the notification settings centre is a sub-view of Profile rather than a new tab.
           It is a focused screen reached from the profile summary, and giving it a tab would add a

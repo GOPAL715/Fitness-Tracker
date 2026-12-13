@@ -232,7 +232,10 @@ describe("tab configuration", () => {
       // notification deep-links into the same detail view that tab opens.
       "reminders",
       // "coach" is new in Phase 9: the Coach has its own surface rather than living in Profile.
-      "habits", "goals", "coach", "calendar", "profile",
+      "habits", "goals", "coach", "calendar",
+      // "friends"/"challenges" are the social layer (V25): requests/friends, then
+      // time-boxed challenges with leaderboards measured from tracked data.
+      "friends", "challenges", "profile",
       // "admin" is deployment-admin only: it lives in the same list, and AppShell hides it
       // unless the server confirmed admin access for this user.
       "admin",
