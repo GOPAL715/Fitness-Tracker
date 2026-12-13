@@ -6,6 +6,7 @@ import HabitsView from "../src/views/HabitsView";
 import TodayView from "../src/views/TodayView";
 import ProgressView from "../src/views/ProgressView";
 import WorkoutsView from "../src/views/WorkoutsView";
+import NutritionView from "../src/views/NutritionView";
 import CoachView from "../src/views/CoachView";
 import CalendarView from "../src/views/CalendarView";
 import { vi } from "vitest";
@@ -177,6 +178,24 @@ describe("LocaleProvider", () => {
     expect(await screen.findByRole("heading", { name: "कसरत" })).toBeTruthy();
     expect(screen.getAllByText(/साप्ताहिक योजना/).length).toBeGreaterThan(0);
     expect(screen.getByText(/अभी कोई योजना नहीं/)).toBeTruthy();
+  });
+
+  it("localizes NutritionView (3e) in Hindi", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <NutritionView
+          meals={[]}
+          mealItems={[]}
+          foods={[]}
+          profile={null}
+          todayMetric={null}
+          onRefresh={() => undefined}
+        />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "पोषण" })).toBeTruthy();
+    expect(screen.getAllByText(/खाना स्कैन/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/आज कोई भोजन दर्ज नहीं/)).toBeTruthy();
   });
 
   it("localizes HabitsView (3b) in Hindi", async () => {

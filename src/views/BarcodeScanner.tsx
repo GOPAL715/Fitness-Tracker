@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "../lib/i18n";
 
 /**
  * Live barcode scanning via the browser's BarcodeDetector (Chrome/Android), with manual
@@ -14,6 +15,7 @@ export function BarcodeScanner({
   onDetected: (code: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,13 +29,13 @@ export function BarcodeScanner({
     (async () => {
       const Detector = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> } }).BarcodeDetector;
       if (!Detector) {
-        setError("Live scanning is not supported in this browser — type the barcode instead.");
+        setError(t("barcode.unsupported"));
         return;
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
       } catch {
-        setError("Camera access was denied or is unavailable — type the barcode instead.");
+        setError(t("barcode.cameraDenied"));
         return;
       }
       if (!videoRef.current || stopped) {
@@ -74,7 +76,7 @@ export function BarcodeScanner({
       <video ref={videoRef} muted playsInline style={{ width: "100%", borderRadius: 10, background: "var(--bg)" }} />
       {error && <p className="form-error" role="alert"><span>{error}</span></p>}
       <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} style={{ marginTop: 8 }}>
-        Close scanner
+        {t("barcode.close")}
       </button>
     </div>
   );

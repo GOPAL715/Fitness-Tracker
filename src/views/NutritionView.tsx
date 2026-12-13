@@ -14,6 +14,8 @@ import { Modal, EmptyState, SectionHeader, ProgressRing, UndoBanner } from "../c
 import { useUndoDelete } from "../lib/useUndoDelete";
 import { todayISO, dateOffset, formatDate, round } from "../lib/utils";
 import FoodScannerModal from "./FoodScannerModal";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Props = {
   meals: Meal[];
@@ -39,6 +41,9 @@ let rowCounter = 0;
 const nextRowKey = () => `r${++rowCounter}`;
 
 export default function NutritionView({ meals, mealItems, foods, profile, todayMetric, autoOpenScannerSignal, onRefresh }: Props) {
+  const { t } = useLocale();
+  const mealTypeLabel = (value: string) =>
+    t(({ Breakfast: "nutrition.typeBreakfast", Lunch: "nutrition.typeLunch", Dinner: "nutrition.typeDinner", Snack: "nutrition.typeSnack" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {});
   const [manualOpen, setManualOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const lastAutoOpenRef = useRef(0);
@@ -144,10 +149,10 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
 
   async function saveCustomFood() {
     const name = customForm.name.trim();
-    if (!name) { setCustomError("Give the food a name."); return; }
+    if (!name) { setCustomError(t("nutrition.customNameRequired")); return; }
     const calories = Number(customForm.calories);
     if (!Number.isFinite(calories) || calories < 0) {
-      setCustomError("Enter calories per 100 g (0 or more).");
+      setCustomError(t("nutrition.customCaloriesRequired"));
       return;
     }
     const optional = (label: string, v: string): number | null | "invalid" => {
@@ -162,7 +167,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     const sugar_g = optional("Sugar", customForm.sugar_g);
     const sodium_mg = optional("Sodium", customForm.sodium_mg);
     if ([protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg].includes("invalid")) {
-      setCustomError("Macro values must be numbers (0 or more, per 100 g).");
+      setCustomError(t("nutrition.customMacroInvalid"));
       return;
     }
     setCustomSaving(true);
@@ -191,7 +196,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     } catch (e) {
       setCustomError(e instanceof ApiError && e.message
         ? e.message
-        : "That food could not be created. Please try again.");
+        : t("nutrition.customSaveError"));
     } finally {
       setCustomSaving(false);
     }
@@ -205,7 +210,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     } catch (e) {
       setBarcodeError(e instanceof ApiError && e.message
         ? e.message
-        : "That food could not be deleted. Please try again.");
+        : t("nutrition.customDeleteError"));
     }
   }
 
@@ -219,10 +224,10 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
         addDraft(food);
         setBarcodeCode("");
       } else {
-        setBarcodeError("No food found for that barcode.");
+        setBarcodeError(t("nutrition.barcodeNotFound"));
       }
     } catch {
-      setBarcodeError("No food found for that barcode. Check the digits and try again.");
+      setBarcodeError(t("nutrition.barcodeNotFoundRetry"));
     }
   }
 
@@ -234,7 +239,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
 
   async function saveManualMeal() {
     if (drafts.length === 0) {
-      setError("Add at least one food item.");
+      setError(t("nutrition.mealItemsRequired"));
       return;
     }
     const name = mealForm.name.trim() || drafts.map((d) => d.food.name).slice(0, 3).join(", ");
@@ -245,7 +250,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
 
     try {
       await completeMeal({ meal: { meal_date: today, meal_type: mealForm.meal_type.toUpperCase(), name, source: 'manual' }, items: drafts.map((d) => ({ food_id: d.food.id, grams: d.grams, quantity: 1 })) });
-    } catch { setSaving(false); setError('That meal could not be saved. Please try again.'); return; }
+    } catch { setSaving(false); setError(t("nutrition.mealSaveError")); return; }
     setSaving(false);
     setManualOpen(false);
     onRefresh();
@@ -259,13 +264,13 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     const snapshot = itemsForMeal(id);
     const { error } = await apiData.from("meals").delete().eq("id", id);
     if (error) {
-      setError("That meal could not be deleted. Please try again.");
+      setError(t("nutrition.mealDeleteError"));
       return;
     }
     setError(null);
     onRefresh();
     if (meal && snapshot.length > 0 && snapshot.every((i) => i.food_id)) {
-      offerUndo(`Deleted ${meal.name}`, async () => {
+      offerUndo(t("nutrition.deletedMeal", { name: meal.name }), async () => {
         try {
           await completeMeal({
             meal: { meal_date: meal.meal_date, meal_type: meal.meal_type, name: meal.name, source: "manual" },
@@ -273,7 +278,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
           });
           onRefresh();
         } catch {
-          setError("That meal could not be restored.");
+          setError(t("nutrition.mealRestoreError"));
         }
       });
     }
@@ -290,7 +295,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   async function repeatMeal(m: Meal) {
     const items = itemsForMeal(m.id).filter((i) => i.food_id);
     if (items.length === 0) {
-      setError("That meal has no foods on record, so it cannot be repeated.");
+      setError(t("nutrition.mealNoFoods"));
       return;
     }
     setError(null);
@@ -301,7 +306,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       });
       onRefresh();
     } catch {
-      setError("That meal could not be repeated. Please try again.");
+      setError(t("nutrition.mealRepeatError"));
     }
   }
 
@@ -319,14 +324,14 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title="Nutrition" subtitle="Calories, macros and hydration for today" />
+        <SectionHeader title={t("nutrition.title")} subtitle={t("nutrition.subtitle")} />
       {undoOffer && <UndoBanner message={undoOffer.message} onUndo={() => void runUndo()} onDismiss={dismissUndo} />}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn" onClick={() => setScannerOpen(true)}>
-            <Camera size={16} /> Scan food with AI
+            <Camera size={16} /> {t("nutrition.scanFood")}
           </button>
           <button className="btn btn-secondary" onClick={openManual}>
-            <Plus size={16} /> Manual entry
+            <Plus size={16} /> {t("nutrition.manualEntry")}
           </button>
         </div>
       </div>
@@ -334,42 +339,42 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       <div className="card">
         <div className="ring-wrap" style={{ justifyContent: "space-around", flexWrap: "wrap", gap: 28 }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            <ProgressRing value={totals.calories} max={calorieTarget} size={130} stroke={12} color="var(--warning)" sublabel="CALORIES" />
-            <span className="stat-meta">{Math.max(0, calorieTarget - totals.calories)} remaining</span>
+            <ProgressRing value={totals.calories} max={calorieTarget} size={130} stroke={12} color="var(--warning)" sublabel={t("nutrition.caloriesSub")} />
+            <span className="stat-meta">{t("nutrition.remaining", { remaining: Math.max(0, calorieTarget - totals.calories) })}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            <ProgressRing value={totals.protein} max={proteinTarget} size={130} stroke={12} color="var(--accent)" sublabel="PROTEIN" />
-            <span className="stat-meta">{totals.protein}g of {proteinTarget}g</span>
+            <ProgressRing value={totals.protein} max={proteinTarget} size={130} stroke={12} color="var(--accent)" sublabel={t("nutrition.proteinSub")} />
+            <span className="stat-meta">{t("nutrition.proteinOf", { value: totals.protein, target: proteinTarget })}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            <ProgressRing value={todayMetric?.water_oz ?? 0} max={waterTarget} size={130} stroke={12} color="var(--cyan)" sublabel="WATER" />
-            <span className="stat-meta">{todayMetric?.water_oz ?? 0} of {waterTarget} oz</span>
+            <ProgressRing value={todayMetric?.water_oz ?? 0} max={waterTarget} size={130} stroke={12} color="var(--cyan)" sublabel={t("nutrition.waterSub")} />
+            <span className="stat-meta">{t("nutrition.waterOf", { value: todayMetric?.water_oz ?? 0, target: waterTarget })}</span>
           </div>
         </div>
       </div>
 
       <div className="grid-4">
-        <MacroCard icon={<Flame size={18} />} label="Calories" value={totals.calories} unit="kcal" color="var(--warning)" target={calorieTarget} />
-        <MacroCard icon={<Beef size={18} />} label="Protein" value={totals.protein} unit="g" color="var(--accent)" target={proteinTarget} />
-        <MacroCard icon={<Utensils size={18} />} label="Carbs" value={totals.carbs} unit="g" color="var(--success)" target={Math.round(calorieTarget * 0.45 / 4)} />
-        <MacroCard icon={<Droplets size={18} />} label="Fat" value={totals.fat} unit="g" color="var(--violet)" target={Math.round(calorieTarget * 0.28 / 9)} />
+        <MacroCard icon={<Flame size={18} />} label={t("nutrition.calories")} value={totals.calories} unit="kcal" color="var(--warning)" target={calorieTarget} />
+        <MacroCard icon={<Beef size={18} />} label={t("today.protein")} value={totals.protein} unit="g" color="var(--accent)" target={proteinTarget} />
+        <MacroCard icon={<Utensils size={18} />} label={t("today.carbs")} value={totals.carbs} unit="g" color="var(--success)" target={Math.round(calorieTarget * 0.45 / 4)} />
+        <MacroCard icon={<Droplets size={18} />} label={t("today.fat")} value={totals.fat} unit="g" color="var(--violet)" target={Math.round(calorieTarget * 0.28 / 9)} />
       </div>
 
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Today's meals</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("nutrition.todayMeals")}</h3>
         {todayMeals.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<Utensils size={28} color="var(--text-faint)" />}
-              title="No meals logged today"
-              message="Log a meal manually or scan a photo to see how your nutrition supports training."
+              title={t("nutrition.noMealsTitle")}
+              message={t("nutrition.noMealsMsg")}
               action={
                 <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
                   <button className="btn btn-sm" onClick={() => setScannerOpen(true)}>
-                    <Camera size={14} /> Scan food
+                    <Camera size={14} /> {t("nutrition.scanFoodBtn")}
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={openManual}>
-                    <Plus size={14} /> Manual entry
+                    <Plus size={14} /> {t("nutrition.manualEntry")}
                   </button>
                 </div>
               }
@@ -389,14 +394,14 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     <div className="workout-info">
                       <div className="workout-title">{m.name}</div>
                       <div className="workout-meta">
-                        <span>{m.meal_type}</span>
+                        <span>{mealTypeLabel(m.meal_type)}</span>
                         <span>{m.calories} kcal</span>
-                        <span>{m.protein_g}g protein</span>
-                        <span>{m.carbs_g}g carbs</span>
-                        <span>{m.fat_g}g fat</span>
+                        <span>{t("nutrition.proteinLine", { value: m.protein_g })}</span>
+                        <span>{t("nutrition.carbsLine", { value: m.carbs_g })}</span>
+                        <span>{t("nutrition.fatLine", { value: m.fat_g })}</span>
                         {m.source === "scanner" && (
                           <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>
-                            <Camera size={11} /> AI scanned
+                            <Camera size={11} /> {t("nutrition.aiScanned")}
                           </span>
                         )}
                       </div>
@@ -404,10 +409,10 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     <div style={{ display: "flex", gap: 8 }}>
                       {items.length > 0 && (
                         <button className="btn btn-secondary btn-sm" onClick={() => setExpanded(isOpen ? null : m.id)}>
-                          {isOpen ? "Hide" : `${items.length} item${items.length === 1 ? "" : "s"}`}
+                          {isOpen ? t("nutrition.hideBtn") : t(items.length === 1 ? "nutrition.itemsCountOne" : "nutrition.itemsCount", { count: items.length })}
                         </button>
                       )}
-                      <button className="btn btn-secondary btn-sm" onClick={() => deleteMeal(m.id)} aria-label="Delete meal">
+                      <button className="btn btn-secondary btn-sm" onClick={() => deleteMeal(m.id)} aria-label={t("nutrition.deleteMealAria")}>
                         <Trash2 size={14} color="var(--danger)" />
                       </button>
                     </div>
@@ -421,7 +426,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                             {i.food_name} <span className="stat-meta">· {Math.round(i.grams)}g</span>
                           </span>
                           <span className="stat-meta">
-                            {Math.round(i.calories)} kcal · {round(i.protein_g, 1)}g protein
+                            {Math.round(i.calories)} kcal · {t("nutrition.proteinLine", { value: round(i.protein_g, 1) })}
                           </span>
                         </div>
                       ))}
@@ -436,8 +441,8 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
 
       {recentMeals.length > 0 && (
         <div>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 4px" }}>Quick add</h3>
-          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>Log a meal you have eaten before in one tap.</p>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 4px" }}>{t("nutrition.quickAdd")}</h3>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>{t("nutrition.quickAddNote")}</p>
           <div className="grid-3">
             {recentMeals.map((m) => (
               <button key={m.id} className="card" onClick={() => repeatMeal(m)} style={{ textAlign: "left", cursor: "pointer" }}>
@@ -445,7 +450,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{m.name}</span>
                   <Plus size={15} color="var(--accent)" />
                 </div>
-                <span className="stat-meta">{m.calories} kcal · {m.protein_g}g protein · {formatDate(m.meal_date)}</span>
+                <span className="stat-meta">{m.calories} kcal · {t("nutrition.proteinLine", { value: m.protein_g })} · {formatDate(m.meal_date)}</span>
               </button>
             ))}
           </div>
@@ -453,38 +458,38 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       )}
 
       <div className="card">
-        <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", margin: "0 0 16px" }}>This week's nutrition</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", margin: "0 0 16px" }}>{t("nutrition.weekTitle")}</h3>
         <div className="grid-4">
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.calories / 7).toLocaleString()}</div><span className="stat-meta">avg calories per day</span></div>
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.protein / 7)}g</div><span className="stat-meta">avg protein per day</span></div>
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.carbs / 7)}g</div><span className="stat-meta">avg carbs per day</span></div>
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{fiberTotal}g</div><span className="stat-meta">fiber today</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.calories / 7).toLocaleString()}</div><span className="stat-meta">{t("nutrition.avgCalories")}</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.protein / 7)}g</div><span className="stat-meta">{t("nutrition.avgProtein")}</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.carbs / 7)}g</div><span className="stat-meta">{t("nutrition.avgCarbs")}</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{fiberTotal}g</div><span className="stat-meta">{t("nutrition.fiberToday")}</span></div>
         </div>
       </div>
 
       {manualOpen && (
-        <Modal title="Add a meal" onClose={() => setManualOpen(false)}>
+        <Modal title={t("nutrition.addMealTitle")} onClose={() => setManualOpen(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Meal</label>
+                <label className="form-label">{t("nutrition.mealTypeLabel")}</label>
                 <select className="form-select" value={mealForm.meal_type} onChange={(e) => setMealForm({ ...mealForm, meal_type: e.target.value })}>
-                  {MEAL_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {MEAL_TYPES.map((value) => <option key={value} value={value}>{mealTypeLabel(value)}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Meal name (optional)</label>
-                <input className="form-input" placeholder="e.g. Chicken bowl" value={mealForm.name} onChange={(e) => setMealForm({ ...mealForm, name: e.target.value })} />
+                <label className="form-label">{t("nutrition.mealNameLabel")}</label>
+                <input className="form-input" placeholder={t("nutrition.mealNamePlaceholder")} value={mealForm.name} onChange={(e) => setMealForm({ ...mealForm, name: e.target.value })} />
               </div>
             </div>
 
             <div>
-              <div className="stat-label" style={{ marginBottom: 8 }}>Foods in this meal</div>
+              <div className="stat-label" style={{ marginBottom: 8 }}>{t("nutrition.foodsInMeal")}</div>
               {drafts.length === 0 && (
                 <p style={{ fontSize: 13, color: "var(--text-faint)", margin: "0 0 10px" }}>
-                  Search the nutrition database to add foods.
+                  {t("nutrition.searchDbHint")}
                 </p>
               )}
               <div className="flex-col" style={{ gap: 8 }}>
@@ -497,22 +502,22 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                           <div className="scan-item-name">{d.food.name}</div>
                           <div className="scan-item-nutrition" style={{ marginTop: 4 }}>
                             <span>≈{Math.round(v.calories)} kcal</span>
-                            <span>{round(v.protein_g, 1)}g protein</span>
+                            <span>{t("nutrition.proteinLine", { value: round(v.protein_g, 1) })}</span>
                           </div>
                         </div>
-                        <button className="icon-btn" onClick={() => setDrafts((prev) => prev.filter((_, i) => i !== idx))} aria-label="Remove item">
+                        <button className="icon-btn" onClick={() => setDrafts((prev) => prev.filter((_, i) => i !== idx))} aria-label={t("nutrition.removeItemAria")}>
                           <X size={15} color="var(--danger)" />
                         </button>
                       </div>
                       <div className="scan-item-controls">
                         <div className="portion-control">
-                          <button className="portion-btn" onClick={() => setGrams(d.key, d.grams - 10)} aria-label="Decrease">−</button>
-                          <input className="form-input portion-input" type="number" min={1} value={Math.round(d.grams)} onChange={(e) => setGrams(d.key, Number(e.target.value))} aria-label="Grams" />
+                          <button className="portion-btn" onClick={() => setGrams(d.key, d.grams - 10)} aria-label={t("nutrition.decreaseAria")}>−</button>
+                          <input className="form-input portion-input" type="number" min={1} value={Math.round(d.grams)} onChange={(e) => setGrams(d.key, Number(e.target.value))} aria-label={t("nutrition.gramsAria")} />
                           <span className="portion-unit">g</span>
-                          <button className="portion-btn" onClick={() => setGrams(d.key, d.grams + 10)} aria-label="Increase">+</button>
+                          <button className="portion-btn" onClick={() => setGrams(d.key, d.grams + 10)} aria-label={t("nutrition.increaseAria")}>+</button>
                         </div>
                         <button className="btn btn-secondary btn-sm" onClick={() => { setPickerTarget(idx); setFoodPickerOpen(true); }}>
-                          <Search size={13} /> Change
+                          <Search size={13} /> {t("nutrition.changeBtn")}
                         </button>
                       </div>
                     </div>
@@ -520,24 +525,24 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                 })}
               </div>
               <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} onClick={() => { setPickerTarget(null); setFoodPickerOpen(true); }}>
-                <Plus size={14} /> Add food
+                <Plus size={14} /> {t("nutrition.addFoodBtn")}
               </button>
             </div>
 
             {draftTotals && (
               <div className="scan-totals">
-                <div><span className="stat-meta">Calories</span><strong>{Math.round(draftTotals.calories)}</strong></div>
-                <div><span className="stat-meta">Protein</span><strong>{round(draftTotals.protein_g, 1)}g</strong></div>
-                <div><span className="stat-meta">Carbs</span><strong>{round(draftTotals.carbs_g, 1)}g</strong></div>
-                <div><span className="stat-meta">Fat</span><strong>{round(draftTotals.fat_g, 1)}g</strong></div>
-                <div><span className="stat-meta">Fiber</span><strong>{round(draftTotals.fiber_g, 1)}g</strong></div>
+                <div><span className="stat-meta">{t("nutrition.calories")}</span><strong>{Math.round(draftTotals.calories)}</strong></div>
+                <div><span className="stat-meta">{t("today.protein")}</span><strong>{round(draftTotals.protein_g, 1)}g</strong></div>
+                <div><span className="stat-meta">{t("today.carbs")}</span><strong>{round(draftTotals.carbs_g, 1)}g</strong></div>
+                <div><span className="stat-meta">{t("today.fat")}</span><strong>{round(draftTotals.fat_g, 1)}g</strong></div>
+                <div><span className="stat-meta">{t("today.fiber")}</span><strong>{round(draftTotals.fiber_g, 1)}g</strong></div>
               </div>
             )}
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setManualOpen(false)}>Cancel</button>
+              <button className="btn btn-secondary" onClick={() => setManualOpen(false)}>{t("common.cancel")}</button>
               <button className="btn" onClick={saveManualMeal} disabled={saving}>
-                <Check size={16} /> {saving ? "Saving…" : "Save meal"}
+                <Check size={16} /> {saving ? t("common.saving") : t("nutrition.saveMeal")}
               </button>
             </div>
 
@@ -545,8 +550,8 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
               <div className="picker-overlay">
                 <div className="picker">
                   <div className="picker-head">
-                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{pickerTarget !== null ? "Change food" : "Add food"}</span>
-                    <button className="icon-btn" onClick={() => { setFoodPickerOpen(false); setPickerTarget(null); }} aria-label="Close">
+                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{pickerTarget !== null ? t("nutrition.pickerChange") : t("nutrition.pickerAdd")}</span>
+                    <button className="icon-btn" onClick={() => { setFoodPickerOpen(false); setPickerTarget(null); }} aria-label={t("nutrition.closePickerAria")}>
                       <X size={16} color="var(--text-muted)" />
                     </button>
                   </div>
@@ -554,26 +559,26 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     <input
                       className="form-input"
                       style={{ flex: 1 }}
-                      placeholder="Barcode (e.g. 012345678905)"
-                      aria-label="Barcode"
+                      placeholder={t("nutrition.barcodePlaceholder")}
+                      aria-label={t("nutrition.barcodeLabel")}
                       inputMode="numeric"
                       value={barcodeCode}
                       onChange={(e) => setBarcodeCode(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") void lookupBarcodeCode(barcodeCode); }}
                     />
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => void lookupBarcodeCode(barcodeCode)}>
-                      Look up
+                      {t("nutrition.lookupBtn")}
                     </button>
                     {canScan && (
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScanning((v) => !v)}>
-                        {scanning ? "Stop scan" : "Scan"}
+                        {scanning ? t("nutrition.stopScanBtn") : t("nutrition.scanBtn")}
                       </button>
                     )}
                   </div>
                   {barcodeError && <p className="form-error" role="alert"><span>{barcodeError}</span></p>}
                   <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={openCustomForCreate}>
-                      <Plus size={14} /> Create custom food
+                      <Plus size={14} /> {t("nutrition.createCustomFood")}
                     </button>
                   </div>
                   {scanning && (
@@ -584,7 +589,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   )}
                   <div style={{ position: "relative", marginBottom: 12 }}>
                     <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
-                    <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search the nutrition database" value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
+                    <input className="form-input" style={{ paddingLeft: 36 }} placeholder={t("nutrition.searchDbPlaceholder")} value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
                   </div>
                   <div className="picker-list">
                     {filteredFoods.map((f) => (
@@ -595,14 +600,14 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                           onClick={() => addDraft(f)}
                         >
                           <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{f.name}</span>
-                          <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
+                          <span className="stat-meta">{t("nutrition.foodPer100g", { calories: f.calories, protein: f.protein_g })}</span>
                         </button>
                         {f.source === "custom" && (
                           <>
                             <button
                               type="button"
                               className="icon-btn"
-                              aria-label={`Edit ${f.name}`}
+                              aria-label={t("nutrition.editFoodAria", { name: f.name })}
                               onClick={() => openCustomForEdit(f)}
                             >
                               <Pencil size={15} color="var(--text-muted)" />
@@ -610,7 +615,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                             <button
                               type="button"
                               className="icon-btn"
-                              aria-label={`Delete ${f.name}`}
+                              aria-label={t("nutrition.deleteFoodAria", { name: f.name })}
                               onClick={() => void deleteCustom(f)}
                             >
                               <Trash2 size={15} color="var(--danger)" />
@@ -620,7 +625,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                       </div>
                     ))}
                     {filteredFoods.length === 0 && (
-                      <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food found.</p>
+                      <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>{t("nutrition.noMatchingFood")}</p>
                     )}
                   </div>
                 </div>
@@ -629,28 +634,28 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
 
             {customOpen && (
               <Modal
-                title={customEditingId ? "Edit custom food" : "Create custom food"}
+                title={customEditingId ? t("nutrition.customEditTitle") : t("nutrition.customCreateTitle")}
                 onClose={() => { setCustomOpen(false); setCustomEditingId(null); }}
               >
                 <div className="flex-col" style={{ gap: 14 }}>
                   <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
-                    Your own food, saved to your personal list. Values are per 100 g — the same basis as the catalog. Barcode is optional.
+                    {t("nutrition.customIntro")}
                   </p>
                   {customError && <div className="form-error" role="alert"><span>{customError}</span></div>}
                   <div className="form-group">
-                    <label className="form-label">Name</label>
+                    <label className="form-label">{t("nutrition.nameLabel")}</label>
                     <input
                       className="form-input"
-                      placeholder="e.g. Mom's curry sauce"
+                      placeholder={t("nutrition.namePlaceholder")}
                       value={customForm.name}
                       onChange={(e) => setCustomForm({ ...customForm, name: e.target.value })}
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Barcode (optional)</label>
+                    <label className="form-label">{t("nutrition.barcodeOptLabel")}</label>
                     <input
                       className="form-input"
-                      placeholder="e.g. 012345678905"
+                      placeholder={t("nutrition.barcodePlaceholderShort")}
                       inputMode="numeric"
                       value={customForm.barcode}
                       onChange={(e) => setCustomForm({ ...customForm, barcode: e.target.value })}
@@ -658,42 +663,42 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   </div>
                   <div className="form-row">
                     <div className="form-group">
-                      <label className="form-label">Calories per 100 g</label>
-                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Calories per 100 g" value={customForm.calories} onChange={(e) => setCustomForm({ ...customForm, calories: e.target.value })} />
+                      <label className="form-label">{t("nutrition.calories100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.calories100Label")} value={customForm.calories} onChange={(e) => setCustomForm({ ...customForm, calories: e.target.value })} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Protein per 100 g (g)</label>
-                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Protein per 100 g" value={customForm.protein_g} onChange={(e) => setCustomForm({ ...customForm, protein_g: e.target.value })} />
-                    </div>
-                  </div>
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label className="form-label">Carbs per 100 g (g)</label>
-                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Carbs per 100 g" value={customForm.carbs_g} onChange={(e) => setCustomForm({ ...customForm, carbs_g: e.target.value })} />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Fat per 100 g (g)</label>
-                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Fat per 100 g" value={customForm.fat_g} onChange={(e) => setCustomForm({ ...customForm, fat_g: e.target.value })} />
+                      <label className="form-label">{t("nutrition.protein100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.protein100Label")} value={customForm.protein_g} onChange={(e) => setCustomForm({ ...customForm, protein_g: e.target.value })} />
                     </div>
                   </div>
                   <div className="form-row">
                     <div className="form-group">
-                      <label className="form-label">Fiber per 100 g (g)</label>
-                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Fiber per 100 g" value={customForm.fiber_g} onChange={(e) => setCustomForm({ ...customForm, fiber_g: e.target.value })} />
+                      <label className="form-label">{t("nutrition.carbs100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.carbs100Label")} value={customForm.carbs_g} onChange={(e) => setCustomForm({ ...customForm, carbs_g: e.target.value })} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Sugar per 100 g (g)</label>
-                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Sugar per 100 g" value={customForm.sugar_g} onChange={(e) => setCustomForm({ ...customForm, sugar_g: e.target.value })} />
+                      <label className="form-label">{t("nutrition.fat100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.fat100Label")} value={customForm.fat_g} onChange={(e) => setCustomForm({ ...customForm, fat_g: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">{t("nutrition.fiber100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.fiber100Label")} value={customForm.fiber_g} onChange={(e) => setCustomForm({ ...customForm, fiber_g: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">{t("nutrition.sugar100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.sugar100Label")} value={customForm.sugar_g} onChange={(e) => setCustomForm({ ...customForm, sugar_g: e.target.value })} />
                     </div>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Sodium per 100 g (mg)</label>
-                    <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Sodium per 100 g" value={customForm.sodium_mg} onChange={(e) => setCustomForm({ ...customForm, sodium_mg: e.target.value })} />
+                    <label className="form-label">{t("nutrition.sodium100Label")}</label>
+                    <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.sodium100Label")} value={customForm.sodium_mg} onChange={(e) => setCustomForm({ ...customForm, sodium_mg: e.target.value })} />
                   </div>
                   <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                    <button className="btn btn-secondary" onClick={() => { setCustomOpen(false); setCustomEditingId(null); }}>Cancel</button>
+                    <button className="btn btn-secondary" onClick={() => { setCustomOpen(false); setCustomEditingId(null); }}>{t("common.cancel")}</button>
                     <button className="btn" onClick={() => void saveCustomFood()} disabled={customSaving}>
-                      {customSaving ? "Saving…" : customEditingId ? "Save changes" : "Create food"}
+                      {customSaving ? t("common.saving") : customEditingId ? t("nutrition.saveChanges") : t("nutrition.createFood")}
                     </button>
                   </div>
                 </div>
@@ -715,6 +720,7 @@ function MacroCard({
 }: {
   icon: React.ReactNode; label: string; value: number; unit: string; color: string; target: number;
 }) {
+  const { t } = useLocale();
   const pct = target > 0 ? Math.round((value / target) * 100) : 0;
   return (
     <div className="card">
@@ -728,7 +734,7 @@ function MacroCard({
       <div className="stat-bar" style={{ marginBottom: 6 }}>
         <div className="stat-bar-fill" style={{ width: `${Math.min(100, pct)}%`, background: color }} />
       </div>
-      <span className="stat-meta">{pct}% of target</span>
+      <span className="stat-meta">{t("nutrition.ofTarget", { pct })}</span>
     </div>
   );
 }

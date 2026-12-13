@@ -9,6 +9,8 @@ import { confidenceLabel, needsReview } from "../lib/foodScan";
 import { findCatalogFood } from "../lib/foodMatch";
 import { mapScanError, type ScanErrorKind } from "../lib/foodScanErrors";
 import { todayISO, round } from "../lib/utils";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type DraftItem = {
   key: string;
@@ -28,7 +30,11 @@ let counter = 0;
 const nextKey = () => `i${++counter}`;
 
 export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
-  
+  const { t } = useLocale();
+  const scanErr = (kind: ScanErrorKind | null): string =>
+    t(({ temporary_provider_unavailable: "scanner.errTemporary", configuration: "scanner.errConfiguration", invalid_request: "scanner.errInvalid", no_food_detected: "scanner.errNoFood" })[kind ?? "invalid_request"] as TranslationKey);
+  const mealTypeLabel = (value: string) =>
+    t(({ Breakfast: "nutrition.typeBreakfast", Lunch: "nutrition.typeLunch", Dinner: "nutrition.typeDinner", Snack: "nutrition.typeSnack" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {});
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
@@ -68,7 +74,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     if (!selected) return;
     const check = isValidImageFile(selected);
     if (!check.ok) {
-      setError(check.reason ?? "That image cannot be used.");
+      setError(t("scanner.imageInvalid"));
       setErrorKind("invalid_request");
       return;
     }
@@ -93,7 +99,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
       if (rows.length === 0) {
         // The server sends a safe code and message; only those are used to choose the message.
         const view = mapScanError(new Error(typeof payload?.error === "string" ? payload.error : ""), payload);
-        setError(view.message);
+        setError(scanErr(view.kind));
         setErrorKind(view.kind);
         setRecordedProviderError(true);
         setNotConfigured(view.kind === "configuration");
@@ -110,7 +116,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
           key: nextKey(),
           itemId: row.id,
           food_id: matched?.id ?? row.foodId ?? null,
-          food_name: matched?.name ?? row.name ?? "Unknown food",
+          food_name: matched?.name ?? row.name ?? t("scanner.unknownFood"),
           grams: Number(row.grams ?? 100),
           confidence: row.confidence == null ? null : Number(row.confidence),
           user_edited: false,
@@ -121,7 +127,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     } catch (e) {
       // Never render a raw provider response: ApiError may carry one in message/details.
       const view = mapScanError(e, payload);
-      setError(view.message);
+      setError(scanErr(view.kind));
       setErrorKind(view.kind);
       setRecordedProviderError(true);
       setNotConfigured(view.kind === "configuration");
@@ -145,7 +151,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
         await deleteScanItem(scanId, item.itemId);
       } catch (e) {
         setErrorKind(null);
-        setError(e instanceof Error ? e.message : "That item could not be removed. Please try again.");
+        setError(e instanceof Error ? e.message : t("scanner.removeItemError"));
         setSaving(false);
         return;
       }
@@ -174,7 +180,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     if (!scanId || items.length === 0) return;
     const unmatched = items.filter((i) => !i.food_id);
     if (unmatched.length > 0) {
-      setError("Some items have no match in the nutrition database. Use the Change food button on each of them before saving.");
+      setError(t("scanner.unmatchedItems"));
       return;
     }
     setSaving(true);
@@ -193,17 +199,17 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
     } catch (e) {
       setErrorKind(null);
       setRecordedProviderError(true);
-      setError(e instanceof Error ? e.message : "That meal could not be saved. Please try again.");
+      setError(e instanceof Error ? e.message : t("scanner.saveError"));
     } finally {
       setSaving(false);
     }
   }
 
 
-  const analysisSteps = ["Detecting foods", "Estimating portions", "Looking up nutrition", "Calculating nutrition"];
+  const analysisSteps = [t("scanner.stepDetecting"), t("scanner.stepPortions"), t("scanner.stepNutrition"), t("scanner.stepCalculating")];
 
   return (
-    <Modal title="AI food scanner" onClose={onClose}>
+    <Modal title={t("scanner.title")} onClose={onClose}>
       <div className="flex-col" style={{ gap: 16 }}>
         {error && (
           <div className="form-error" role="alert" aria-live="polite"
@@ -215,29 +221,27 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
 
         {recordedProviderError && (
           <button className="btn btn-secondary" type="button" onClick={analyze}>
-            <RefreshCw size={15} /> Retry scan
+            <RefreshCw size={15} /> {t("scanner.retryScan")}
           </button>
         )}
 
         {notConfigured && (
           <div className="info-note">
-            Photo scanning is not configured correctly on this server. Manual meal logging still works, as does the
-            nutrition database.
+            {t("scanner.notConfiguredNote")}
           </div>
         )}
 
         {stage === "choose" && (
           <div className="scanner-choose">
             <p style={{ fontSize: 14, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
-              Photograph your meal and AI FitTrack will identify each food and estimate the portion. You can correct
-              anything before saving.
+              {t("scanner.chooseIntro")}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button className="btn" onClick={() => cameraInput.current?.click()}>
-                <Camera size={16} /> Take a photo
+                <Camera size={16} /> {t("scanner.takePhoto")}
               </button>
               <button className="btn btn-secondary" onClick={() => fileInput.current?.click()}>
-                <Upload size={16} /> Upload a photo
+                <Upload size={16} /> {t("scanner.uploadPhoto")}
               </button>
             </div>
             <input data-testid="scanner-camera" ref={cameraInput} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => handleFile(e.target.files?.[0])} />
@@ -247,13 +251,13 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
 
         {stage === "preview" && previewUrl && (
           <div className="flex-col" style={{ gap: 14 }}>
-            <img src={previewUrl} alt="Meal preview" className="scan-preview" />
+            <img src={previewUrl} alt={t("scanner.mealPreviewAlt")} className="scan-preview" />
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
               <button className="btn btn-secondary" onClick={() => { setFile(null); setPreviewUrl(null); setStage("choose"); }}>
-                Retake
+                {t("scanner.retake")}
               </button>
               <button className="btn" onClick={analyze}>
-                <Sparkles size={16} /> Analyze food
+                <Sparkles size={16} /> {t("scanner.analyzeFood")}
               </button>
             </div>
           </div>
@@ -261,7 +265,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
 
         {stage === "analyzing" && (
           <div className="flex-col" style={{ gap: 14, alignItems: "center", padding: "20px 0" }}>
-            {previewUrl && <img src={previewUrl} alt="Meal being analysed" className="scan-preview" style={{ maxHeight: 180 }} />}
+            {previewUrl && <img src={previewUrl} alt={t("scanner.analyzingAlt")} className="scan-preview" style={{ maxHeight: 180 }} />}
             <span className="spinner" />
             <div className="scan-steps">
               {analysisSteps.map((s, i) => (
@@ -276,17 +280,17 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
 
         {stage === "review" && (
           <div className="flex-col" style={{ gap: 14 }}>
-            {previewUrl && <img src={previewUrl} alt="Analysed meal" className="scan-preview" style={{ maxHeight: 160 }} />}
+            {previewUrl && <img src={previewUrl} alt={t("scanner.reviewAlt")} className="scan-preview" style={{ maxHeight: 160 }} />}
 
             <div className="form-group">
-              <label className="form-label">Which meal is this?</label>
+              <label className="form-label">{t("scanner.whichMeal")}</label>
               <select className="form-select" value={mealType} onChange={(e) => setMealType(e.target.value)}>
-                {MEAL_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                {MEAL_TYPES.map((value) => <option key={value} value={value}>{mealTypeLabel(value)}</option>)}
               </select>
             </div>
 
             {needsReview(items) && (
-              <div className="warn-note">Food identification may be uncertain. Please review the items and portions before saving.</div>
+              <div className="warn-note">{t("scanner.uncertainNote")}</div>
             )}
 
             <div className="flex-col" style={{ gap: 10 }}>
@@ -301,40 +305,40 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
                         <div className="scan-item-name">{item.food_name}</div>
                         <div className="scan-item-meta">
                           {item.confidence !== null && (
-                            <span className={`conf conf-${conf.tone}`}>{Math.round(item.confidence * 100)}% · {conf.text}</span>
+                            <span className={`conf conf-${conf.tone}`}>{Math.round(item.confidence * 100)}% · {t(({ high: "scanner.confHigh", medium: "scanner.confMedium", low: "scanner.confLow" })[conf.tone] as TranslationKey)}</span>
                           )}
-                          {item.user_edited && <span className="conf conf-edited">Edited by you</span>}
+                          {item.user_edited && <span className="conf conf-edited">{t("scanner.editedByYou")}</span>}
                         </div>
                       </div>
                       <button className="icon-btn" onClick={() => void removeItem(item.key)}
-                              disabled={saving} aria-label={`Remove ${item.food_name}`}>
+                              disabled={saving} aria-label={t("scanner.removeItemAria", { name: item.food_name })}>
                         <Trash2 size={15} color="var(--danger)" />
                       </button>
                     </div>
 
                     <div className="scan-item-controls">
                       <div className="portion-control">
-                        <button className="portion-btn" onClick={() => updateGrams(item.key, item.grams - 10)} aria-label="Decrease portion">−</button>
-                        <input className="form-input portion-input" type="number" min={1} max={5000} value={Math.round(item.grams)} onChange={(e) => updateGrams(item.key, Number(e.target.value))} aria-label="Portion in grams" />
+                        <button className="portion-btn" onClick={() => updateGrams(item.key, item.grams - 10)} aria-label={t("scanner.decreasePortion")}>−</button>
+                        <input className="form-input portion-input" type="number" min={1} max={5000} value={Math.round(item.grams)} onChange={(e) => updateGrams(item.key, Number(e.target.value))} aria-label={t("scanner.gramsAria")} />
                         <span className="portion-unit">g</span>
-                        <button className="portion-btn" onClick={() => updateGrams(item.key, item.grams + 10)} aria-label="Increase portion">+</button>
+                        <button className="portion-btn" onClick={() => updateGrams(item.key, item.grams + 10)} aria-label={t("scanner.increasePortion")}>+</button>
                       </div>
                       <button className="btn btn-secondary btn-sm" onClick={() => setEditingKey(editingKey === item.key ? null : item.key)}>
-                        <Search size={13} /> Change food
+                        <Search size={13} /> {t("scanner.changeFood")}
                       </button>
                     </div>
 
                     {values && (
                       <div className="scan-item-nutrition">
                         <span>≈{Math.round(values.calories)} kcal</span>
-                        <span>{round(values.protein_g, 1)}g protein</span>
-                        <span>{round(values.carbs_g, 1)}g carbs</span>
-                        <span>{round(values.fat_g, 1)}g fat</span>
+                        <span>{t("nutrition.proteinLine", { value: round(values.protein_g, 1) })}</span>
+                        <span>{t("nutrition.carbsLine", { value: round(values.carbs_g, 1) })}</span>
+                        <span>{t("nutrition.fatLine", { value: round(values.fat_g, 1) })}</span>
                       </div>
                     )}
                     {!food && (
                       <p className="scan-item-warn">
-                        No nutrition match found. Use “Change food” to pick the closest item so totals are accurate.
+                        {t("scanner.noMatchWarn")}
                       </p>
                     )}
                   </div>
@@ -343,26 +347,26 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
             </div>
 
             <div className="scan-totals">
-              <div><span className="stat-meta">Estimated calories</span><strong>{Math.round(totals.calories)} kcal</strong></div>
-              <div><span className="stat-meta">Protein</span><strong>{round(totals.protein_g, 1)} g</strong></div>
-              <div><span className="stat-meta">Carbs</span><strong>{round(totals.carbs_g, 1)} g</strong></div>
-              <div><span className="stat-meta">Fat</span><strong>{round(totals.fat_g, 1)} g</strong></div>
+              <div><span className="stat-meta">{t("scanner.estCalories")}</span><strong>{Math.round(totals.calories)} kcal</strong></div>
+              <div><span className="stat-meta">{t("today.protein")}</span><strong>{round(totals.protein_g, 1)} g</strong></div>
+              <div><span className="stat-meta">{t("today.carbs")}</span><strong>{round(totals.carbs_g, 1)} g</strong></div>
+              <div><span className="stat-meta">{t("today.fat")}</span><strong>{round(totals.fat_g, 1)} g</strong></div>
             </div>
 
-            <p className="estimate-note">Portions and nutrition from a photo are estimates. Adjust anything that looks wrong, then confirm.</p>
+            <p className="estimate-note">{t("scanner.estimateNote")}</p>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "space-between", flexWrap: "wrap" }}>
               <div style={{ display: "flex", gap: 10 }}>
                 <button className="btn btn-secondary" onClick={() => setStage("preview")}>
-                  <RefreshCw size={15} /> Re-analyze
+                  <RefreshCw size={15} /> {t("scanner.reanalyze")}
                 </button>
                 <button className="btn" onClick={confirmMeal} disabled={saving || items.length === 0}>
-                  <Check size={16} /> {saving ? "Saving…" : "Confirm meal"}
+                  <Check size={16} /> {saving ? t("common.saving") : t("scanner.confirmMeal")}
                 </button>
               </div>
             </div>
 
-            {aiModel && <p className="stat-meta" style={{ textAlign: "right" }}>Analysed with {aiModel}</p>}
+            {aiModel && <p className="stat-meta" style={{ textAlign: "right" }}>{t("scanner.analysedWith", { model: aiModel })}</p>}
           </div>
         )}
 
@@ -370,26 +374,26 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
           <div className="picker-overlay">
             <div className="picker">
               <div className="picker-head">
-                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Change food</span>
+                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{t("scanner.changeFoodTitle")}</span>
                 <button className="icon-btn picker-close" type="button"
                         onClick={() => { setEditingKey(null); setFoodSearch(""); }}
-                        aria-label="Close food picker">
+                        aria-label={t("scanner.closePickerAria")}>
                   <X size={16} color="var(--text-muted)" />
                 </button>
               </div>
               <div style={{ position: "relative", marginBottom: 12 }}>
                 <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
-                <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search the nutrition database" value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
+                <input className="form-input" style={{ paddingLeft: 36 }} placeholder={t("scanner.searchPlaceholder")} value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
               </div>
               <div className="picker-list">
                 {filteredFoods.map((f) => (
                   <button key={f.id} className="picker-item" onClick={() => changeFood(editingKey, f)}>
                     <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{f.name}</span>
-                    <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
+                    <span className="stat-meta">{t("nutrition.foodPer100g", { calories: f.calories, protein: f.protein_g })}</span>
                   </button>
                 ))}
                 {filteredFoods.length === 0 && (
-                  <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food in the database.</p>
+                  <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>{t("scanner.noMatchPicker")}</p>
                 )}
               </div>
             </div>
