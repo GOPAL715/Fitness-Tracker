@@ -275,6 +275,7 @@ export default function App() {
           sessions={app.sessions}
           templates={app.templates}
           exercises={app.exercises}
+          records={app.records}
           onRefresh={app.reload}
         />
       )}

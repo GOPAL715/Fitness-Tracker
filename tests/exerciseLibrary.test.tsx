@@ -395,6 +395,25 @@ describe("Exercise library details", () => {
     expect(within(modal).queryByText("Your history")).toBeNull();
   });
 
+  it("shows the personal record even when no sessions are loaded", () => {
+    const target = exercise({ id: "e9", name: "Goblet Squat" });
+    render(
+      <ExerciseLibraryView
+        exercises={[target]}
+        sessions={[]}
+        records={[{
+          id: "pr1", exercise: "Goblet Squat", record_value: 174, unit: "lb",
+          achieved_date: "2026-12-10", previous_value: 160,
+        }]}
+      />
+    );
+    fireEvent.click(within(results()).getByText("Goblet Squat"));
+    const modal = screen.getByText("Brace, then press.").closest(".modal") as HTMLElement;
+
+    expect(modal.textContent).toContain("Personal record: 174 lb");
+    expect(within(modal).queryByText(/Not logged yet/)).toBeNull();
+  });
+
   it("adds the exercise to a chosen template and confirms inline", async () => {
     const onAddToTemplate = vi.fn().mockResolvedValue(undefined);
     const target = exercise({ id: "e9", name: "Goblet Squat" });

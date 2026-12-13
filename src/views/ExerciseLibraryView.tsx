@@ -5,11 +5,14 @@ import { EmptyState, Modal, SectionHeader } from "../components/ui";
 import { MuscleMap } from "../components/MuscleMap";
 import { bestOneRepMax, type SessionWithDetail } from "../lib/workoutMetrics";
 import { formatDate } from "../lib/utils";
+import type { PersonalRecord } from "../lib/domain";
 
 type Props = {
   exercises: Exercise[];
   /** Logged sessions, used for the per-exercise history in the detail view when wired. */
   sessions?: SessionWithDetail[];
+  /** Derived personal records (by exercise name), shown in the detail view when wired. */
+  records?: PersonalRecord[];
   /** Opens the session logger pre-filled with this exercise, when the host wires it. */
   onLogExercise?: (exercise: Exercise) => void;
   /** Templates the exercise can be added to, when the host wires the action. */
@@ -44,7 +47,7 @@ const difficultyTone: Record<string, string> = {
   Advanced: "#f87171",
 };
 
-export function ExerciseLibraryView({ exercises, sessions, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
+export function ExerciseLibraryView({ exercises, sessions, records, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [equipment, setEquipment] = useState("All");
@@ -281,20 +284,26 @@ export function ExerciseLibraryView({ exercises, sessions, onLogExercise, templa
               <MuscleMap exercise={selected} />
             </div>
 
-            {history && (
+            {(history || records?.some((r) => r.exercise === selected.name)) && (
               <div>
                 <div className="stat-label" style={{ marginBottom: 6 }}>Your history</div>
-                {history.count === 0 ? (
+                {history && history.count === 0 && !records?.some((r) => r.exercise === selected.name) ? (
                   <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
                     Not logged yet — use “Log this exercise” to record your first session.
                   </p>
-                ) : (
+                ) : history && history.count > 0 ? (
                   <div className="workout-meta">
                     <span>{history.count} session{history.count === 1 ? "" : "s"} logged</span>
                     {history.lastDate && <span>Last performed {formatDate(history.lastDate)}</span>}
                     {history.bestOrm !== null && <span>Best est. 1RM {history.bestOrm} lb</span>}
                   </div>
-                )}
+                ) : null}
+                {records?.filter((r) => r.exercise === selected.name).map((pr) => (
+                  <p key={pr.id} style={{ fontSize: 13, color: "#cbd5e1", margin: "8px 0 0", lineHeight: 1.6 }}>
+                    Personal record: <strong style={{ color: "#f0f6fc" }}>{pr.record_value} {pr.unit}</strong>
+                    {pr.achieved_date ? ` · ${formatDate(pr.achieved_date)}` : ""}
+                  </p>
+                ))}
               </div>
             )}
 

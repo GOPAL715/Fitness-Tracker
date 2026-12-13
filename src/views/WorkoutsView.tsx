@@ -3,7 +3,7 @@ import {
   Dumbbell, Plus, Check, Trash2, Timer, Flame, Calendar, Library,
   ClipboardList, Play, TrendingUp, LayoutTemplate,
 } from "lucide-react";
-import { apiData, WORKOUT_TYPES, INTENSITY_LEVELS, DAY_LABELS, type Workout, type PlanSession } from "../lib/api/dataAdapter";
+import { apiData, WORKOUT_TYPES, INTENSITY_LEVELS, DAY_LABELS, type Workout, type PlanSession, type PersonalRecord } from "../lib/api/dataAdapter";
 import type { Exercise, WorkoutTemplate, TemplateExercise } from "../lib/types";
 import type { SessionWithDetail } from "../lib/workoutMetrics";
 import { computeSessionMetrics, templateSummary } from "../lib/workoutMetrics";
@@ -23,12 +23,13 @@ type Props = {
   sessions: SessionWithDetail[];
   templates: TemplateWithItems[];
   exercises: Exercise[];
+  records?: PersonalRecord[];
   onRefresh: () => void;
 };
 
 type SubTab = "plan" | "sessions" | "templates" | "library" | "history";
 
-export default function WorkoutsView({ workouts, plan, sessions, templates, exercises, onRefresh }: Props) {
+export default function WorkoutsView({ workouts, plan, sessions, templates, exercises, records, onRefresh }: Props) {
   const [subTab, setSubTab] = useState<SubTab>("plan");
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [loggerPreset, setLoggerPreset] = useState<{ title: string; type: string } | null>(null);
@@ -523,6 +524,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         <ExerciseLibraryView
           exercises={exercises}
           sessions={sessions}
+          records={records}
           templates={templates}
           onAddToTemplate={async (templateId, exercise) => {
             const template = templates.find((t) => t.id === templateId);
