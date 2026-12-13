@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus, Trash2, Flame, Beef, Droplets, Utensils, Coffee, Sun, Moon,
-  Camera, Search, X, Check, AlertTriangle, Pencil,
+  Camera, Search, X, Check, AlertTriangle, Pencil, Mic,
 } from "lucide-react";
 import { apiData, MEAL_TYPES, type Meal, type Profile, type DailyMetric } from "../lib/api/dataAdapter";
 import { completeMeal, createCustomFood, deleteCustomFood, lookupBarcode, updateCustomFood } from "../lib/api/nutritionApi";
@@ -14,6 +14,8 @@ import { Modal, EmptyState, SectionHeader, ProgressRing, UndoBanner } from "../c
 import { useUndoDelete } from "../lib/useUndoDelete";
 import { todayISO, dateOffset, formatDate, round } from "../lib/utils";
 import FoodScannerModal from "./FoodScannerModal";
+import { FastingPanel } from "../components/FastingPanel";
+import { startVoiceSearch, voiceSupported, type VoiceSession } from "../lib/voice";
 import { useLocale } from "../lib/i18n";
 import type { TranslationKey } from "../lib/locales";
 
@@ -41,7 +43,32 @@ let rowCounter = 0;
 const nextRowKey = () => `r${++rowCounter}`;
 
 export default function NutritionView({ meals, mealItems, foods, profile, todayMetric, autoOpenScannerSignal, onRefresh }: Props) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const voiceSessionRef = useRef<VoiceSession | null>(null);
+
+  useEffect(() => () => { voiceSessionRef.current?.stop(); }, []);
+
+  function toggleVoiceSearch() {
+    if (listening) {
+      voiceSessionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    if (!voiceSupported()) {
+      setVoiceError(t("voice.unsupported"));
+      return;
+    }
+    setVoiceError(null);
+    setListening(true);
+    voiceSessionRef.current = startVoiceSearch(
+      locale,
+      (text) => setFoodSearch(text),
+      () => { setListening(false); voiceSessionRef.current = null; },
+    );
+    if (!voiceSessionRef.current) setListening(false);
+  }
   const mealTypeLabel = (value: string) =>
     t(({ Breakfast: "nutrition.typeBreakfast", Lunch: "nutrition.typeLunch", Dinner: "nutrition.typeDinner", Snack: "nutrition.typeSnack" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {});
   const [manualOpen, setManualOpen] = useState(false);
@@ -360,6 +387,8 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
         <MacroCard icon={<Droplets size={18} />} label={t("today.fat")} value={totals.fat} unit="g" color="var(--violet)" target={Math.round(calorieTarget * 0.28 / 9)} />
       </div>
 
+      <FastingPanel />
+
       <div>
         <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("nutrition.todayMeals")}</h3>
         {todayMeals.length === 0 ? (
@@ -589,8 +618,20 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   )}
                   <div style={{ position: "relative", marginBottom: 12 }}>
                     <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
-                    <input className="form-input" style={{ paddingLeft: 36 }} placeholder={t("nutrition.searchDbPlaceholder")} value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
+                    <input className="form-input" style={{ paddingLeft: 36, paddingRight: 44 }} placeholder={t("nutrition.searchDbPlaceholder")} value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ position: "absolute", right: 6, top: 4, color: listening ? "var(--danger-strong)" : undefined }}
+                      aria-label={listening ? t("voice.stop") : t("voice.searchAria")}
+                      aria-pressed={listening}
+                      onClick={toggleVoiceSearch}
+                    >
+                      <Mic size={16} />
+                    </button>
                   </div>
+                  {listening && <p role="status" style={{ fontSize: 13, color: "var(--danger-strong)", margin: "0 0 12px" }}>{t("voice.listening")}</p>}
+                  {voiceError && <p className="form-error" role="alert" style={{ marginBottom: 12 }}><span>{voiceError}</span></p>}
                   <div className="picker-list">
                     {filteredFoods.map((f) => (
                       <div key={f.id} className="picker-item" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
