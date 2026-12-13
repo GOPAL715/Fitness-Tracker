@@ -4,7 +4,8 @@ import {
   Camera, Search, X, Check, AlertTriangle,
 } from "lucide-react";
 import { apiData, MEAL_TYPES, type Meal, type Profile, type DailyMetric } from "../lib/api/dataAdapter";
-import { completeMeal, lookupBarcode } from "../lib/api/nutritionApi";
+import { completeMeal, createCustomFood, lookupBarcode } from "../lib/api/nutritionApi";
+import { ApiError } from "../lib/api/apiClient";
 import { BarcodeScanner } from "./BarcodeScanner";
 import type { Food, MealItem } from "../lib/types";
 import { macroTotals } from "../lib/insights";
@@ -48,6 +49,13 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customSaving, setCustomSaving] = useState(false);
+  const [customError, setCustomError] = useState<string | null>(null);
+  const [customForm, setCustomForm] = useState({
+    name: "", barcode: "", calories: "", protein_g: "", carbs_g: "", fat_g: "",
+    fiber_g: "", sugar_g: "", sodium_mg: "",
+  });
 
   const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
   const [drafts, setDrafts] = useState<ComposeRow[]>([]);
@@ -98,6 +106,51 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     setPickerTarget(null);
     setFoodPickerOpen(false);
     setFoodSearch("");
+  }
+
+  async function saveCustomFood() {
+    const name = customForm.name.trim();
+    if (!name) { setCustomError("Give the food a name."); return; }
+    const calories = Number(customForm.calories);
+    if (!Number.isFinite(calories) || calories < 0) {
+      setCustomError("Enter calories per 100 g (0 or more).");
+      return;
+    }
+    const optional = (label: string, v: string): number | null | "invalid" => {
+      if (v.trim() === "") return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : "invalid";
+    };
+    const protein_g = optional("Protein", customForm.protein_g);
+    const carbs_g = optional("Carbs", customForm.carbs_g);
+    const fat_g = optional("Fat", customForm.fat_g);
+    const fiber_g = optional("Fiber", customForm.fiber_g);
+    const sugar_g = optional("Sugar", customForm.sugar_g);
+    const sodium_mg = optional("Sodium", customForm.sodium_mg);
+    if ([protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg].includes("invalid")) {
+      setCustomError("Macro values must be numbers (0 or more, per 100 g).");
+      return;
+    }
+    setCustomSaving(true);
+    setCustomError(null);
+    try {
+      const created = await createCustomFood<Food>({
+        name,
+        barcode: customForm.barcode.trim() || null,
+        calories,
+        protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
+      });
+      setCustomOpen(false);
+      setCustomForm({ name: "", barcode: "", calories: "", protein_g: "", carbs_g: "", fat_g: "", fiber_g: "", sugar_g: "", sodium_mg: "" });
+      addDraft(created);
+      onRefresh();
+    } catch (e) {
+      setCustomError(e instanceof ApiError && e.message
+        ? e.message
+        : "That food could not be created. Please try again.");
+    } finally {
+      setCustomSaving(false);
+    }
   }
 
   async function lookupBarcodeCode(code: string) {
@@ -462,6 +515,11 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     )}
                   </div>
                   {barcodeError && <p className="form-error" role="alert"><span>{barcodeError}</span></p>}
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setCustomError(null); setCustomOpen(true); }}>
+                      <Plus size={14} /> Create custom food
+                    </button>
+                  </div>
                   {scanning && (
                     <BarcodeScanner
                       onDetected={(code) => { setScanning(false); setBarcodeCode(code); void lookupBarcodeCode(code); }}
@@ -485,6 +543,76 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   </div>
                 </div>
               </div>
+            )}
+
+            {customOpen && (
+              <Modal title="Create custom food" onClose={() => setCustomOpen(false)}>
+                <div className="flex-col" style={{ gap: 14 }}>
+                  <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
+                    Your own food, saved to your personal list. Values are per 100 g — the same basis as the catalog. Barcode is optional.
+                  </p>
+                  {customError && <div className="form-error" role="alert"><span>{customError}</span></div>}
+                  <div className="form-group">
+                    <label className="form-label">Name</label>
+                    <input
+                      className="form-input"
+                      placeholder="e.g. Mom's curry sauce"
+                      value={customForm.name}
+                      onChange={(e) => setCustomForm({ ...customForm, name: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Barcode (optional)</label>
+                    <input
+                      className="form-input"
+                      placeholder="e.g. 012345678905"
+                      inputMode="numeric"
+                      value={customForm.barcode}
+                      onChange={(e) => setCustomForm({ ...customForm, barcode: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Calories per 100 g</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Calories per 100 g" value={customForm.calories} onChange={(e) => setCustomForm({ ...customForm, calories: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Protein per 100 g (g)</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Protein per 100 g" value={customForm.protein_g} onChange={(e) => setCustomForm({ ...customForm, protein_g: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Carbs per 100 g (g)</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Carbs per 100 g" value={customForm.carbs_g} onChange={(e) => setCustomForm({ ...customForm, carbs_g: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Fat per 100 g (g)</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Fat per 100 g" value={customForm.fat_g} onChange={(e) => setCustomForm({ ...customForm, fat_g: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Fiber per 100 g (g)</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Fiber per 100 g" value={customForm.fiber_g} onChange={(e) => setCustomForm({ ...customForm, fiber_g: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Sugar per 100 g (g)</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Sugar per 100 g" value={customForm.sugar_g} onChange={(e) => setCustomForm({ ...customForm, sugar_g: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Sodium per 100 g (mg)</label>
+                    <input className="form-input" type="number" min={0} inputMode="decimal" aria-label="Sodium per 100 g" value={customForm.sodium_mg} onChange={(e) => setCustomForm({ ...customForm, sodium_mg: e.target.value })} />
+                  </div>
+                  <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                    <button className="btn btn-secondary" onClick={() => setCustomOpen(false)}>Cancel</button>
+                    <button className="btn" onClick={() => void saveCustomFood()} disabled={customSaving}>
+                      {customSaving ? "Creating…" : "Create food"}
+                    </button>
+                  </div>
+                </div>
+              </Modal>
             )}
           </div>
         </Modal>

@@ -229,10 +229,11 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V23:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V24:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
-billing mirror, account-feature columns, exercise demo media, animations and filmed demos). The historical `supabase/migrations` directory is
+billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
+user-owned custom foods). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -338,8 +339,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-610 frontend tests (Vitest + Testing Library, 50 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 926 backend tests cover the API
+614 frontend tests (Vitest + Testing Library, 50 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 932 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -466,7 +467,10 @@ enforced server-side; other Pro features are not differentiated yet.
 first scan of a real product is fetched from Open Food Facts and catalogued (shared across
 accounts, source recorded); rescans hit the catalog. Coverage is that dataset's: crowd-sourced
 products vary in completeness, items without energy data are not catalogued, and an OFF outage
-surfaces as a temporary-unavailable error rather than a wrong food.
+surfaces as a temporary-unavailable error rather than a wrong food. Anything missing there can
+still be added as a user-owned custom food (`POST /api/v1/foods/custom`, per-100g macros,
+optional own barcode), visible only to its owner across app-data, lists, barcode lookup and
+meal composition.
 
 **Verification status.** Backend acceptance (Testcontainers PostgreSQL) and frontend suites run in CI on
 every push. Integration code paths (Google, Fitbit, Stripe, SMTP, AI providers, web push) are tested

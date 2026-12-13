@@ -71,7 +71,7 @@ public class ScannerService {
             AiUsageService.Attempt attempt = usage.start(principal, "food_scan");
             try {
                 AiProvider.FoodAnalysis result = ai.analyzeFood(bytes, detected);
-                for (AiProvider.FoodItem item : result.items()) insertItem(id, item);
+                for (AiProvider.FoodItem item : result.items()) insertItem(id, item, user);
                 jdbc.update("UPDATE food_scans SET status='completed',model=?,error=NULL WHERE id=? AND user_id=?", result.model(), id, user);
                 usage.success(attempt, result.usage(), result.model());
             } catch (RuntimeException e) {
@@ -109,11 +109,12 @@ public class ScannerService {
 
     @Transactional
     public ScanView correct(UUID id, String principal, List<ItemCorrection> corrections) {
+        UUID user = user(principal);
         ScanView scan = get(id, principal);
         if (!"completed".equals(scan.status())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Only completed scans can be corrected");
         for (ItemCorrection c : corrections) {
             String name = c.name() == null ? null : c.name().trim();
-            FoodMatch m = c.foodId() == null ? (name == null ? null : match(name)) : byId(c.foodId());
+            FoodMatch m = c.foodId() == null ? (name == null ? null : match(name, user)) : byId(c.foodId(), user);
             // An id the client believes exists must fail loudly. Falling back to an unmatched row
             // silently stored zero nutrition for a food the user thought they had selected.
             if (c.foodId() != null && m == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Food not found");
@@ -188,9 +189,9 @@ public class ScannerService {
         if (b != null && b.length >= 12 && b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F'&&b[8]=='W'&&b[9]=='E'&&b[10]=='B'&&b[11]=='P') return "image/webp";
         return null;
     }
-    private void insertItem(UUID scanId, AiProvider.FoodItem item) {
+    private void insertItem(UUID scanId, AiProvider.FoodItem item, UUID user) {
         if (item == null || item.name() == null || item.name().isBlank() || item.name().trim().length() > 160 || !Double.isFinite(item.grams()) || item.grams() < 1 || item.grams() > 5000 || !Double.isFinite(item.confidence()) || item.confidence() < 0 || item.confidence() > 1) throw bad("Invalid food detection");
-        FoodMatch m=match(item.name()); BigDecimal grams=BigDecimal.valueOf(item.grams());
+        FoodMatch m=match(item.name(), user); BigDecimal grams=BigDecimal.valueOf(item.grams());
         // One canonical per-100g calculation for the item. An unmatched food contributes zero rather
         // than being guessed at, and the user is prompted to correct it before the meal is saved.
         Portion p = m==null ? Portion.zero() : NutritionCalculator.forGrams(m.nutrition(), grams);
@@ -198,16 +199,17 @@ public class ScannerService {
             UUID.randomUUID(),scanId,m==null?null:m.id(),item.name().trim(),grams,grams,BigDecimal.valueOf(item.confidence()),
             p.calories(),p.proteinG(),p.carbsG(),p.fatG(),p.fiberG(),p.sugarG(),p.sodiumMg());
     }
-    private FoodMatch byId(UUID id) {
-        FoodNutrition n = nutrition.readFood(id);
+    private FoodMatch byId(UUID id, UUID user) {
+        FoodNutrition n = nutrition.readFood(id, user);
         return n == null ? null : new FoodMatch(id, n);
     }
     // Resolves a detected name through the indexed generated column. The previous form applied
     // lower(trim(name)) to the column itself, which cannot use an index and scanned the whole
-    // catalog once per detected item.
-    private FoodMatch match(String name) {
-        UUID id = nutrition.findFoodIdByName(name);
-        return id == null ? null : byId(id);
+    // catalog once per detected item. Matching is scoped to the scan owner's visible foods
+    // (shared catalog plus their own custom foods, V24).
+    private FoodMatch match(String name, UUID user) {
+        UUID id = nutrition.findFoodIdByName(name, user);
+        return id == null ? null : byId(id, user);
     }
     private static BigDecimal n(java.sql.ResultSet r,String c)throws java.sql.SQLException{BigDecimal v=r.getBigDecimal(c);return v==null?BigDecimal.ZERO:v;}
     private static BigDecimal scale(BigDecimal v){return v.setScale(2,RoundingMode.HALF_UP);}

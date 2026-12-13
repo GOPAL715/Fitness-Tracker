@@ -243,6 +243,11 @@ public class OwnedResourceService {
         if (spec.scope() == Scope.USER || spec.scope() == Scope.SERVER_OWNED) {
             params.addValue("uid", uuid(user, "user id"));
             predicate = " WHERE t." + USER_ID + "=:uid";
+        } else if ("foods".equals(spec.table())) {
+            // The one catalog table that also carries private rows (V24 user-owned foods):
+            // shared rows plus the caller's own, never another user's.
+            params.addValue("uid", uuid(user, "user id"));
+            predicate = " WHERE (t.user_id IS NULL OR t.user_id=:uid)";
         } else if (spec.scope() != Scope.CATALOG) {
             params.addValue("uid", uuid(user, "user id"));
             predicate = childJoin(spec.scope()) + "t.id=t.id";
@@ -261,6 +266,9 @@ public class OwnedResourceService {
         if (spec.scope() == Scope.USER || spec.scope() == Scope.SERVER_OWNED) {
             params.addValue("uid", uuid(user, "user id"));
             predicate = " WHERE t." + USER_ID + "=:uid AND t.id=:id";
+        } else if ("foods".equals(spec.table())) {
+            params.addValue("uid", uuid(user, "user id"));
+            predicate = " WHERE t.id=:id AND (t.user_id IS NULL OR t.user_id=:uid)";
         } else if (spec.scope() == Scope.CATALOG) {
             predicate = " WHERE t.id=:id";
         } else {

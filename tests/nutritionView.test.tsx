@@ -238,3 +238,51 @@ describe("barcode lookup", () => {
   });
 });
 
+describe("custom foods", () => {
+  it("creates a custom food from the picker and drafts it into the meal", async () => {
+    stubFetch((url, method) => {
+      if (url.includes("/foods/custom") && method === "POST") {
+        return { status: 200, body: { ...food, id: "custom1", name: "Mom's Curry Sauce", calories: 120, protein_g: 3, carbs_g: 15, fat_g: 5, sodium_mg: 300, source: "custom" } };
+      }
+      if (url.includes("/meals/complete")) return { status: 200, body: { id: "m9", type: "meal", child_count: 1 } };
+      return { status: 200, body: {} };
+    });
+    const onRefresh = renderNutrition();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /manual entry/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /add food/i }));
+    fireEvent.click(screen.getByRole("button", { name: /create custom food/i }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Mom's curry sauce"), { target: { value: "Mom's Curry Sauce" } });
+    fireEvent.change(screen.getByLabelText(/calories per 100 g/i), { target: { value: "120" } });
+    fireEvent.change(screen.getByLabelText(/protein per 100 g/i), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: /^create food$/i }));
+
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/foods/custom") && c.method === "POST")).toBe(true));
+    const createCall = calls.find((c) => c.url.includes("/foods/custom"));
+    expect(createCall?.body).toMatchObject({ name: "Mom's Curry Sauce", calories: 120, protein_g: 3 });
+
+    // The created food lands in the meal draft at the default 100 g, and saving the meal
+    // carries its id to the composite endpoint like any catalog food.
+    expect(await screen.findByText("Mom's Curry Sauce")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /save meal/i }));
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/meals/complete"))).toBe(true));
+    const mealCall = calls.find((c) => c.url.includes("/meals/complete"));
+    expect(mealCall?.body.items[0]).toMatchObject({ food_id: "custom1", grams: 100 });
+    expect(onRefresh).toHaveBeenCalled();
+  });
+
+  it("surfaces the server's duplicate-barcode conflict in the form", async () => {
+    stubFetch(() => ({ status: 409, body: { message: "You already have a custom food with that barcode" } }));
+    renderNutrition();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /manual entry/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /add food/i }));
+    fireEvent.click(screen.getByRole("button", { name: /create custom food/i }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Mom's curry sauce"), { target: { value: "Dup Sauce" } });
+    fireEvent.change(screen.getByLabelText(/calories per 100 g/i), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: /^create food$/i }));
+
+    expect(await screen.findByText(/already have a custom food with that barcode/i)).toBeTruthy();
+  });
+});
+

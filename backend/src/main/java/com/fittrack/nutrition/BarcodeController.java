@@ -2,6 +2,7 @@ package com.fittrack.nutrition;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Barcode lookup against the shared food catalog, with an Open Food Facts fallback.
@@ -43,10 +45,12 @@ public class BarcodeController {
     }
 
     @GetMapping("/barcode/{code}")
-    public Map<String, Object> byBarcode(@PathVariable String code) {
+    public Map<String, Object> byBarcode(@PathVariable String code,
+                                         @AuthenticationPrincipal String principal) {
+        UUID user = owner(principal);
         String digits = Gtin.normalize(code);
         if (digits != null) {
-            Optional<Map<String, Object>> catalogued = findInCatalog(digits);
+            Optional<Map<String, Object>> catalogued = findInCatalog(digits, user);
             if (catalogued.isPresent()) return catalogued.get();
             if (Gtin.isValid(digits)) {
                 Optional<OpenFoodFactsClient.OffProduct> fetched;
@@ -58,7 +62,7 @@ public class BarcodeController {
                 }
                 if (fetched.isPresent()) {
                     catalogue(digits, fetched.get());
-                    Optional<Map<String, Object>> after = findInCatalog(digits);
+                    Optional<Map<String, Object>> after = findInCatalog(digits, user);
                     if (after.isPresent()) return after.get();
                 }
             }
@@ -66,28 +70,45 @@ public class BarcodeController {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No food found for that barcode");
     }
 
-    /** Catalog hit across the GTIN width aliases of the scanned code. */
-    private Optional<Map<String, Object>> findInCatalog(String digits) {
+    /**
+     * Visible-catalog hit across the GTIN width aliases of the scanned code: shared rows
+     * plus the caller's own custom foods (V24), never another user's custom row.
+     */
+    private Optional<Map<String, Object>> findInCatalog(String digits, UUID user) {
         for (String alias : Gtin.aliases(digits)) {
             List<Map<String, Object>> rows = jdbc.queryForList(
-                    "select " + COLUMNS + " from foods where barcode=?", alias);
+                    "select " + COLUMNS + " from foods where barcode=?"
+                            + " and (user_id is null or user_id=CAST(? AS uuid))", alias, user);
             if (!rows.isEmpty()) return Optional.of(rows.get(0));
         }
         return Optional.empty();
     }
 
+    private static UUID owner(String principal) {
+        if (principal == null || principal.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        try {
+            return UUID.fromString(principal);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+    }
+
     /**
      * Inserts the fetched product into the shared catalog. The partial unique index on
-     * barcode makes concurrent first-scans idempotent: the loser inserts nothing and the
-     * re-select in {@link #byBarcode} returns the winner's row. Macros are per 100 g,
-     * which is the catalog's stored basis (serving_size is display metadata only).
-     * name_normalized is a generated column and is never written explicitly.
+     * barcode (catalog scope since V24: user_id IS NULL) makes concurrent first-scans
+     * idempotent: the loser inserts nothing and the re-select in {@link #byBarcode}
+     * returns the winner's row. The conflict predicate must match that index exactly or
+     * PostgreSQL refuses the inference. Macros are per 100 g, which is the catalog's
+     * stored basis (serving_size is display metadata only). name_normalized is a
+     * generated column and is never written explicitly.
      */
     private void catalogue(String digits, OpenFoodFactsClient.OffProduct product) {
         jdbc.update("insert into foods(id,name,category,serving_size,serving_unit,calories,"
                         + "protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,barcode) "
                         + "values (gen_random_uuid(),?,?,100,'g',?,?,?,?,?,?,?,?,?) "
-                        + "on conflict (barcode) where barcode is not null do nothing",
+                        + "on conflict (barcode) where barcode is not null and user_id is null do nothing",
                 product.name(), product.category(),
                 product.calories(), product.proteinG(), product.carbsG(), product.fatG(),
                 product.fiberG(), product.sugarG(), product.sodiumMg(),

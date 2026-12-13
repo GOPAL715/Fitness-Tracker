@@ -124,7 +124,10 @@ public class AppDataService {
             else result.put(NAMES.get(table), rows);
         }
         result.put("exercises", withSecondaryMuscles(jdbc.queryForList("SELECT * FROM exercises ORDER BY name")));
-        result.put("foods", jdbc.queryForList("SELECT * FROM foods ORDER BY name"));
+        // Shared catalog rows plus the caller's own custom foods (V24): another user's
+        // custom rows are private and must never ride along in this payload.
+        result.put("foods", jdbc.queryForList(
+                "SELECT * FROM foods WHERE user_id IS NULL OR user_id=CAST(? AS uuid) ORDER BY name", userId));
         result.put("workoutExercises", jdbc.queryForList("SELECT we.* FROM workout_exercises we JOIN workout_sessions ws ON ws.id=we.workout_session_id WHERE ws.user_id=CAST(? AS uuid)", userId));
         result.put("exerciseSets", jdbc.queryForList("SELECT es.* FROM exercise_sets es JOIN workout_exercises we ON we.id=es.workout_exercise_id JOIN workout_sessions ws ON ws.id=we.workout_session_id WHERE ws.user_id=CAST(? AS uuid)", userId));
         result.put("templateExercises", jdbc.queryForList("SELECT te.* FROM workout_template_exercises te JOIN workout_templates t ON t.id=te.template_id WHERE t.user_id=CAST(? AS uuid)", userId));

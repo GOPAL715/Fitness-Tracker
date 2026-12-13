@@ -112,7 +112,7 @@ public class CompositeService {
         NutritionCalculator.Portion total = NutritionCalculator.Portion.zero();
         var rows=new ArrayList<Map<String,Object>>();
         for(MealItemData i:request.items()){
-            Map<String,Object> food=food(i.foodId());
+            Map<String,Object> food=food(i.foodId(), user);
             BigDecimal grams=i.grams();
             NutritionCalculator.Portion p=NutritionCalculator.forGrams(
                     new FoodNutrition(num(food.get("calories")),num(food.get("protein_g")),num(food.get("carbs_g")),
@@ -184,6 +184,6 @@ public class CompositeService {
     }
     // Reads every per-100g macro the canonical calculation needs. serving_size is deliberately not
     // selected: it is display metadata, and reading it here is what invited it to become a divisor.
-    private Map<String,Object> food(UUID id){return jdbc.queryForList("SELECT id,name,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg FROM foods WHERE id=?",id).stream().findFirst().orElseThrow(()->new NoSuchElementException("Food not found"));}
+    private Map<String,Object> food(UUID id,UUID user){return jdbc.queryForList("SELECT id,name,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg FROM foods WHERE id=? AND (user_id IS NULL OR user_id=CAST(? AS uuid))",id,user).stream().findFirst().orElseThrow(()->new NoSuchElementException("Food not found"));}
     private BigDecimal num(Object v){return v==null?BigDecimal.ZERO:new BigDecimal(v.toString());} private BigDecimal scale(BigDecimal v){return v.setScale(2,java.math.RoundingMode.HALF_UP);} private UUID owner(String s){try{return UUID.fromString(s);}catch(Exception e){throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);}}
 }

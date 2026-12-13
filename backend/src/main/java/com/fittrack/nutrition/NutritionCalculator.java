@@ -117,46 +117,53 @@ public class NutritionCalculator {
         return value == null ? BigDecimal.ZERO : value;
     }
 
-    /** Reads a catalog row's per-100 g values, or null when the food does not exist. */
-    public FoodNutrition readFood(UUID foodId) {
+    /**
+     * Reads a food row's per-100 g values, or null when it is not visible to this user.
+     * Visibility is the shared catalog plus the user's own custom foods (V24): another
+     * account's custom food must never resolve through a guessed or leaked id.
+     */
+    public FoodNutrition readFood(UUID foodId, UUID userId) {
         List<FoodNutrition> rows = jdbc.query(
                 "SELECT calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg"
-                        + " FROM foods WHERE id=CAST(? AS uuid)",
+                        + " FROM foods WHERE id=CAST(? AS uuid)"
+                        + " AND (user_id IS NULL OR user_id=CAST(? AS uuid))",
                 (rs, n) -> new FoodNutrition(rs.getBigDecimal("calories"), rs.getBigDecimal("protein_g"),
                         rs.getBigDecimal("carbs_g"), rs.getBigDecimal("fat_g"),
                         rs.getBigDecimal("fiber_g"), rs.getBigDecimal("sugar_g"),
                         rs.getBigDecimal("sodium_mg")),
-                foodId);
+                foodId, userId);
         return rows.isEmpty() ? null : rows.get(0);
     }
 
     /** Looks a food up by name through the indexed generated column, not a function on the row. */
-    public UUID findFoodIdByName(String name) {
+    public UUID findFoodIdByName(String name, UUID userId) {
         if (name == null || name.isBlank()) return null;
         String normalized = normalizeFoodName(name);
-        UUID exact = findExactFoodId(normalized);
+        UUID exact = findExactFoodId(normalized, userId);
         if (exact != null) return exact;
 
         String canonical = FoodNameMatcher.canonical(normalized);
         if (!canonical.equals(normalized)) {
-            exact = findExactFoodId(canonical);
+            exact = findExactFoodId(canonical, userId);
             if (exact != null) return exact;
         }
 
         // Vision models return descriptive names ("banana slices", "egg white", "blueberries").
         // Match conservatively: only a unique candidate with no guessed nutrition-significant
         // qualifier wins. An ambiguous or unknown name stays unmatched so the user chooses it.
+        // Candidates are the shared catalog plus the scan owner's own custom foods.
         List<FoodNameMatcher.Candidate> catalog = jdbc.query(
-                "SELECT id, name FROM foods",
+                "SELECT id, name FROM foods WHERE user_id IS NULL OR user_id=CAST(? AS uuid)",
                 (rs, n) -> new FoodNameMatcher.Candidate(
-                        rs.getObject("id", UUID.class), rs.getString("name")));
+                        rs.getObject("id", UUID.class), rs.getString("name")), userId);
         return FoodNameMatcher.match(name, catalog);
     }
 
-    private UUID findExactFoodId(String normalized) {
+    private UUID findExactFoodId(String normalized, UUID userId) {
         List<UUID> rows = jdbc.query(
-                "SELECT id FROM foods WHERE name_normalized=lower(btrim(?)) LIMIT 1",
-                (rs, n) -> rs.getObject("id", UUID.class), normalized);
+                "SELECT id FROM foods WHERE name_normalized=lower(btrim(?))"
+                        + " AND (user_id IS NULL OR user_id=CAST(? AS uuid)) LIMIT 1",
+                (rs, n) -> rs.getObject("id", UUID.class), normalized, userId);
         return rows.isEmpty() ? null : rows.get(0);
     }
 
