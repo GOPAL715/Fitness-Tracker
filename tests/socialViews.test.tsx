@@ -15,6 +15,7 @@ import {
   listIncomingInvites, listMyChallenges, discoverChallenges,
   postActivityComment, postChallengeComment, searchFriends, sendFriendRequest,
 } from "../src/lib/api/socialApi";
+import { LocaleProvider } from "../src/lib/i18n";
 
 vi.mock("../src/lib/api/socialApi", () => ({
   getFriendsOverview: vi.fn(),
@@ -124,6 +125,24 @@ describe("FriendsView", () => {
     fireEvent.click(await screen.findByRole("button", { name: /add friend/i }));
     await waitFor(() => expect(mockSend).toHaveBeenCalledWith("u9"));
     expect(await screen.findByText(/Waiting for Xena to accept/)).toBeTruthy();
+  });
+});
+
+describe("FriendsView localization", () => {
+  it("renders in Hindi under LocaleProvider (3a surfaces)", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <FriendsView />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "दोस्त" })).toBeTruthy();
+    expect(screen.getByText(/ईमेल से प्रशिक्षण साथी खोजें/)).toBeTruthy();
+    expect(screen.getByText(/ईमेल से दोस्त खोजें/)).toBeTruthy();
+  });
+
+  it("renders in English by default without a provider", async () => {
+    render(<FriendsView />);
+    expect(await screen.findByRole("heading", { name: "Friends" })).toBeTruthy();
   });
 });
 

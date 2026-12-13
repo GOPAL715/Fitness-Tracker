@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { LocaleProvider, useLocale } from "../src/lib/i18n";
+import {
+  detectLocale, isLocale, translate, SUPPORTED_LOCALES, TRANSLATIONS, LOCALE_STORAGE_KEY,
+} from "../src/lib/locales";
+
+function Probe() {
+  const { t, locale } = useLocale();
+  return <p>{locale}:{t("friends.title")}</p>;
+}
+
+afterEach(() => {
+  cleanup();
+  try { window.localStorage.removeItem(LOCALE_STORAGE_KEY); } catch { /* ignore */ }
+});
+
+describe("translate", () => {
+  it("returns the English source strings", () => {
+    expect(translate("en", "friends.title")).toBe("Friends");
+    expect(translate("en", "nav.challenges")).toBe("Challenges");
+  });
+
+  it("returns the requested locale and interpolates variables", () => {
+    expect(translate("hi", "friends.title")).toBe("दोस्त");
+    expect(translate("hi", "friends.waitingFor", { names: "Ana" }))
+      .toBe("Ana के स्वीकार करने की प्रतीक्षा है।");
+    expect(translate("es", "challenges.participantsIn", { count: 3 })).toBe("3 dentro");
+    expect(translate("ja", "common.minutesShort", { count: 40 })).toBe("40 分");
+  });
+
+  it("every supported locale carries every English key", () => {
+    const englishKeys = Object.keys(TRANSLATIONS.en).sort();
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(Object.keys(TRANSLATIONS[locale]).sort()).toEqual(englishKeys);
+    }
+  });
+
+  it("falls back gracefully for a key that does not exist", () => {
+    expect(translate("hi", "no.such.key" as never)).toBe("no.such.key");
+    expect(translate("en", "common.signedInAs")).toBe("Signed in as {email}");
+  });
+
+  it("validates locale codes", () => {
+    expect(isLocale("hi")).toBe(true);
+    expect(isLocale("zh")).toBe(true);
+    expect(isLocale("xx")).toBe(false);
+    expect(isLocale(undefined)).toBe(false);
+    expect(SUPPORTED_LOCALES).toContain("en");
+    expect(SUPPORTED_LOCALES.length).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe("detectLocale", () => {
+  it("prefers the stored choice over the browser language", () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "fr");
+    expect(detectLocale()).toBe("fr");
+  });
+
+  it("ignores an unsupported stored value and defaults to English here", () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "xx");
+    expect(detectLocale()).toBe("en");
+  });
+});
+
+describe("LocaleProvider", () => {
+  it("renders the forced locale for its subtree", () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <Probe />
+      </LocaleProvider>,
+    );
+    expect(screen.getByText("hi:दोस्त")).toBeTruthy();
+  });
+
+  it("defaults to English without a provider (existing tests render bare views)", () => {
+    render(<Probe />);
+    expect(screen.getByText("en:Friends")).toBeTruthy();
+  });
+});

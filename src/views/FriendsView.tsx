@@ -10,6 +10,7 @@ import {
 } from "../lib/api/socialApi";
 import { ApiError } from "../lib/api/apiClient";
 import { formatDate, relativeTime } from "../lib/utils";
+import { useLocale } from "../lib/i18n";
 
 function displayOf(person: FriendRef): string {
   return person.display_name?.trim() || person.email || "FitTrack user";
@@ -24,6 +25,7 @@ function failureMessage(e: unknown, fallback: string): string {
 }
 
 export default function FriendsView() {
+  const { t } = useLocale();
   const [overview, setOverview] = useState<FriendsOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function FriendsView() {
     try {
       setOverview(await getFriendsOverview());
     } catch {
-      setError("Your friends could not be loaded. Please try again.");
+      setError(t("friends.loadError"));
     } finally {
       setLoading(false);
     }
@@ -56,9 +58,9 @@ export default function FriendsView() {
       setActivityError(null);
     } catch {
       setActivity([]);
-      setActivityError("Friends' activity could not be loaded.");
+      setActivityError(t("friends.activityLoadError"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -77,7 +79,7 @@ export default function FriendsView() {
       setCommentsBySession((prev) => ({ ...prev, [sessionId]: [] }));
       setCommentErrors((prev) => ({
         ...prev,
-        [sessionId]: failureMessage(e, "Comments could not be loaded."),
+        [sessionId]: failureMessage(e, t("common.commentsLoadError")),
       }));
     }
   }
@@ -100,7 +102,7 @@ export default function FriendsView() {
     } catch (e) {
       setCommentErrors((prev) => ({
         ...prev,
-        [sessionId]: failureMessage(e, "That comment could not be posted. Please try again."),
+        [sessionId]: failureMessage(e, t("common.commentPostError")),
       }));
     } finally {
       setPostingSessionId(null);
@@ -124,7 +126,7 @@ export default function FriendsView() {
     } catch (e) {
       setCommentErrors((prev) => ({
         ...prev,
-        [sessionId]: failureMessage(e, "That comment could not be deleted. Please try again."),
+        [sessionId]: failureMessage(e, t("common.commentDeleteError")),
       }));
     } finally {
       setDeletingCommentId(null);
@@ -152,7 +154,7 @@ export default function FriendsView() {
     try {
       setResults(await searchFriends(email));
     } catch {
-      setError("That search could not be completed. Please try again.");
+      setError(t("friends.searchError"));
       setResults(null);
     } finally {
       setSearching(false);
@@ -163,18 +165,18 @@ export default function FriendsView() {
     return (
       <div className="loading-wrap" style={{ minHeight: 240 }} role="status" aria-live="polite">
         <div className="spinner" />
-        <p className="loading-text">Loading your friends…</p>
+        <p className="loading-text">{t("friends.loading")}</p>
       </div>
     );
   }
 
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
-      <SectionHeader title="Friends" subtitle="Find training partners by email and keep each other honest" />
+      <SectionHeader title={t("friends.title")} subtitle={t("friends.subtitle")} />
       {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
       <div className="card">
-        <div className="stat-label" style={{ marginBottom: 8 }}>Find a friend by email</div>
+        <div className="stat-label" style={{ marginBottom: 8 }}>{t("friends.findByEmail")}</div>
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ position: "relative", flex: 1 }}>
             <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
@@ -182,7 +184,7 @@ export default function FriendsView() {
               className="form-input"
               style={{ paddingLeft: 36 }}
               placeholder="teammate@example.com"
-              aria-label="Friend email"
+              aria-label={t("friends.emailLabel")}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -190,14 +192,14 @@ export default function FriendsView() {
             />
           </div>
           <button type="button" className="btn" onClick={() => void doSearch()} disabled={searching}>
-            {searching ? "Searching…" : "Search"}
+            {searching ? t("friends.searching") : t("friends.search")}
           </button>
         </div>
         {results !== null && (
           <div className="flex-col" style={{ gap: 8, marginTop: 12 }}>
             {results.length === 0 && (
               <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
-                No account with that exact email. Double-check the address — search matches whole emails only.
+                {t("friends.noExactEmail")}
               </p>
             )}
             {results.map((r) => (
@@ -210,22 +212,22 @@ export default function FriendsView() {
                   <button
                     type="button" className="btn btn-sm"
                     disabled={busyId === r.user_id}
-                    onClick={() => void act(r.user_id, () => sendFriendRequest(r.user_id), "That request could not be sent. Please try again.")}
+                    onClick={() => void act(r.user_id, () => sendFriendRequest(r.user_id), t("friends.sendError"))}
                   >
-                    <UserPlus size={14} /> Add friend
+                    <UserPlus size={14} /> {t("friends.addFriend")}
                   </button>
                 )}
-                {r.status === "outgoing" && <span className="badge badge-pending">Request sent</span>}
-                {r.status === "friends" && <span className="badge badge-done">Friends</span>}
+                {r.status === "outgoing" && <span className="badge badge-pending">{t("friends.requestSent")}</span>}
+                {r.status === "friends" && <span className="badge badge-done">{t("friends.friendsBadge")}</span>}
                 {r.status === "incoming" && r.request_id && (
                   <span style={{ display: "inline-flex", gap: 6 }}>
                     <button type="button" className="btn btn-sm" disabled={busyId === r.user_id}
-                      onClick={() => void act(r.user_id, () => acceptFriendRequest(r.request_id!), "That request could not be accepted.")}>
-                      <Check size={14} /> Accept
+                      onClick={() => void act(r.user_id, () => acceptFriendRequest(r.request_id!), t("friends.acceptError"))}>
+                      <Check size={14} /> {t("common.accept")}
                     </button>
                     <button type="button" className="btn btn-secondary btn-sm" disabled={busyId === r.user_id}
-                      onClick={() => void act(r.user_id, () => declineFriendRequest(r.request_id!), "That request could not be declined.")}>
-                      <X size={14} /> Decline
+                      onClick={() => void act(r.user_id, () => declineFriendRequest(r.request_id!), t("friends.declineError"))}>
+                      <X size={14} /> {t("common.decline")}
                     </button>
                   </span>
                 )}
@@ -238,7 +240,7 @@ export default function FriendsView() {
       {overview && overview.incoming.length > 0 && (
         <div>
           <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px" }}>
-            Friend requests <span style={{ color: "var(--text-faint)", fontWeight: 600 }}>· {overview.incoming.length}</span>
+            {t("friends.requests")} <span style={{ color: "var(--text-faint)", fontWeight: 600 }}>· {overview.incoming.length}</span>
           </h3>
           <div className="flex-col" style={{ gap: 8 }}>
             {overview.incoming.map((req: FriendRequestRef) => (
@@ -249,12 +251,12 @@ export default function FriendsView() {
                 </div>
                 <span style={{ display: "inline-flex", gap: 6 }}>
                   <button type="button" className="btn btn-sm" disabled={busyId === req.request_id}
-                    onClick={() => void act(req.request_id, () => acceptFriendRequest(req.request_id), "That request could not be accepted.")}>
-                    <Check size={14} /> Accept
+                    onClick={() => void act(req.request_id, () => acceptFriendRequest(req.request_id), t("friends.acceptError"))}>
+                    <Check size={14} /> {t("common.accept")}
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" disabled={busyId === req.request_id}
-                    onClick={() => void act(req.request_id, () => declineFriendRequest(req.request_id), "That request could not be declined.")}>
-                    <X size={14} /> Decline
+                    onClick={() => void act(req.request_id, () => declineFriendRequest(req.request_id), t("friends.declineError"))}>
+                    <X size={14} /> {t("common.decline")}
                   </button>
                 </span>
               </div>
@@ -265,14 +267,14 @@ export default function FriendsView() {
 
       <div>
         <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px" }}>
-          Your friends {overview && <span style={{ color: "var(--text-faint)", fontWeight: 600 }}>· {overview.friends.length}</span>}
+          {t("friends.yourFriends")} {overview && <span style={{ color: "var(--text-faint)", fontWeight: 600 }}>· {overview.friends.length}</span>}
         </h3>
         {!overview || overview.friends.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<UserPlus size={28} color="var(--text-faint)" />}
-              title="No friends yet"
-              message="Search by a teammate's email above and send them a request. Friends can invite you to challenges."
+              title={t("friends.noFriendsTitle")}
+              message={t("friends.noFriendsMsg")}
             />
           </div>
         ) : (
@@ -286,10 +288,10 @@ export default function FriendsView() {
                 <button
                   type="button" className="btn btn-secondary btn-sm"
                   disabled={busyId === f.user_id}
-                  aria-label={`Remove ${displayOf(f)}`}
-                  onClick={() => void act(f.user_id, () => removeFriend(f.user_id), "That friend could not be removed. Please try again.")}
+                  aria-label={t("friends.removePerson", { name: displayOf(f) })}
+                  onClick={() => void act(f.user_id, () => removeFriend(f.user_id), t("friends.removeError"))}
                 >
-                  <UserMinus size={14} /> Remove
+                  <UserMinus size={14} /> {t("friends.remove")}
                 </button>
               </div>
             ))}
@@ -297,7 +299,7 @@ export default function FriendsView() {
         )}
         {overview && overview.outgoing.length > 0 && (
           <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "12px 0 0" }}>
-            Waiting for {overview.outgoing.map(displayOf).join(", ")} to accept.
+            {t("friends.waitingFor", { names: overview.outgoing.map(displayOf).join(", ") })}
           </p>
         )}
       </div>
@@ -305,7 +307,7 @@ export default function FriendsView() {
       {overview && overview.friends.length > 0 && (
         <div>
           <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px" }}>
-            Friends' activity
+            {t("friends.activityTitle")}
           </h3>
           {activityError && (
             <div className="form-error" role="alert" style={{ marginBottom: 10 }}>
@@ -316,8 +318,8 @@ export default function FriendsView() {
             <div className="card">
               <EmptyState
                 icon={<MessageCircle size={28} color="var(--text-faint)" />}
-                title="No recent workouts"
-                message="Completed workouts from your friends will show up here — open one to leave a comment and cheer them on."
+                title={t("friends.activityEmptyTitle")}
+                message={t("friends.activityEmptyMsg")}
               />
             </div>
           ) : (
@@ -336,7 +338,7 @@ export default function FriendsView() {
                       <div className="workout-meta">
                         <span>{formatDate(item.activity_date.slice(0, 10))}</span>
                         {item.duration_minutes !== null && item.duration_minutes !== undefined && (
-                          <span>{item.duration_minutes} min</span>
+                          <span>{t("common.minutesShort", { count: item.duration_minutes })}</span>
                         )}
                         {item.workout_type && <span>{item.workout_type}</span>}
                       </div>
@@ -348,13 +350,13 @@ export default function FriendsView() {
                             </div>
                           )}
                           {list.length === 0 && !cerr && (
-                            <p className="stat-meta" style={{ margin: 0 }}>No comments yet — be the first to cheer.</p>
+                            <p className="stat-meta" style={{ margin: 0 }}>{t("friends.noCommentsYet")}</p>
                           )}
                           {list.map((cm) => (
                             <div key={cm.id} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
                               <p style={{ flex: 1, fontSize: 13, color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
                                 <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>
-                                  {cm.display_name || cm.email || "FitTrack user"}{cm.mine ? " (you)" : ""}
+                                  {cm.display_name || cm.email || "FitTrack user"}{cm.mine ? ` ${t("common.you")}` : ""}
                                 </span>{" "}
                                 {cm.body}{" "}
                                 <span className="stat-meta">· {relativeTime(cm.created_at)}</span>
@@ -363,7 +365,7 @@ export default function FriendsView() {
                                 <button
                                   type="button"
                                   className="icon-btn"
-                                  aria-label={`Delete comment: ${cm.body}`}
+                                  aria-label={t("common.deleteComment", { body: cm.body })}
                                   disabled={deletingCommentId === cm.id}
                                   onClick={() => void removeActivityComment(item, cm)}
                                 >
@@ -376,8 +378,8 @@ export default function FriendsView() {
                             <input
                               className="form-input"
                               style={{ flex: 1 }}
-                              placeholder="Add a comment…"
-                              aria-label={`Comment on ${item.title}`}
+                              placeholder={t("common.commentPlaceholder")}
+                              aria-label={t("friends.commentOn", { title: item.title })}
                               maxLength={1000}
                               value={draft}
                               onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [item.session_id]: e.target.value }))}
@@ -389,7 +391,7 @@ export default function FriendsView() {
                               disabled={!draft.trim() || postingSessionId === item.session_id}
                               onClick={() => void submitActivityComment(item)}
                             >
-                              {postingSessionId === item.session_id ? "Posting…" : "Post"}
+                              {postingSessionId === item.session_id ? t("common.posting") : t("common.post")}
                             </button>
                           </div>
                         </div>
@@ -399,7 +401,7 @@ export default function FriendsView() {
                       type="button"
                       className="btn btn-secondary btn-sm"
                       aria-expanded={expanded}
-                      aria-label={`Comments on ${item.title}`}
+                      aria-label={t("friends.commentsOn", { title: item.title })}
                       onClick={() => void toggleComments(item)}
                     >
                       <MessageCircle size={14} /> {item.comment_count}

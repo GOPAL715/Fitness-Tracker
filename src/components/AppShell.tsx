@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Activity, AlertTriangle, Check, CloudOff, LogOut, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
 import { TABS, type Tab } from "../features/navigation/tabs";
 import { label as syncLabel, type SyncStatus } from "../lib/offline/syncStatus";
+import { useLocale } from "../lib/i18n";
+import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale, type TranslationKey } from "../lib/locales";
 
 /**
  * Full-screen loading state used while starting up or fetching.
@@ -91,6 +93,7 @@ function SyncIndicator({ status }: { status: SyncStatus }) {
  * this button only flips state from there and persists the choice.
  */
 function ThemeToggle() {
+  const { t } = useLocale();
   const [theme, setTheme] = useState<string>(() =>
     typeof document !== "undefined" ? (document.documentElement.dataset.theme ?? "dark") : "dark"
   );
@@ -101,16 +104,36 @@ function ThemeToggle() {
     try { localStorage.setItem("fittrack-theme", next); } catch { /* private mode: theme still applies this session */ }
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "light" ? "#f8fafc" : "#0b1120");
   };
+  const label = theme === "light" ? t("theme.switchToDark") : t("theme.switchToLight");
   return (
     <button
       type="button"
       className="icon-btn"
       onClick={toggle}
-      aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
-      title={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+      aria-label={label}
+      title={label}
     >
       {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
     </button>
+  );
+}
+
+/** Header language switcher: endonym labels, persisted to this device (like the theme). */
+function LanguageSwitcher() {
+  const { locale, setLocale, t } = useLocale();
+  return (
+    <select
+      className="form-select"
+      style={{ width: "auto", padding: "6px 8px", fontSize: 13 }}
+      aria-label={t("common.language")}
+      title={t("common.language")}
+      value={locale}
+      onChange={(e) => setLocale(e.target.value as Locale)}
+    >
+      {SUPPORTED_LOCALES.map((code) => (
+        <option key={code} value={code}>{LOCALE_NAMES[code]}</option>
+      ))}
+    </select>
   );
 }
 
@@ -126,7 +149,9 @@ export function AppShell({
   isAdmin = false,
   children,
 }: AppShellProps) {
-  const visibleTabs = TABS.filter((t) => t.id !== "admin" || isAdmin);
+  const { t } = useLocale();
+  const visibleTabs = TABS.filter((tab) => tab.id !== "admin" || isAdmin);
+  const tabLabel = (id: Tab) => t(`nav.${id}` as TranslationKey);
   return (
     <div className="app">
       <header className="header">
@@ -140,31 +165,32 @@ export function AppShell({
         </div>
 
         <nav className="nav">
-          {visibleTabs.map((t) => (
+          {visibleTabs.map((tab) => (
             <button
-              key={t.id}
-              onClick={() => onSelectTab(t.id)}
-              className={`nav-btn ${activeTab === t.id ? "nav-btn-active" : ""}`}
-              aria-current={activeTab === t.id ? "page" : undefined}
+              key={tab.id}
+              onClick={() => onSelectTab(tab.id)}
+              className={`nav-btn ${activeTab === tab.id ? "nav-btn-active" : ""}`}
+              aria-current={activeTab === tab.id ? "page" : undefined}
             >
-              <t.icon size={17} />
-              <span>{t.label}</span>
+              <tab.icon size={17} />
+              <span>{tabLabel(tab.id)}</span>
             </button>
           ))}
         </nav>
 
         <div className="header-actions">
           {syncStatus && <SyncIndicator status={syncStatus} />}
+          <LanguageSwitcher />
           <ThemeToggle />
           <button
             className="menu-btn"
             onClick={onToggleMenu}
-            aria-label="Toggle menu"
+            aria-label={t("common.toggleMenu")}
             aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
-          <button className="icon-btn" onClick={onSignOut} title="Sign out" aria-label="Sign out">
+          <button className="icon-btn" onClick={onSignOut} title={t("common.signOut")} aria-label={t("common.signOut")}>
             <LogOut size={17} color="var(--text-muted)" />
           </button>
         </div>
@@ -172,14 +198,14 @@ export function AppShell({
 
       {menuOpen && (
         <div className="mobile-nav">
-          {visibleTabs.map((t) => (
+          {visibleTabs.map((tab) => (
             <button
-              key={t.id}
-              onClick={() => onSelectTab(t.id)}
-              className={`mobile-nav-btn ${activeTab === t.id ? "nav-btn-active" : ""}`}
+              key={tab.id}
+              onClick={() => onSelectTab(tab.id)}
+              className={`mobile-nav-btn ${activeTab === tab.id ? "nav-btn-active" : ""}`}
             >
-              <t.icon size={18} />
-              <span>{t.label}</span>
+              <tab.icon size={18} />
+              <span>{tabLabel(tab.id)}</span>
             </button>
           ))}
         </div>
@@ -190,7 +216,7 @@ export function AppShell({
       <footer className="footer">
         <span className="footer-text">
           <Check size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />
-          Signed in as {email}
+          {t("common.signedInAs", { email: email ?? "" })}
         </span>
       </footer>
     </div>
