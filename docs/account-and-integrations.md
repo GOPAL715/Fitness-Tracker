@@ -15,6 +15,23 @@ No secret belongs in `VITE_*` variables — Vite inlines those into the browser 
   `FRONTEND_BASE_URL` to the public app origin (emailed links are built from it).
   Without SMTP, production logs a startup warning and links are never delivered;
   `MAIL_LOG_LINKS=true` (development only) logs the full body locally.
+- **Reference provider: Brevo.** The mailer is plain SMTP, so Brevo needs no code change:
+  1. Create a Brevo account and verify a sender address (or authenticate your domain —
+     SPF/DKIM/DMARC records from Brevo's Domains page; strongly recommended so reset
+     mail does not land in spam).
+  2. Generate an SMTP key (Settings → SMTP & API → SMTP). Note the **SMTP login** shown
+     there (newer accounts look like `xxxxx@smtp-brevo.com`) — it is not always your
+     account email.
+  3. Set on the backend: `MAIL_ENABLED=true`, `MAIL_HOST=smtp-relay.brevo.com`,
+     `MAIL_PORT=587`, `MAIL_USERNAME=<SMTP login>`,
+     `MAIL_PASSWORD=<SMTP key>` (the key, not your password or an API v3 key),
+     `MAIL_FROM=<a sender Brevo has verified for this account>`.
+  4. If the host blocks outbound 587, use port `2525` (same STARTTLS), or `465` with
+     `MAIL_SMTP_SSL=true` and `MAIL_SMTP_STARTTLS=false`.
+  5. Test: register a throwaway account with a real inbox, or use Profile → resend
+     verification. Delivery shows in Brevo's activity log; failures log
+     `Auth mail ... could not be sent` in the backend logs (the API still answers
+     success by design, so the log/dashboard are the proof, not the response).
 - Registration automatically sends the verification mail; Profile shows a resend action
   while `emailVerified` is false.
 

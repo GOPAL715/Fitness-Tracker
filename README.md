@@ -206,6 +206,8 @@ OPENAI_API_KEY=            # or GEMINI_API_KEY= with AI_MODEL / AI_SUPPORTED_MOD
 FREE_SCAN_LIMIT_PER_DAY=5  FREE_COACH_LIMIT_PER_DAY=5   # free-plan ceilings; Pro unlimited
 
 # Account mail (required for reset/verification/digest delivery)
+# Reference provider: Brevo — MAIL_HOST=smtp-relay.brevo.com MAIL_PORT=587, MAIL_USERNAME is
+# the Brevo SMTP login, MAIL_PASSWORD its SMTP key, MAIL_FROM a Brevo-verified sender.
 MAIL_ENABLED=true
 MAIL_HOST= MAIL_PORT=587 MAIL_USERNAME= MAIL_PASSWORD= MAIL_FROM=
 

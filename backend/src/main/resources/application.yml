@@ -39,6 +39,14 @@ spring:
           auth: ${MAIL_SMTP_AUTH:true}
           starttls:
             enable: ${MAIL_SMTP_STARTTLS:true}
+          # Implicit TLS for port 465 relays; leave off for the usual STARTTLS ports (587/2525).
+          ssl:
+            enable: ${MAIL_SMTP_SSL:false}
+          # Bounded so a dead relay cannot hold a request thread forever (Brevo reference
+          # values in .env.example; MAIL_HOST=smtp-relay.brevo.com MAIL_PORT=587 works as-is).
+          connectiontimeout: ${MAIL_SMTP_TIMEOUT_MS:10000}
+          timeout: ${MAIL_SMTP_TIMEOUT_MS:10000}
+          writetimeout: ${MAIL_SMTP_TIMEOUT_MS:10000}
 app:
   mail:
     enabled: ${MAIL_ENABLED:false}
