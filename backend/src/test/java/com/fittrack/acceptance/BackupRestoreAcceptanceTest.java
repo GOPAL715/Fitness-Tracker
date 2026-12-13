@@ -63,9 +63,10 @@ class BackupRestoreAcceptanceTest extends AbstractAcceptanceTest {
         // profile units/leaderboard opt-in, weekly-digest opt-in). All are additive/opt-in
         // columns or new tables, so every row recorded before them stays valid.
 
+        // V26 adds challenge_comments for participant-only challenge discussion.
         assertThat(applied).extracting(row -> String.valueOf(row.get("version")))
         .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-                "17", "18", "19", "20", "21", "22", "23", "24", "25");
+                "17", "18", "19", "20", "21", "22", "23", "24", "25", "26");
     }
 
     /**

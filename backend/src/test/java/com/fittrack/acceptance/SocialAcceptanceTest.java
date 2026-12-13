@@ -203,6 +203,65 @@ class SocialAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("challenge comments: participants post/read in order, authors delete own, outsiders 404")
+    void challengeComments() throws Exception {
+        Session a = registerWithEmail("comment-a@example.test");
+        Session b = registerWithEmail("comment-b@example.test");
+        Session c = registerWithEmail("comment-c@example.test");
+        befriend(a, b);
+        String challengeId = json(postAs(a, "/api/v1/challenges",
+                "{\"title\":\"Chatty\",\"metric\":\"WORKOUTS\",\"target\":2,"
+                        + "\"starts_on\":\"2026-12-01\",\"ends_on\":\"2026-12-31\"}"))
+                .path("id").asText();
+        String inviteId = json(postAs(a, "/api/v1/challenges/" + challengeId + "/invite",
+                "{\"user_id\":\"" + b.id() + "\"}")).path("invite_id").asText();
+        assertStatus(postAs(b, "/api/v1/challenges/invites/" + inviteId + "/accept", "{}"), 200);
+
+        // Non-participants get the same 404 as a missing challenge, for reads and posts alike.
+        assertStatus(getAs(c, "/api/v1/challenges/" + challengeId + "/comments"), 404);
+        assertThat(postAs(c, "/api/v1/challenges/" + challengeId + "/comments",
+                "{\"body\":\"sneaky\"}").getResponse().getStatus()).isEqualTo(404);
+
+        // Blank (after trimming) and overlong bodies are rejected.
+        assertThat(postAs(a, "/api/v1/challenges/" + challengeId + "/comments",
+                "{\"body\":\"   \"}").getResponse().getStatus()).isEqualTo(400);
+        assertThat(postAs(a, "/api/v1/challenges/" + challengeId + "/comments",
+                "{\"body\":\"" + "x".repeat(1001) + "\"}").getResponse().getStatus()).isEqualTo(400);
+
+        // A posts (stored trimmed, flagged mine for the author); B posts after.
+        JsonNode first = json(postAs(a, "/api/v1/challenges/" + challengeId + "/comments",
+                "{\"body\":\"  First leg day done  \"}"));
+        assertThat(first.path("body").asText()).isEqualTo("First leg day done");
+        assertThat(first.path("mine").asBoolean()).isTrue();
+        String firstId = first.path("id").asText();
+        assertStatus(postAs(b, "/api/v1/challenges/" + challengeId + "/comments",
+                "{\"body\":\"Nice work\"}"), 200);
+
+        JsonNode listForA = json(getAs(a, "/api/v1/challenges/" + challengeId + "/comments"));
+        assertThat(listForA.size()).isEqualTo(2);
+        assertThat(listForA.get(0).path("author_id").asText()).isEqualTo(a.id());
+        assertThat(listForA.get(0).path("mine").asBoolean()).isTrue();
+        assertThat(listForA.get(1).path("author_id").asText()).isEqualTo(b.id());
+        assertThat(listForA.get(1).path("mine").asBoolean()).isFalse();
+
+        // Only the author may delete: B's attempt on A's comment is a plain 404.
+        assertThat(mvc.perform(delete("/api/v1/challenges/" + challengeId + "/comments/" + firstId)
+                .header("Authorization", "Bearer " + b.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+        assertStatus(mvc.perform(delete("/api/v1/challenges/" + challengeId + "/comments/" + firstId)
+                .header("Authorization", "Bearer " + a.access())).andReturn(), 200);
+        assertThat(mvc.perform(delete("/api/v1/challenges/" + challengeId + "/comments/" + firstId)
+                .header("Authorization", "Bearer " + a.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+        assertThat(json(getAs(a, "/api/v1/challenges/" + challengeId + "/comments")).size()).isEqualTo(1);
+
+        // Leaving the challenge revokes comment access immediately.
+        assertStatus(mvc.perform(delete("/api/v1/challenges/" + challengeId + "/leave")
+                .header("Authorization", "Bearer " + b.access())).andReturn(), 200);
+        assertStatus(getAs(b, "/api/v1/challenges/" + challengeId + "/comments"), 404);
+    }
+
+    @Test
     @DisplayName("challenge validation rejects bad metrics, non-positive targets, and inverted windows")
     void challengeValidation() throws Exception {
         Session a = registerWithEmail("challenge-valid@example.test");

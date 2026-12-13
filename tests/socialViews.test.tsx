@@ -9,9 +9,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import FriendsView from "../src/views/FriendsView";
 import ChallengesView from "../src/views/ChallengesView";
 import {
-  acceptChallengeInvite, acceptFriendRequest, createChallenge, getChallenge,
-  getFriendsOverview, inviteToChallenge, joinChallenge, leaveChallenge,
-  listIncomingInvites, listMyChallenges, discoverChallenges, searchFriends, sendFriendRequest,
+  acceptChallengeInvite, acceptFriendRequest, createChallenge, deleteChallengeComment,
+  getChallenge, getFriendsOverview, inviteToChallenge, joinChallenge, leaveChallenge,
+  listChallengeComments, listIncomingInvites, listMyChallenges, discoverChallenges,
+  postChallengeComment, searchFriends, sendFriendRequest,
 } from "../src/lib/api/socialApi";
 
 vi.mock("../src/lib/api/socialApi", () => ({
@@ -31,6 +32,9 @@ vi.mock("../src/lib/api/socialApi", () => ({
   listIncomingInvites: vi.fn(),
   acceptChallengeInvite: vi.fn(),
   declineChallengeInvite: vi.fn(),
+  listChallengeComments: vi.fn(),
+  postChallengeComment: vi.fn(),
+  deleteChallengeComment: vi.fn(),
 }));
 
 const mockOverview = vi.mocked(getFriendsOverview);
@@ -44,16 +48,21 @@ const mockGetChallenge = vi.mocked(getChallenge);
 const mockCreate = vi.mocked(createChallenge);
 const mockJoin = vi.mocked(joinChallenge);
 const mockAcceptInvite = vi.mocked(acceptChallengeInvite);
+const mockListComments = vi.mocked(listChallengeComments);
+const mockPostComment = vi.mocked(postChallengeComment);
+const mockDeleteComment = vi.mocked(deleteChallengeComment);
 
 beforeEach(() => {
   for (const m of [mockOverview, mockSearch, mockSend, mockAccept, mockMine, mockDiscover,
-    mockInvites, mockGetChallenge, mockCreate, mockJoin, mockAcceptInvite, vi.mocked(inviteToChallenge), vi.mocked(leaveChallenge)]) {
+    mockInvites, mockGetChallenge, mockCreate, mockJoin, mockAcceptInvite, vi.mocked(inviteToChallenge), vi.mocked(leaveChallenge),
+    mockListComments, mockPostComment, mockDeleteComment]) {
     m.mockReset();
   }
   mockOverview.mockResolvedValue({ friends: [], incoming: [], outgoing: [] });
   mockMine.mockResolvedValue([]);
   mockDiscover.mockResolvedValue([]);
   mockInvites.mockResolvedValue([]);
+  mockListComments.mockResolvedValue([]);
 });
 
 afterEach(() => cleanup());
@@ -178,6 +187,36 @@ describe("ChallengesView", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^join$/i }));
     await waitFor(() => expect(mockJoin).toHaveBeenCalledWith("c2"));
+  });
+
+  it("posts and deletes comments in the detail view (delete offered only on own)", async () => {
+    mockMine.mockResolvedValue([mineChallenge]);
+    mockGetChallenge.mockResolvedValue({ ...mineChallenge, leaderboard: [] });
+    mockListComments.mockResolvedValue([
+      { id: "cm1", challenge_id: "c1", author_id: "u-a", display_name: "Ana", email: "ana@example.test", body: "Crushed leg day", created_at: "2026-12-05T10:00:00Z", mine: false },
+      { id: "cm2", challenge_id: "c1", author_id: "me", display_name: "Sam", email: "sam@example.test", body: "My turn tomorrow", created_at: "2026-12-05T11:00:00Z", mine: true },
+    ]);
+    mockPostComment.mockResolvedValue({
+      id: "cm3", challenge_id: "c1", author_id: "me", display_name: "Sam", email: "sam@example.test",
+      body: "New cheer", created_at: new Date().toISOString(), mine: true,
+    });
+    mockDeleteComment.mockResolvedValue({});
+
+    render(<ChallengesView />);
+    fireEvent.click(await screen.findByText("December Workouts"));
+    expect(await screen.findByText("Crushed leg day")).toBeTruthy();
+    expect(screen.getByText("My turn tomorrow")).toBeTruthy();
+    // Ana's comment carries no delete affordance; Sam's does.
+    expect(screen.queryByRole("button", { name: /delete comment: crushed leg day/i })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/^comment$/i), { target: { value: "New cheer" } });
+    fireEvent.click(screen.getByRole("button", { name: /^post$/i }));
+    await waitFor(() => expect(mockPostComment).toHaveBeenCalledWith("c1", "New cheer"));
+    expect(await screen.findByText("New cheer")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /delete comment: my turn tomorrow/i }));
+    await waitFor(() => expect(mockDeleteComment).toHaveBeenCalledWith("c1", "cm2"));
+    await waitFor(() => expect(screen.queryByText("My turn tomorrow")).toBeNull());
   });
 
   it("leaves a challenge from the detail view", async () => {

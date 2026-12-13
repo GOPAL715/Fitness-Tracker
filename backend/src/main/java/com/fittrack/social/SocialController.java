@@ -150,6 +150,27 @@ public class SocialController {
         return service.respondInvite(owner(user), id, true);
     }
 
+    // ------------------------------------------------------------------ challenge comments
+
+    public record CommentBody(@NotBlank @Size(max = 1000) String body) {}
+
+    @GetMapping("/challenges/{id}/comments")
+    public List<Map<String, Object>> comments(@PathVariable UUID id, @AuthenticationPrincipal String user) {
+        return service.listComments(id, owner(user));
+    }
+
+    @PostMapping("/challenges/{id}/comments")
+    public Map<String, Object> addComment(@PathVariable UUID id, @Valid @RequestBody CommentBody body,
+                                          @AuthenticationPrincipal String user) {
+        return service.addComment(id, owner(user), body.body());
+    }
+
+    @DeleteMapping("/challenges/{id}/comments/{commentId}")
+    public Map<String, Object> deleteComment(@PathVariable UUID id, @PathVariable UUID commentId,
+                                             @AuthenticationPrincipal String user) {
+        return service.deleteComment(id, owner(user), commentId);
+    }
+
     @PostMapping("/challenges/invites/{id}/decline")
     public Map<String, Object> declineInvite(@PathVariable UUID id, @AuthenticationPrincipal String user) {
         return service.respondInvite(owner(user), id, false);

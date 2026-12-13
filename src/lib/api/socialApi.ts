@@ -116,3 +116,26 @@ export const acceptChallengeInvite = (inviteId: string) =>
 
 export const declineChallengeInvite = (inviteId: string) =>
   apiClient(`/challenges/invites/${inviteId}/decline`, { method: "POST", ...json({}) });
+
+export type ChallengeComment = {
+  id: string;
+  challenge_id: string;
+  author_id: string;
+  display_name?: string | null;
+  email?: string | null;
+  body: string;
+  created_at: string;
+  mine: boolean;
+};
+
+export const listChallengeComments = (challengeId: string) =>
+  apiClient<ChallengeComment[]>(`/challenges/${challengeId}/comments`);
+
+export const postChallengeComment = (challengeId: string, body: string) =>
+  apiClient<ChallengeComment>(`/challenges/${challengeId}/comments`, {
+    method: "POST",
+    ...json({ body }),
+  });
+
+export const deleteChallengeComment = (challengeId: string, commentId: string) =>
+  apiClient(`/challenges/${challengeId}/comments/${commentId}`, { method: "DELETE" });

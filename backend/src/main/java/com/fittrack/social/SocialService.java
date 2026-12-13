@@ -28,6 +28,10 @@ import java.util.UUID;
  * are participant-only (a non-participant gets the same 404 as a missing challenge);
  * joining is possible by id from the discover list, and invites may only be sent by a
  * participant to their accepted friend.
+ *
+ * <p>Challenge comments (V26) follow the same rule: only participants may read or
+ * post, and a comment may be deleted by its author only — anyone else gets the same
+ * 404 as a missing comment, so comment existence is never leaked.
  */
 @Service
 public class SocialService {
@@ -402,6 +406,66 @@ public class SocialService {
                     out.put("ends_on", String.valueOf(row.get("ends_on")));
                     return out;
                 }).toList();
+    }
+
+    // ------------------------------------------------------------------ comments
+
+    /** Participant gate shared by every comment route: missing challenge and non-participant both 404. */
+    private void requireParticipant(UUID challengeId, UUID user) {
+        challengeRow(challengeId);
+        if (!isParticipant(challengeId, user)) {
+            throw new NoSuchElementException("Challenge not found");
+        }
+    }
+
+    private Map<String, Object> commentView(Map<String, Object> row, UUID viewer) {
+        UUID authorId = uuidOf(row.get("author_id"));
+        Map<String, Object> profile = profileOf(authorId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", row.get("id"));
+        out.put("challenge_id", row.get("challenge_id"));
+        out.put("author_id", authorId);
+        out.put("display_name", profile == null ? null : profile.get("display_name"));
+        out.put("email", profile == null ? null : profile.get("email"));
+        out.put("body", row.get("body"));
+        out.put("created_at", String.valueOf(row.get("created_at")));
+        out.put("mine", authorId.equals(viewer));
+        return out;
+    }
+
+    public List<Map<String, Object>> listComments(UUID challengeId, UUID viewer) {
+        requireParticipant(challengeId, viewer);
+        return jdbc.queryForList(
+                "select * from challenge_comments where challenge_id=CAST(? AS uuid)"
+                        + " order by created_at asc, id asc", challengeId)
+                .stream().map(row -> commentView(row, viewer)).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> addComment(UUID challengeId, UUID author, String body) {
+        requireParticipant(challengeId, author);
+        String trimmed = body == null ? "" : body.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A comment must be between 1 and 1000 characters");
+        }
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into challenge_comments(id,challenge_id,author_id,body)"
+                        + " values (CAST(? AS uuid),CAST(? AS uuid),CAST(? AS uuid),?)",
+                id, challengeId, author, trimmed);
+        Map<String, Object> row = jdbc.queryForList(
+                "select * from challenge_comments where id=CAST(? AS uuid)", id).get(0);
+        return commentView(row, author);
+    }
+
+    @Transactional
+    public Map<String, Object> deleteComment(UUID challengeId, UUID user, UUID commentId) {
+        requireParticipant(challengeId, user);
+        int removed = jdbc.update("delete from challenge_comments where id=CAST(? AS uuid)"
+                        + " and challenge_id=CAST(? AS uuid) and author_id=CAST(? AS uuid)",
+                commentId, challengeId, user);
+        if (removed == 0) throw new NoSuchElementException("Comment not found");
+        return Map.of("deleted", true);
     }
 
     @Transactional

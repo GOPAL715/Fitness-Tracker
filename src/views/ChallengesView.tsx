@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Trophy, Plus, Check, X, LogOut } from "lucide-react";
+import { Trophy, Plus, Check, X, LogOut, Trash2 } from "lucide-react";
 import { EmptyState, Modal, SectionHeader } from "../components/ui";
 import {
-  acceptChallengeInvite, createChallenge, declineChallengeInvite, discoverChallenges,
-  getChallenge, getFriendsOverview, inviteToChallenge, joinChallenge, leaveChallenge,
-  listIncomingInvites, listMyChallenges,
-  type Challenge, type ChallengeDetail, type ChallengeInvite, type ChallengeMetric, type FriendRef,
+  acceptChallengeInvite, createChallenge, declineChallengeInvite, deleteChallengeComment,
+  discoverChallenges, getChallenge, getFriendsOverview, inviteToChallenge, joinChallenge,
+  leaveChallenge, listChallengeComments, listIncomingInvites, listMyChallenges,
+  postChallengeComment,
+  type Challenge, type ChallengeComment, type ChallengeDetail, type ChallengeInvite,
+  type ChallengeMetric, type FriendRef,
 } from "../lib/api/socialApi";
 import { ApiError } from "../lib/api/apiClient";
-import { formatDate } from "../lib/utils";
+import { formatDate, relativeTime } from "../lib/utils";
 
 const METRIC_LABELS: Record<ChallengeMetric, string> = {
   WORKOUTS: "workouts",
@@ -51,6 +53,11 @@ export default function ChallengesView() {
   const [form, setForm] = useState({
     title: "", description: "", metric: "WORKOUTS" as ChallengeMetric, target: "", ends_on: defaultEndsOn(),
   });
+  const [comments, setComments] = useState<ChallengeComment[]>([]);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const [postingComment, setPostingComment] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,13 +98,57 @@ export default function ChallengesView() {
     }
   }
 
+  async function loadComments(challengeId: string) {
+    try {
+      setComments(await listChallengeComments(challengeId));
+    } catch {
+      setComments([]);
+      setCommentError("Comments could not be loaded.");
+    }
+  }
+
   async function openDetail(id: string) {
     setError(null);
+    setCommentError(null);
+    setCommentDraft("");
+    setComments([]);
     try {
       setDetail(await getChallenge(id));
       setInviteFor("");
+      await loadComments(id);
     } catch {
       setError("That challenge could not be loaded. Please try again.");
+    }
+  }
+
+  async function submitComment() {
+    if (!detail) return;
+    const body = commentDraft.trim();
+    if (!body) return;
+    setPostingComment(true);
+    setCommentError(null);
+    try {
+      const created = await postChallengeComment(detail.id, body);
+      setComments((prev) => [...prev, created]);
+      setCommentDraft("");
+    } catch (e) {
+      setCommentError(failureMessage(e, "That comment could not be posted. Please try again."));
+    } finally {
+      setPostingComment(false);
+    }
+  }
+
+  async function removeComment(comment: ChallengeComment) {
+    if (!detail) return;
+    setDeletingCommentId(comment.id);
+    setCommentError(null);
+    try {
+      await deleteChallengeComment(detail.id, comment.id);
+      setComments((prev) => prev.filter((c) => c.id !== comment.id));
+    } catch (e) {
+      setCommentError(failureMessage(e, "That comment could not be deleted. Please try again."));
+    } finally {
+      setDeletingCommentId(null);
     }
   }
 
@@ -301,6 +352,65 @@ export default function ChallengesView() {
                     {entry.completed && <span className="badge badge-done">Done</span>}
                   </div>
                 ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="stat-label" style={{ marginBottom: 8 }}>Comments</div>
+              {commentError && (
+                <div className="form-error" role="alert" style={{ marginBottom: 10 }}>
+                  <span>{commentError}</span>
+                </div>
+              )}
+              {comments.length === 0 ? (
+                <p className="stat-meta" style={{ margin: 0 }}>No comments yet — say something to the group.</p>
+              ) : (
+                <div className="flex-col" style={{ gap: 8 }}>
+                  {comments.map((cm) => (
+                    <div key={cm.id} className="workout-item" style={{ padding: "10px 14px" }}>
+                      <div className="workout-info">
+                        <div className="workout-title" style={{ fontSize: 13 }}>
+                          {cm.display_name || cm.email || "FitTrack user"}{cm.mine ? " (you)" : ""}
+                        </div>
+                        <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: "3px 0 0", lineHeight: 1.5 }}>
+                          {cm.body}
+                        </p>
+                        <span className="stat-meta">{relativeTime(cm.created_at)}</span>
+                      </div>
+                      {cm.mine && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`Delete comment: ${cm.body}`}
+                          disabled={deletingCommentId === cm.id}
+                          onClick={() => void removeComment(cm)}
+                        >
+                          <Trash2 size={14} color="var(--danger)" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <input
+                  className="form-input"
+                  style={{ flex: 1 }}
+                  placeholder="Add a comment…"
+                  aria-label="Comment"
+                  maxLength={1000}
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") void submitComment(); }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!commentDraft.trim() || postingComment}
+                  onClick={() => void submitComment()}
+                >
+                  {postingComment ? "Posting…" : "Post"}
+                </button>
               </div>
             </div>
 

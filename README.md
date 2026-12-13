@@ -23,7 +23,7 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | **Coach** | AI coaching insights (with a labelled local fallback when no provider is configured) |
 | **History** | Month calendar with per-day dots and full day summaries, plus a filterable timeline |
 | **Friends** | Find training partners by exact email, friend requests, friends list |
-| **Challenges** | Time-boxed goals (workouts/minutes/steps) with friend invites and live leaderboards measured from tracked data |
+| **Challenges** | Time-boxed goals (workouts/minutes/steps) with friend invites, participant comments and live leaderboards measured from tracked data |
 | **Profile** | Goals and targets, units preference, theme (dark/light), security (password, 2FA, sessions), device integrations, account export/deletion, privacy |
 | **Admin** (admins only) | Deployment totals, account management and a full JSON backup download |
 
@@ -234,11 +234,11 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V25:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V26:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
 billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
-user-owned custom foods, friendships and challenges). The historical `supabase/migrations` directory is
+user-owned custom foods, friendships and challenges, challenge comments). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -344,8 +344,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-629 frontend tests (Vitest + Testing Library, 52 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 940 backend tests cover the API
+630 frontend tests (Vitest + Testing Library, 52 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 941 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -462,7 +462,8 @@ encrypted delivery, deep-link clicks) and activates with `npm run generate-vapid
 scanner returns a clear not-configured message and the Coach tab shows its labelled local fallback.
 Everything else works.
 
-**Not implemented:** comments on challenges or friends' activity, localization (the UI is English
+**Not implemented:** comments on friends' activity (challenge comments are live: participants-only,
+author-deletable), localization (the UI is English
 in both themes), an in-app database restore (operational scripts only, by design), and undo beyond
 the 10-second window on list deletions. Free-plan AI ceilings (scans/coach insights per day) are
 enforced server-side; other Pro features are not differentiated yet. The social layer is
