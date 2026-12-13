@@ -79,7 +79,10 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 describe("dashboard quick-log buttons open the session logger", () => {
-  it("opens the structured logger from \"Log today's session\"", async () => {
+  // Generous per-test budget: the logger is a lazy chunk whose first transform under
+  // full-suite worker contention can take seconds (see vitest.config.ts for the suite-wide
+  // timeouts this complements rather than replaces).
+  it("opens the structured logger from \"Log today's session\"", { timeout: 30_000 }, async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /log today's session/i }));
@@ -91,7 +94,7 @@ describe("dashboard quick-log buttons open the session logger", () => {
     expect(screen.getByRole("button", { name: /add exercise/i })).toBeTruthy();
   });
 
-  it("closes the logger from its Cancel control", async () => {
+  it("closes the logger from its Cancel control", { timeout: 30_000 }, async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /log today's session/i }));

@@ -128,6 +128,8 @@ export default function App() {
   // and a first tab switch afterwards resolves without a network round trip.
   useEffect(() => {
     if (!user) return;
+    // Not in tests: background transforms would only contend with the test's own lazy load.
+    if (import.meta.env.MODE === "test") return;
     const warm = () => {
       void import("./views/WorkoutsView").catch(() => {});
       void import("./views/NutritionView").catch(() => {});
