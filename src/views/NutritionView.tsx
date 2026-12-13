@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus, Trash2, Flame, Beef, Droplets, Utensils, Coffee, Sun, Moon,
   Camera, Search, X, Check, AlertTriangle, Pencil,
@@ -21,6 +21,8 @@ type Props = {
   foods: Food[];
   profile: Profile | null;
   todayMetric: DailyMetric | null;
+  /** Monotonic counter: each increase opens the AI scanner once (PWA shortcut launch). */
+  autoOpenScannerSignal?: number;
   onRefresh: () => void;
 };
 
@@ -36,9 +38,16 @@ type ComposeRow = { key: string; food: Food; grams: number };
 let rowCounter = 0;
 const nextRowKey = () => `r${++rowCounter}`;
 
-export default function NutritionView({ meals, mealItems, foods, profile, todayMetric, onRefresh }: Props) {
+export default function NutritionView({ meals, mealItems, foods, profile, todayMetric, autoOpenScannerSignal, onRefresh }: Props) {
   const [manualOpen, setManualOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const lastAutoOpenRef = useRef(0);
+  useEffect(() => {
+    if (autoOpenScannerSignal && autoOpenScannerSignal > lastAutoOpenRef.current) {
+      lastAutoOpenRef.current = autoOpenScannerSignal;
+      setScannerOpen(true);
+    }
+  }, [autoOpenScannerSignal]);
   const [foodPickerOpen, setFoodPickerOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<number | null>(null);
   const [foodSearch, setFoodSearch] = useState("");

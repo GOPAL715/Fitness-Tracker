@@ -56,3 +56,30 @@ export function parseReminderPath(pathname: string | undefined | null): string |
 export function reminderPath(reminderId: unknown): string {
   return isReminderId(reminderId) ? `${REMINDER_PATH_PREFIX}${reminderId}` : "/";
 }
+
+/** One-shot actions a PWA home-screen shortcut (or a shared link) can request on launch. */
+export const LAUNCH_ACTIONS = ["log-workout", "scan-food"] as const;
+export type LaunchAction = (typeof LAUNCH_ACTIONS)[number];
+
+/**
+ * Launch parameters from a PWA shortcut URL (`/?tab=challenges&action=log-workout`).
+ *
+ * Deliberately narrow: only allowlisted actions survive, and the tab value is returned
+ * raw-but-shaped (lowercase slug) for the caller to validate against its own tab list —
+ * this module does not know the tab union. Anything unrecognised degrades to nulls, i.e.
+ * a normal cold start on the default tab.
+ */
+export function parseLaunchParams(search: string | undefined | null): {
+  tab: string | null;
+  action: LaunchAction | null;
+} {
+  if (typeof search !== "string" || !search.startsWith("?")) return { tab: null, action: null };
+  const params = new URLSearchParams(search);
+  const rawTab = params.get("tab");
+  const tab = rawTab && /^[a-z-]+$/.test(rawTab) ? rawTab : null;
+  const rawAction = params.get("action");
+  const action = (LAUNCH_ACTIONS as readonly string[]).includes(rawAction ?? "")
+    ? (rawAction as LaunchAction)
+    : null;
+  return { tab, action };
+}

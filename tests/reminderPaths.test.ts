@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isReminderId, parseReminderPath, reminderPath } from "../src/lib/paths";
+import { isReminderId, parseLaunchParams, parseReminderPath, reminderPath } from "../src/lib/paths";
 
 const ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
@@ -78,5 +78,22 @@ describe("reminder path parsing", () => {
     expect(isReminderId("3f2504e0-4f89-41d3-9a0c")).toBe(false);
     expect(isReminderId(`${ID}x`)).toBe(false);
     expect(isReminderId(42)).toBe(false);
+  });
+});
+
+describe("PWA shortcut launch params", () => {
+  it("parses the manifest shortcut URLs", () => {
+    expect(parseLaunchParams("?action=log-workout")).toEqual({ tab: null, action: "log-workout" });
+    expect(parseLaunchParams("?tab=nutrition&action=scan-food")).toEqual({ tab: "nutrition", action: "scan-food" });
+    expect(parseLaunchParams("?tab=challenges")).toEqual({ tab: "challenges", action: null });
+  });
+
+  it("degrades unknown actions and malformed tabs to nulls (normal cold start)", () => {
+    expect(parseLaunchParams("?action=delete-everything")).toEqual({ tab: null, action: null });
+    expect(parseLaunchParams("?tab=https://evil.example")).toEqual({ tab: null, action: null });
+    expect(parseLaunchParams("")).toEqual({ tab: null, action: null });
+    expect(parseLaunchParams(null)).toEqual({ tab: null, action: null });
+    expect(parseLaunchParams(undefined)).toEqual({ tab: null, action: null });
+    expect(parseLaunchParams("tab=workouts")).toEqual({ tab: null, action: null });
   });
 });

@@ -73,6 +73,19 @@ describe("empty nutrition state", () => {
   });
 });
 
+describe("scanner launch signal", () => {
+  it("opens the AI scanner when the launch signal increments", async () => {
+    renderNutrition({ autoOpenScannerSignal: 1 });
+    expect(await screen.findByRole("heading", { name: /ai food scanner/i })).toBeTruthy();
+  });
+
+  it("does not open the scanner without a signal", async () => {
+    renderNutrition();
+    // Give any effect a chance to (incorrectly) fire.
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /ai food scanner/i })).toBeNull());
+  });
+});
+
 describe("meal totals are displayed as stored", () => {
   it("shows the macros the server derived rather than recomputing them", () => {
     renderNutrition({ meals: [meal()], mealItems: [item()] });

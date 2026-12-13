@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "./lib/auth";
-import { parseReminderPath, reminderPath } from "./lib/paths";
+import { parseLaunchParams, parseReminderPath, reminderPath } from "./lib/paths";
 import { useSyncStatus } from "./lib/offline/useSyncStatus";
 import { useAppData } from "./features/appData/useAppData";
-import { DEFAULT_TAB, type Tab } from "./features/navigation/tabs";
+import { DEFAULT_TAB, TABS, type Tab } from "./features/navigation/tabs";
 import { AppShell, ErrorScreen, LoadingScreen } from "./components/AppShell";
 import AuthScreen from "./views/AuthScreen";
 import OnboardingScreen from "./views/OnboardingScreen";
@@ -69,8 +69,20 @@ export default function App() {
   const app = useAppData();
   const sync = useSyncStatus();
 
-  const [tab, setTab] = useState<Tab>(DEFAULT_TAB);
+  // PWA shortcut launch (?tab=…&action=…): read once at startup. The tab is validated
+  // against the real tab list (admin excluded: it is a probe-gated destination, never a
+  // shortcut target); the action fires one-shot after sign-in/data load below.
+  const [launch] = useState(() =>
+    parseLaunchParams(typeof window !== "undefined" ? window.location.search : null)
+  );
+  const [tab, setTab] = useState<Tab>(() =>
+    launch.tab && launch.tab !== "admin" && TABS.some((t) => t.id === launch.tab)
+      ? (launch.tab as Tab)
+      : DEFAULT_TAB
+  );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scanFoodRequests, setScanFoodRequests] = useState(0);
+  const launchHandledRef = useRef(false);
 
   // Phase 15: the one URL-driven view in the app. A reminder deep link replaces the tab content
   // rather than becoming a tenth tab, so the existing nine-tab navigation is untouched.
@@ -141,6 +153,16 @@ export default function App() {
     const timer = setTimeout(warm, 1500);
     return () => clearTimeout(timer);
   }, [user]);
+
+  // One-shot launch actions, deferred until the signed-in, loaded app can actually honour
+  // them (a shortcut tapped while signed out or mid-onboarding fires once those gates pass,
+  // and never re-fires on later reloads).
+  useEffect(() => {
+    if (launchHandledRef.current || !user || app.loading || app.needsOnboarding) return;
+    launchHandledRef.current = true;
+    if (launch.action === "log-workout") setQuickLogOpen(true);
+    if (launch.action === "scan-food") setScanFoodRequests((n) => n + 1);
+  }, [user, app.loading, app.needsOnboarding, launch]);
 
   useEffect(() => {
     const sync = () => setReminderId(reminderIdFromLocation());
@@ -302,6 +324,7 @@ export default function App() {
           foods={app.foods}
           profile={app.profile}
           todayMetric={app.todayMetric}
+          autoOpenScannerSignal={scanFoodRequests}
           onRefresh={app.reload}
         />
       )}

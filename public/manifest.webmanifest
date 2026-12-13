@@ -9,6 +9,29 @@
   "background_color": "#0b1120",
   "theme_color": "#0b1120",
   "categories": ["health", "fitness", "lifestyle"],
+  "shortcuts": [
+    {
+      "name": "Log workout",
+      "short_name": "Log workout",
+      "description": "Open the workout logger",
+      "url": "/?action=log-workout",
+      "icons": [{ "src": "/icon-192.webp", "sizes": "192x192", "type": "image/webp" }]
+    },
+    {
+      "name": "Scan food",
+      "short_name": "Scan food",
+      "description": "Scan a meal photo with the AI scanner",
+      "url": "/?tab=nutrition&action=scan-food",
+      "icons": [{ "src": "/icon-192.webp", "sizes": "192x192", "type": "image/webp" }]
+    },
+    {
+      "name": "Challenges",
+      "short_name": "Challenges",
+      "description": "Open your challenges and leaderboards",
+      "url": "/?tab=challenges",
+      "icons": [{ "src": "/icon-192.webp", "sizes": "192x192", "type": "image/webp" }]
+    }
+  ],
   "icons": [
     { "src": "/icon-192.webp", "sizes": "192x192", "type": "image/webp", "purpose": "any" },
     { "src": "/icon-512.webp", "sizes": "512x512", "type": "image/webp", "purpose": "any" },
