@@ -36,6 +36,8 @@ import {
   distanceUnit, formatLength, formatWeight, fromDisplayLength, fromDisplayWeight, lengthUnit,
   normalizeUnits, toDisplayDistance, toDisplayLength, toDisplayWeight, weightUnit,
 } from "../lib/units";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 /** The API returns null for an unmeasured value; never let it become NaN or "null" on screen. */
 const num = (v: number | null | undefined) =>
@@ -55,6 +57,7 @@ type Props = {
 type ChartKind = "readiness" | "sleep" | "steps" | "hrv";
 
 export default function ProgressView({ metrics, workouts, records, body, sessions, goals, onRefresh, units: unitsProp }: Props) {
+  const { t } = useLocale();
   const units = normalizeUnits(unitsProp);
   const [leaderboard, setLeaderboard] = useState<{ name: string; sessions: number; minutes: number }[]>([]);
   useEffect(() => {
@@ -144,13 +147,13 @@ export default function ProgressView({ metrics, workouts, records, body, session
         thigh_in: Number(form.thigh_in),
       });
       if (insertError) {
-        setError("Those measurements could not be saved. Please try again.");
+        setError(t("progress.measurementsSaveError"));
         return;
       }
       setOpenBody(false);
       onRefresh();
     } catch {
-      setError("Those measurements could not be saved. Please try again.");
+      setError(t("progress.measurementsSaveError"));
     } finally {
       // finally, so a thrown request can never leave the button stuck on "Saving".
       setSaving(false);
@@ -178,9 +181,9 @@ export default function ProgressView({ metrics, workouts, records, body, session
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title="Progress" subtitle="Trends, personal records, and body measurements over time" />
+        <SectionHeader title={t("progress.title")} subtitle={t("progress.subtitle")} />
         <button className="btn btn-secondary" onClick={() => setOpenBody(true)}>
-          <Plus size={16} /> Add measurement
+          <Plus size={16} /> {t("progress.addMeasurement")}
         </button>
       </div>
 
@@ -188,49 +191,49 @@ export default function ProgressView({ metrics, workouts, records, body, session
       <div className="grid-4">
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Readiness today</span>
+            <span className="stat-label">{t("progress.readinessToday")}</span>
             <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}><Activity size={18} /></div>
           </div>
           <div className="stat-value">{latest?.readiness ?? 0}</div>
-          <span className="stat-meta">{first ? `Started at ${num(first.readiness)}` : "No baseline yet"}</span>
+          <span className="stat-meta">{first ? t("progress.startedAt", { value: num(first.readiness) }) : t("progress.noBaseline")}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Avg sleep</span>
+            <span className="stat-label">{t("progress.avgSleep")}</span>
             <div className="stat-icon" style={{ background: "rgba(167,139,250,0.14)", color: "var(--violet)" }}><Moon size={18} /></div>
           </div>
           <div className="stat-value">
             {chrono.length ? round(chrono.reduce((s, m) => s + num(m.sleep_hours), 0) / chrono.length, 1) : 0}
           </div>
-          <span className="stat-meta">hours per night</span>
+          <span className="stat-meta">{t("progress.hoursPerNight")}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Avg steps</span>
+            <span className="stat-label">{t("progress.avgSteps")}</span>
             <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "var(--success)" }}><Footprints size={18} /></div>
           </div>
           <div className="stat-value">
             {chrono.length ? Math.round(chrono.reduce((s, m) => s + num(m.steps), 0) / chrono.length).toLocaleString() : 0}
           </div>
-          <span className="stat-meta">per day</span>
+          <span className="stat-meta">{t("progress.perDay")}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Avg effort</span>
+            <span className="stat-label">{t("progress.avgEffort")}</span>
             <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--warning) 14%, transparent)", color: "var(--warning)" }}><HeartPulse size={18} /></div>
           </div>
           <div className="stat-value">{avgEffort}</div>
-          <span className="stat-meta">RPE across sessions</span>
+          <span className="stat-meta">{t("progress.rpeAcross")}</span>
         </div>
       </div>
 
       {/* Server-side trends: day, week or month */}
       <AnalyticsPanel
-        title="Trends"
+        title={t("progress.trends")}
         icon={<TrendingUp size={18} color="var(--accent)" />}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 8 }}>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Trend bucket">
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("progress.trendBucket")}>
             {(["day", "week", "month"] as TrendBucket[]).map((b) => (
               <button
                 key={b}
@@ -239,7 +242,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
                 aria-pressed={bucket === b}
                 onClick={() => setBucket(b)}
               >
-                {b}
+                {t(({ day: "progress.bucketDay", week: "progress.bucketWeek", month: "progress.bucketMonth" })[b] as TranslationKey)}
               </button>
             ))}
           </div>
@@ -249,21 +252,22 @@ export default function ProgressView({ metrics, workouts, records, body, session
         </div>
 
         {trends.loading && !trends.data ? (
-          <AnalyticsLoading label={`Loading ${bucket} trends`} />
+          <AnalyticsLoading label={t("progress.loadingTrends", { bucket })} />
         ) : trends.error && !trends.data ? (
           <AnalyticsError message={trends.error} onRetry={trends.reload} />
         ) : trendBars.length === 0 ? (
           <AnalyticsEmpty
-            title={`No ${bucket} data yet`}
-            message="Once you have a few days of recorded activity, your trend series will appear here."
+            title={t("progress.noBucketData", { bucket })}
+            message={t("progress.trendsEmptyMsg")}
           />
         ) : (
           <>
             <BarChart data={trendBars} color="var(--accent)" unit=" steps" />
             <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "8px 0 0", lineHeight: 1.5 }}>
-              {trends.data?.buckets.length ?? 0} {bucket}
-              {(trends.data?.buckets.length ?? 0) === 1 ? "" : "s"} with recorded activity over the last 90
-              days. Buckets with no data are omitted rather than shown as zero.
+              {t((trends.data?.buckets.length ?? 0) === 1 ? "progress.bucketsNoteOne" : "progress.bucketsNote", {
+                count: trends.data?.buckets.length ?? 0,
+                bucket: t(({ day: "progress.bucketDay", week: "progress.bucketWeek", month: "progress.bucketMonth" })[bucket] as TranslationKey),
+              })}
             </p>
           </>
         )}
@@ -274,14 +278,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <TrendingUp size={18} color="var(--accent)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>14 day trend</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.trend14")}</span>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {([
-              { id: "readiness", label: "Readiness" },
-              { id: "sleep", label: "Sleep" },
-              { id: "steps", label: "Steps" },
-              { id: "hrv", label: "HRV" },
+              { id: "readiness", label: t("progress.chartReadiness") },
+              { id: "sleep", label: t("progress.chartSleep") },
+              { id: "steps", label: t("progress.chartSteps") },
+              { id: "hrv", label: t("progress.chartHrv") },
             ] as const).map((c) => (
               <button
                 key={c.id}
@@ -297,17 +301,17 @@ export default function ProgressView({ metrics, workouts, records, body, session
         {chartData.length === 0 ? (
           <EmptyState
             icon={<TrendingUp size={28} color="var(--text-faint)" />}
-            title="No trend data yet"
-            message="Once you have a few days of data, your trend line will appear here."
+            title={t("progress.noTrendTitle")}
+            message={t("progress.noTrendMsg")}
           />
         ) : (
           <>
             <BarChart data={chartData} color={chartColor} unit={chartUnit} />
             <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "8px 0 0" }}>
-              {chartKind === "readiness" && "Daily readiness blends sleep, heart rate variability, resting heart rate, and stress."}
-              {chartKind === "sleep" && "Nightly sleep duration in hours. Deep and consistent sleep drives adaptation."}
-              {chartKind === "steps" && "Daily step count shown in hundreds. Movement outside training still counts."}
-              {chartKind === "hrv" && "Heart rate variability in milliseconds. Higher generally means better recovery."}
+              {chartKind === "readiness" && t("progress.chartNoteReadiness")}
+              {chartKind === "sleep" && t("progress.chartNoteSleep")}
+              {chartKind === "steps" && t("progress.chartNoteSteps")}
+              {chartKind === "hrv" && t("progress.chartNoteHrv")}
             </p>
           </>
         )}
@@ -317,16 +321,16 @@ export default function ProgressView({ metrics, workouts, records, body, session
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
           <TrendingUp size={18} color="var(--success)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Weekly training volume</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.volumeTitle")}</span>
         </div>
         <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "0 0 4px" }}>
-          Total weight lifted each week, from weight multiplied by reps across every logged set.
+          {t("progress.volumeNote")}
         </p>
         {volumeSeries.every((v) => v.value === 0) ? (
           <EmptyState
             icon={<TrendingUp size={28} color="var(--text-faint)" />}
-            title="No volume recorded yet"
-            message="Log a workout with sets and weights to see your weekly volume build up."
+            title={t("progress.noVolumeTitle")}
+            message={t("progress.noVolumeMsg")}
           />
         ) : (
           <BarChart data={volumeSeries} color="var(--success)" unit={` ${weightUnit(units)}`} />
@@ -338,14 +342,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
             <Activity size={18} color="var(--accent)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Muscle group balance</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.muscleBalance")}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {distribution.map((d) => (
               <div key={d.muscle}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
                   <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 600 }}>{d.muscle}</span>
-                  <span className="stat-meta">{d.sets} sets · {d.share}%</span>
+                  <span className="stat-meta">{t("progress.setsShare", { sets: d.sets, share: d.share })}</span>
                 </div>
                 <div className="stat-bar">
                   <div className="stat-bar-fill" style={{ width: `${d.share}%`, background: d.share > 30 ? "var(--warning)" : "var(--accent)" }} />
@@ -355,8 +359,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
           </div>
           {lagging.length > 0 && (
             <p className="estimate-note" style={{ marginTop: 14 }}>
-              Relatively under-trained based on your logged sets: {lagging.join(", ")}. Adding a few sets there would
-              balance your training.
+              {t("progress.underTrained", { muscles: lagging.join(", ") })}
             </p>
           )}
         </div>
@@ -367,7 +370,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
             <Target size={18} color="var(--accent)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Goal progress</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.goalProgress")}</span>
           </div>
           <div className="flex-col" style={{ gap: 14 }}>
             {activeGoals.map((g) => {
@@ -386,8 +389,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
             })}
           </div>
           <p className="estimate-note" style={{ marginTop: 12 }}>
-            Readiness is currently averaging {readinessAvg} over the recent window. Estimated goal dates are projections
-            from your own logged pace, not guarantees.
+            {t("progress.readinessNote", { avg: readinessAvg })}
           </p>
         </div>
       )}
@@ -396,7 +398,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
       <div className="card" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent-solid) 8%, transparent), var(--surface-2))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
           <Sparkles size={18} color="var(--accent)" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>AI FitTrack monthly review</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.monthlyReview")}</span>
         </div>
         <div className="grid-2">
           <div className="flex-col" style={{ gap: 12 }}>
@@ -404,8 +406,8 @@ export default function ProgressView({ metrics, workouts, records, body, session
               <div key={r.label} style={{ display: "flex", gap: 12 }}>
                 <div style={{ width: 4, borderRadius: 2, background: r.color, flexShrink: 0 }} />
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{r.label}</div>
-                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{r.detail}</p>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{r.labelKey ? t(r.labelKey, r.labelVars) : r.label}</div>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{r.detailKey ? t(r.detailKey, r.detailVars) : r.detail}</p>
                 </div>
               </div>
             ))}
@@ -417,7 +419,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
               size={120}
               stroke={11}
               color="var(--success)"
-              sublabel="STEP GOAL"
+              sublabel={t("progress.stepGoal")}
             />
             <ProgressRing
               value={chrono.length ? round((chrono.reduce((s, m) => s + num(m.sleep_hours), 0) / chrono.length / 8) * 100) : 0}
@@ -425,7 +427,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
               size={120}
               stroke={11}
               color="var(--violet)"
-              sublabel="SLEEP GOAL"
+              sublabel={t("progress.sleepGoal")}
             />
           </div>
         </div>
@@ -435,14 +437,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <Trophy size={18} color="var(--amber)" />
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Personal records</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("progress.recordsTitle")}</h3>
         </div>
         {records.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<Trophy size={28} color="var(--text-faint)" />}
-              title="No records yet"
-              message="Your best lifts and fastest times will be tracked here as you train."
+              title={t("progress.noRecordsTitle")}
+              message={t("progress.noRecordsMsg")}
             />
           </div>
         ) : (
@@ -480,17 +482,17 @@ export default function ProgressView({ metrics, workouts, records, body, session
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <Ruler size={18} color="var(--cyan)" />
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Body measurements</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("progress.bodyTitle")}</h3>
         </div>
         {!latestBody ? (
           <div className="card">
             <EmptyState
               icon={<Scale size={28} color="var(--text-faint)" />}
-              title="No measurements yet"
-              message="Add your first measurement to start tracking body composition changes."
+              title={t("progress.noMeasurementsTitle")}
+              message={t("progress.noMeasurementsMsg")}
               action={
                 <button className="btn btn-sm" onClick={() => setOpenBody(true)}>
-                  <Plus size={14} /> Add measurement
+                  <Plus size={14} /> {t("progress.addMeasurement")}
                 </button>
               }
             />
@@ -503,30 +505,36 @@ export default function ProgressView({ metrics, workouts, records, body, session
                   {formatWeight(latestBody.weight_lb, units)} <span className="stat-unit">{weightUnit(units)}</span>
                 </div>
                 <span className="stat-meta">
-                  {weightChange === 0 ? "Unchanged" : `${weightChange > 0 ? "+" : weightChange < 0 ? "-" : ""}${formatWeight(Math.abs(weightChange), units)} ${weightUnit(units)} since start`}
+                  {weightChange === 0
+                    ? t("progress.unchanged")
+                    : t("progress.sinceStart", {
+                        delta: weightChange > 0 ? "+" : "-",
+                        value: formatWeight(Math.abs(weightChange), units),
+                        unit: weightUnit(units),
+                      })}
                 </span>
               </div>
               <div>
                 <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {latestBody.body_fat_pct} <span className="stat-unit">%</span>
                 </div>
-                <span className="stat-meta">Body fat</span>
+                <span className="stat-meta">{t("progress.bodyFat")}</span>
               </div>
               <div>
                 <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {formatLength(latestBody.waist_in, units)} <span className="stat-unit">{lengthUnit(units)}</span>
                 </div>
-                <span className="stat-meta">Waist</span>
+                <span className="stat-meta">{t("progress.waist")}</span>
               </div>
               <div>
                 <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {formatLength(latestBody.arm_in, units)} <span className="stat-unit">{lengthUnit(units)}</span>
                 </div>
-                <span className="stat-meta">Arm</span>
+                <span className="stat-meta">{t("progress.arm")}</span>
               </div>
             </div>
             <p style={{ fontSize: 12, color: "var(--text-faint)", margin: 0 }}>
-              Measured {formatDate(latestBody.metric_date)} · {bodyChrono.length} entries recorded
+              {t(bodyChrono.length === 1 ? "progress.measuredOnOne" : "progress.measuredOn", { date: formatDate(latestBody.metric_date), count: bodyChrono.length })}
             </p>
           </div>
         )}
@@ -537,12 +545,12 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
             <Activity size={18} color="var(--success)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Distance covered</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.distanceTitle")}</span>
           </div>
           <div style={{ fontSize: 28, fontWeight: 800, color: "var(--text-primary)" }}>
             {toDisplayDistance(totalDistance, units)} <span className="stat-unit">{distanceUnit(units)}</span>
           </div>
-          <span className="stat-meta">Built up across {workouts.filter((w) => w.distance_miles).length} sessions</span>
+          <span className="stat-meta">{t("progress.distanceMeta", { count: workouts.filter((w) => w.distance_miles).length })}</span>
         </div>
       )}
 
@@ -550,14 +558,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
             <Trophy size={18} color="var(--amber)" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Weekly leaderboard</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{t("progress.leaderboard")}</span>
           </div>
-          <p className="stat-meta" style={{ margin: "0 0 10px" }}>Opt-in only — who chose to show this week’s training.</p>
+          <p className="stat-meta" style={{ margin: "0 0 10px" }}>{t("progress.leaderboardNote")}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {leaderboard.map((row, i) => (
               <div key={`${row.name}-${i}`} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
                 <span style={{ color: "var(--text-body)" }}>{i + 1}. {row.name}</span>
-                <span className="stat-meta">{row.sessions} sessions · {row.minutes} min</span>
+                <span className="stat-meta">{t("progress.leaderboardRow", { sessions: row.sessions, minutes: row.minutes })}</span>
               </div>
             ))}
           </div>
@@ -565,7 +573,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
       )}
 
       {openBody && (
-        <Modal title="Add body measurement" onClose={() => setOpenBody(false)}>
+        <Modal title={t("progress.measurementModal")} onClose={() => setOpenBody(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && (
               <div style={{ background: "color-mix(in srgb, var(--danger) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--danger) 30%, transparent)", color: "var(--danger-strong)", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
@@ -574,37 +582,37 @@ export default function ProgressView({ metrics, workouts, records, body, session
             )}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Weight ({weightUnit(units)})</label>
+                <label className="form-label">{t("progress.weightLabel", { unit: weightUnit(units) })}</label>
                 <input className="form-input" type="number" step="0.1" value={toDisplayWeight(form.weight_lb, units)} onChange={(e) => setForm({ ...form, weight_lb: fromDisplayWeight(Number(e.target.value), units) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Body fat (%)</label>
+                <label className="form-label">{t("progress.bodyFatLabel")}</label>
                 <input className="form-input" type="number" step="0.1" value={form.body_fat_pct} onChange={(e) => setForm({ ...form, body_fat_pct: Number(e.target.value) })} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Waist ({lengthUnit(units)})</label>
+                <label className="form-label">{t("progress.waistLabel", { unit: lengthUnit(units) })}</label>
                 <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.waist_in, units)} onChange={(e) => setForm({ ...form, waist_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Chest ({lengthUnit(units)})</label>
+                <label className="form-label">{t("progress.chestLabel", { unit: lengthUnit(units) })}</label>
                 <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.chest_in, units)} onChange={(e) => setForm({ ...form, chest_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Arm ({lengthUnit(units)})</label>
+                <label className="form-label">{t("progress.armLabel", { unit: lengthUnit(units) })}</label>
                 <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.arm_in, units)} onChange={(e) => setForm({ ...form, arm_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Thigh ({lengthUnit(units)})</label>
+                <label className="form-label">{t("progress.thighLabel", { unit: lengthUnit(units) })}</label>
                 <input className="form-input" type="number" step="0.1" value={toDisplayLength(form.thigh_in, units)} onChange={(e) => setForm({ ...form, thigh_in: fromDisplayLength(Number(e.target.value), units) })} />
               </div>
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setOpenBody(false)}>Cancel</button>
-              <button className="btn" onClick={saveBody} disabled={saving}>{saving ? "Saving…" : "Save measurement"}</button>
+              <button className="btn btn-secondary" onClick={() => setOpenBody(false)}>{t("common.cancel")}</button>
+              <button className="btn" onClick={saveBody} disabled={saving}>{saving ? t("common.saving") : t("progress.saveMeasurement")}</button>
             </div>
           </div>
         </Modal>
@@ -613,13 +621,23 @@ export default function ProgressView({ metrics, workouts, records, body, session
   );
 }
 
+type MonthlyReviewItem = {
+  label: string;
+  detail: string;
+  color: string;
+  labelKey?: TranslationKey;
+  labelVars?: Record<string, string | number>;
+  detailKey?: TranslationKey;
+  detailVars?: Record<string, string | number>;
+};
+
 function buildMonthlyReview(
   metrics: DailyMetric[],
   workouts: Workout[],
   records: PersonalRecord[],
   weightChange: number
-): { label: string; detail: string; color: string }[] {
-  const reviews: { label: string; detail: string; color: string }[] = [];
+): MonthlyReviewItem[] {
+  const reviews: MonthlyReviewItem[] = [];
   const completed = workouts.filter((w) => w.completed);
 
   if (completed.length) {
@@ -628,6 +646,10 @@ function buildMonthlyReview(
       label: `${completed.length} sessions completed`,
       detail: `You logged ${totalMin} training minutes. That consistency is what drives long-term change.`,
       color: "var(--accent)",
+      labelKey: "progress.reviewSessionsLabel",
+      labelVars: { count: completed.length },
+      detailKey: "progress.reviewSessionsDetail",
+      detailVars: { minutes: totalMin },
     });
   }
 
@@ -636,6 +658,10 @@ function buildMonthlyReview(
       label: `${records.length} personal records tracked`,
       detail: `Your standout is ${records[0].exercise} at ${records[0].record_value} ${records[0].unit}.`,
       color: "var(--amber)",
+      labelKey: "progress.reviewRecordsLabel",
+      labelVars: { count: records.length },
+      detailKey: "progress.reviewRecordsDetail",
+      detailVars: { exercise: records[0].exercise, value: records[0].record_value, unit: records[0].unit },
     });
   }
 
@@ -653,6 +679,9 @@ function buildMonthlyReview(
           ? "Recovery capacity is improving compared with the earlier part of this period."
           : "Recovery dipped recently. More sleep and fewer back to back hard days would help.",
       color: diff >= 0 ? "var(--success)" : "var(--warning)",
+      labelKey: diff >= 0 ? "progress.reviewReadinessUp" : "progress.reviewReadinessDown",
+      labelVars: { diff: Math.abs(diff) },
+      detailKey: diff >= 0 ? "progress.reviewReadinessUpDetail" : "progress.reviewReadinessDownDetail",
     });
   }
 
@@ -661,6 +690,9 @@ function buildMonthlyReview(
       label: `Weight ${weightChange > 0 ? "up" : "down"} ${Math.abs(weightChange)} lb`,
       detail: "Body composition changes slowly. Pair this with strength and measurement trends, not weight alone.",
       color: "var(--cyan)",
+      labelKey: weightChange > 0 ? "progress.reviewWeightUp" : "progress.reviewWeightDown",
+      labelVars: { amount: Math.abs(weightChange) },
+      detailKey: "progress.reviewWeightDetail",
     });
   }
 
@@ -669,6 +701,8 @@ function buildMonthlyReview(
       label: "Building your baseline",
       detail: "Log a few sessions and daily metrics to unlock a personalized monthly review.",
       color: "var(--text-muted)",
+      labelKey: "progress.reviewBaselineLabel",
+      detailKey: "progress.reviewBaselineDetail",
     });
   }
 
