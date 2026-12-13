@@ -94,7 +94,8 @@ public final class CoachDtos {
             List<String> observations,
             List<String> recommendations,
             List<String> nextActions,
-            List<String> warnings) {
+            List<String> warnings,
+            ProposedPlan proposedPlan) {
 
         public CoachInsightPayload {
             observations = List.copyOf(observations);
@@ -106,7 +107,25 @@ public final class CoachDtos {
         /** The validated provider payload. Package-private factory used by the parser. */
         static CoachInsightPayload of(String summary, List<String> observations,
                 List<String> recommendations, List<String> nextActions, List<String> warnings) {
-            return new CoachInsightPayload(summary, observations, recommendations, nextActions, warnings);
+            return new CoachInsightPayload(summary, observations, recommendations, nextActions, warnings, null);
+        }
+
+        static CoachInsightPayload of(String summary, List<String> observations,
+                List<String> recommendations, List<String> nextActions, List<String> warnings,
+                ProposedPlan proposedPlan) {
+            return new CoachInsightPayload(summary, observations, recommendations, nextActions, warnings, proposedPlan);
+        }
+    }
+
+    /** One exercise inside a proposed plan. Names are provider text; ids are matched server-side. */
+    public record ProposedExercise(String name, int sets, int reps, java.math.BigDecimal weight) {}
+
+    /** A concrete workout the Coach suggests; applied only via explicit confirm (V29). */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ProposedPlan(String title, List<ProposedExercise> exercises) {
+
+        public ProposedPlan {
+            exercises = exercises == null ? List.of() : List.copyOf(exercises);
         }
     }
 
@@ -124,6 +143,7 @@ public final class CoachDtos {
             List<String> recommendations,
             List<String> nextActions,
             List<String> warnings,
+            ProposedPlan proposedPlan,
             String model,
             String requestId) {
 
@@ -134,6 +154,7 @@ public final class CoachDtos {
                     payload.recommendations(),
                     payload.nextActions(),
                     payload.warnings(),
+                    payload.proposedPlan(),
                     model,
                     requestId);
         }

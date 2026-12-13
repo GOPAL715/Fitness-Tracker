@@ -10,12 +10,27 @@ export const DEFAULT_WINDOW_DAYS: WindowDays = 7;
 /** Server-side hard limit. Enforced again on the server; mirrored here to fail fast. */
 export const MAX_QUESTION_LENGTH = 500;
 
+export type CoachProposedExercise = {
+  name: string;
+  sets: number;
+  reps: number;
+  weight: number | null;
+  /** Catalog id stamped server-side; null when the name matched no library exercise. */
+  exercise_id?: string | null;
+};
+
+export type CoachProposedPlan = {
+  title: string;
+  exercises: CoachProposedExercise[];
+};
+
 export type CoachInsight = {
   summary: string;
   observations: string[];
   recommendations: string[];
   next_actions: string[];
   warnings: string[];
+  proposed_plan: CoachProposedPlan | null;
   model: string;
   request_id: string;
 };
@@ -82,6 +97,26 @@ function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+function normalisePlan(raw: unknown): CoachProposedPlan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const plan = raw as { title?: unknown; exercises?: unknown };
+  if (typeof plan.title !== "string" || !plan.title.trim() || !Array.isArray(plan.exercises)) return null;
+  const exercises: CoachProposedExercise[] = [];
+  for (const item of plan.exercises) {
+    if (!item || typeof item !== "object") continue;
+    const ex = item as Record<string, unknown>;
+    if (typeof ex.name !== "string" || !ex.name.trim()) continue;
+    exercises.push({
+      name: ex.name,
+      sets: typeof ex.sets === "number" ? ex.sets : 3,
+      reps: typeof ex.reps === "number" ? ex.reps : 10,
+      weight: typeof ex.weight === "number" ? ex.weight : null,
+      exercise_id: typeof ex.exercise_id === "string" ? ex.exercise_id : null,
+    });
+  }
+  return exercises.length > 0 ? { title: plan.title, exercises } : null;
+}
+
 function normalise(raw: Partial<CoachInsight>): CoachInsight {
   return {
     summary: typeof raw.summary === "string" ? raw.summary : "",
@@ -89,6 +124,7 @@ function normalise(raw: Partial<CoachInsight>): CoachInsight {
     recommendations: asStringArray(raw.recommendations),
     next_actions: asStringArray(raw.next_actions),
     warnings: asStringArray(raw.warnings),
+    proposed_plan: normalisePlan(raw.proposed_plan),
     model: typeof raw.model === "string" ? raw.model : "",
     request_id: typeof raw.request_id === "string" ? raw.request_id : "",
   };
@@ -120,6 +156,8 @@ export type CoachStoredMessage = {
   content: string;
   insight: CoachInsight | null;
   model: string | null;
+  proposal_status: "pending" | "applied" | "dismissed" | null;
+  proposal_result: string | null;
   created_at: string;
 };
 
@@ -151,6 +189,11 @@ function normaliseStored(raw: Partial<CoachStoredMessage> & { insight?: Partial<
     content: typeof raw.content === "string" ? raw.content : "",
     insight: raw.insight ? normalise(raw.insight) : null,
     model: typeof raw.model === "string" ? raw.model : null,
+    proposal_status:
+      raw.proposal_status === "pending" || raw.proposal_status === "applied" || raw.proposal_status === "dismissed"
+        ? raw.proposal_status
+        : null,
+    proposal_result: typeof raw.proposal_result === "string" ? raw.proposal_result : null,
     created_at: typeof raw.created_at === "string" ? raw.created_at : "",
   };
 }
@@ -195,6 +238,24 @@ export async function sendConversationMessage(
     assistant_message: normaliseStored(raw.assistant_message),
   };
 }
+
+export type ProposalConfirmResult = {
+  proposal_status: string;
+  template_id?: string;
+  template_title?: string;
+};
+
+export const confirmProposal = (conversationId: string, messageId: string) =>
+  apiClient<ProposalConfirmResult>(`/coach/conversations/${conversationId}/messages/${messageId}/proposal/confirm`, {
+    method: "POST",
+    ...json({}),
+  });
+
+export const dismissProposal = (conversationId: string, messageId: string) =>
+  apiClient<ProposalConfirmResult>(`/coach/conversations/${conversationId}/messages/${messageId}/proposal/dismiss`, {
+    method: "POST",
+    ...json({}),
+  });
 
 export const listMemories = () => apiClient<CoachMemory[]>("/coach/memories");
 

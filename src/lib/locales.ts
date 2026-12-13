@@ -467,6 +467,13 @@ const en = {
   "coach.memoryDeleteError": "That note could not be deleted. Please try again.",
   "coach.conversationDeleteError": "That conversation could not be deleted. Please try again.",
   "coach.generalReviewPrompt": "Give me a general review of my recent training.",
+  "coach.proposedPlan": "Suggested plan",
+  "coach.confirmPlan": "Add to my templates",
+  "coach.dismissPlan": "Dismiss",
+  "coach.planAdded": "Added to your templates",
+  "coach.planUnmatched": "No matching exercise in your library — this plan can't be added yet",
+  "coach.applyingPlan": "Adding…",
+  "coach.planExercise": "{name} · {sets} × {reps}",
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -682,6 +689,9 @@ const hi: Dictionary = {
   "coach.memoryDeleteError": "वह नोट हटाया नहीं जा सका। कृपया फिर से प्रयास करें।",
   "coach.conversationDeleteError": "वह बातचीत हटाई नहीं जा सकी। कृपया फिर से प्रयास करें।",
   "coach.generalReviewPrompt": "मुझे मेरी हाल की ट्रेनिंग की सामान्य समीक्षा दें।",
+  "coach.proposedPlan": "सुझाया गया प्लान", "coach.confirmPlan": "मेरे टेम्पलेट्स में जोड़ें", "coach.dismissPlan": "खारिज करें",
+  "coach.planAdded": "आपके टेम्पलेट्स में जोड़ा गया", "coach.planUnmatched": "आपकी लाइब्रेरी में कोई मेल खाता व्यायाम नहीं — यह प्लान अभी जोड़ा नहीं जा सकता",
+  "coach.applyingPlan": "जोड़ा जा रहा है…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const es: Dictionary = {
@@ -894,6 +904,9 @@ const es: Dictionary = {
   "coach.memoryDeleteError": "Esa nota no se pudo eliminar. Inténtalo de nuevo.",
   "coach.conversationDeleteError": "Esa conversación no se pudo eliminar. Inténtalo de nuevo.",
   "coach.generalReviewPrompt": "Hazme una revisión general de mi entrenamiento reciente.",
+  "coach.proposedPlan": "Plan sugerido", "coach.confirmPlan": "Añadir a mis plantillas", "coach.dismissPlan": "Descartar",
+  "coach.planAdded": "Añadido a tus plantillas", "coach.planUnmatched": "Ningún ejercicio coincide en tu biblioteca: este plan aún no se puede añadir",
+  "coach.applyingPlan": "Añadiendo…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const fr: Dictionary = {
@@ -1106,6 +1119,9 @@ const fr: Dictionary = {
   "coach.memoryDeleteError": "Cette note n'a pas pu être supprimée. Réessayez.",
   "coach.conversationDeleteError": "Cette conversation n'a pas pu être supprimée. Réessayez.",
   "coach.generalReviewPrompt": "Faites-moi un bilan général de mon entraînement récent.",
+  "coach.proposedPlan": "Plan suggéré", "coach.confirmPlan": "Ajouter à mes modèles", "coach.dismissPlan": "Ignorer",
+  "coach.planAdded": "Ajouté à vos modèles", "coach.planUnmatched": "Aucun exercice correspondant dans votre bibliothèque — ce plan ne peut pas encore être ajouté",
+  "coach.applyingPlan": "Ajout…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const de: Dictionary = {
@@ -1318,6 +1334,9 @@ const de: Dictionary = {
   "coach.memoryDeleteError": "Diese Notiz konnte nicht gelöscht werden. Bitte erneut versuchen.",
   "coach.conversationDeleteError": "Dieses Gespräch konnte nicht gelöscht werden. Bitte erneut versuchen.",
   "coach.generalReviewPrompt": "Gib mir eine allgemeine Übersicht meines letzten Trainings.",
+  "coach.proposedPlan": "Vorgeschlagener Plan", "coach.confirmPlan": "Zu meinen Vorlagen hinzufügen", "coach.dismissPlan": "Verwerfen",
+  "coach.planAdded": "Zu deinen Vorlagen hinzugefügt", "coach.planUnmatched": "Keine passende Übung in deiner Bibliothek — dieser Plan kann noch nicht hinzugefügt werden",
+  "coach.applyingPlan": "Wird hinzugefügt…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const pt: Dictionary = {
@@ -1530,6 +1549,9 @@ const pt: Dictionary = {
   "coach.memoryDeleteError": "Essa nota não pôde ser excluída. Tente novamente.",
   "coach.conversationDeleteError": "Essa conversa não pôde ser excluída. Tente novamente.",
   "coach.generalReviewPrompt": "Faça uma revisão geral do meu treino recente.",
+  "coach.proposedPlan": "Plano sugerido", "coach.confirmPlan": "Adicionar aos meus modelos", "coach.dismissPlan": "Dispensar",
+  "coach.planAdded": "Adicionado aos seus modelos", "coach.planUnmatched": "Nenhum exercício correspondente na sua biblioteca — este plano ainda não pode ser adicionado",
+  "coach.applyingPlan": "Adicionando…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const ja: Dictionary = {
@@ -1742,6 +1764,9 @@ const ja: Dictionary = {
   "coach.memoryDeleteError": "そのメモは削除できませんでした。もう一度お試しください。",
   "coach.conversationDeleteError": "その会話は削除できませんでした。もう一度お試しください。",
   "coach.generalReviewPrompt": "最近のトレーニングの一般的なレビューをください。",
+  "coach.proposedPlan": "提案されたプラン", "coach.confirmPlan": "テンプレートに追加", "coach.dismissPlan": "閉じる",
+  "coach.planAdded": "テンプレートに追加されました", "coach.planUnmatched": "ライブラリに一致する種目がありません — このプランはまだ追加できません",
+  "coach.applyingPlan": "追加中…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const ko: Dictionary = {
@@ -1954,6 +1979,9 @@ const ko: Dictionary = {
   "coach.memoryDeleteError": "그 메모를 삭제하지 못했습니다. 다시 시도해 주세요.",
   "coach.conversationDeleteError": "그 대화를 삭제하지 못했습니다. 다시 시도해 주세요.",
   "coach.generalReviewPrompt": "최근 운동에 대한 일반 검토를 해 주세요.",
+  "coach.proposedPlan": "제안된 플랜", "coach.confirmPlan": "내 템플릿에 추가", "coach.dismissPlan": "닫기",
+  "coach.planAdded": "템플릿에 추가됨", "coach.planUnmatched": "라이브러리에 일치하는 운동이 없습니다 — 아직 이 플랜을 추가할 수 없습니다",
+  "coach.applyingPlan": "추가 중…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 const zh: Dictionary = {
@@ -2166,6 +2194,9 @@ const zh: Dictionary = {
   "coach.memoryDeleteError": "无法删除该备注。请重试。",
   "coach.conversationDeleteError": "无法删除该对话。请重试。",
   "coach.generalReviewPrompt": "请对我近期的训练做一个总体回顾。",
+  "coach.proposedPlan": "建议计划", "coach.confirmPlan": "添加到我的模板", "coach.dismissPlan": "关闭",
+  "coach.planAdded": "已添加到您的模板", "coach.planUnmatched": "您的资料库中没有匹配的动作——此计划尚无法添加",
+  "coach.applyingPlan": "添加中…", "coach.planExercise": "{name} · {sets} × {reps}",
 };
 
 export const TRANSLATIONS: Record<Locale, Dictionary> = { en, hi, es, fr, de, pt, ja, ko, zh };

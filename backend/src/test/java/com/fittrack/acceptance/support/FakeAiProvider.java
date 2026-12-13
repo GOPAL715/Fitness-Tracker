@@ -40,7 +40,9 @@ public class FakeAiProvider implements AiProvider {
         /** G. Success with token metadata; cost is non-zero only when pricing is configured. */
         SUCCESS_WITH_TOKENS_AND_PRICING,
         /** Provider succeeds, but the detection is unusable by the application. */
-        INVALID_FOOD_ITEM
+        INVALID_FOOD_ITEM,
+        /** Coach success carrying a proposed plan with one catalogued and one unknown exercise. */
+        SUCCESS_WITH_PROPOSAL
     }
 
     private final AtomicInteger foodCalls = new AtomicInteger();
@@ -72,7 +74,7 @@ public class FakeAiProvider implements AiProvider {
     public FoodAnalysis analyzeFood(byte[] imageBytes, String contentType) {
         foodCalls.incrementAndGet();
         return switch (mode) {
-            case SUCCESS -> new FoodAnalysis(MODEL, List.of(new FoodItem("Test Rice", 120d, 0.9d)), null);
+            case SUCCESS, SUCCESS_WITH_PROPOSAL -> new FoodAnalysis(MODEL, List.of(new FoodItem("Test Rice", 120d, 0.9d)), null);
             case SUCCESS_WITH_TOKENS, SUCCESS_WITH_TOKENS_AND_PRICING -> new FoodAnalysis(MODEL,
                     List.of(new FoodItem("Test Rice", 120d, 0.9d)),
                     new ProviderUsage(PROVIDER, MODEL, INPUT_TOKENS, OUTPUT_TOKENS));
@@ -101,6 +103,17 @@ public class FakeAiProvider implements AiProvider {
              "next_actions":["Schedule next week's first session."],
              "warnings":[]}""";
 
+    /** A Coach answer carrying a proposal: Bench Press exists in the seeded catalog, Mystery Curl does not. */
+    public static final String VALID_COACH_JSON_WITH_PROPOSAL = """
+            {"summary":"Here is a push session to try.",
+             "observations":["Bench press was your strongest lift."],
+             "recommendations":["Start with the compound lift."],
+             "next_actions":["Confirm the plan to save it as a template."],
+             "warnings":[],
+             "proposed_plan":{"title":"Push Day Starter","exercises":[
+               {"name":"Barbell Bench Press","sets":4,"reps":8,"weight":80},
+               {"name":"Mystery Curl","sets":3,"reps":12}]}}""";
+
     @Override
     public CoachAnalysis analyzeCoachWithMetadata(String factualContext) {
         return analyzeCoachMessages(List.of(new CoachMessage("system", factualContext)));
@@ -113,6 +126,7 @@ public class FakeAiProvider implements AiProvider {
                 .reduce("", (a, b) -> a + "\n" + b);
         return switch (mode) {
             case SUCCESS -> new CoachAnalysis(MODEL, VALID_COACH_JSON, null);
+            case SUCCESS_WITH_PROPOSAL -> new CoachAnalysis(MODEL, VALID_COACH_JSON_WITH_PROPOSAL, null);
             case SUCCESS_WITH_TOKENS, SUCCESS_WITH_TOKENS_AND_PRICING -> new CoachAnalysis(MODEL,
                     VALID_COACH_JSON,
                     new ProviderUsage(PROVIDER, MODEL, INPUT_TOKENS, OUTPUT_TOKENS));

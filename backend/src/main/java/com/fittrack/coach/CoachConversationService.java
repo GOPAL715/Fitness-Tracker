@@ -144,12 +144,17 @@ public class CoachConversationService {
         return Map.of("replay", false, "user_message", messageView(row), "history", history);
     }
 
-    /** The assistant half of a send, persisted only after the provider answer validated. */
+    /**
+     * The assistant half of a send, persisted only after the provider answer validated.
+     * A proposed plan is enriched here with catalog exercise ids (exact, case-insensitive name
+     * match; unmatched exercises keep a null id so the UI can warn and block confirmation).
+     */
     @Transactional
     public Map<String, Object> completeExchange(UUID user, UUID conversationId, String summary,
                                                 Map<String, Object> insight, String model, String idempotencyKey) {
         conversationRow(conversationId, user);
         UUID id = UUID.randomUUID();
+        boolean hasProposal = enrichProposal(insight);
         String insightJson;
         try {
             insightJson = mapper.writeValueAsString(insight);
@@ -158,9 +163,10 @@ public class CoachConversationService {
         }
         // The assistant row carries the same key (non-unique: the index covers user turns only)
         // so a replay lookup by key finds the completed exchange.
-        jdbc.update("insert into coach_messages(id,conversation_id,user_id,role,content,insight,model,idempotency_key)"
-                        + " values (CAST(? AS uuid),CAST(? AS uuid),CAST(? AS uuid),'assistant',?,CAST(? AS jsonb),?,?)",
-                id, conversationId, user, summary, insightJson, model, blankToNull(idempotencyKey));
+        jdbc.update("insert into coach_messages(id,conversation_id,user_id,role,content,insight,model,idempotency_key,proposal_status)"
+                        + " values (CAST(? AS uuid),CAST(? AS uuid),CAST(? AS uuid),'assistant',?,CAST(? AS jsonb),?,?,?)",
+                id, conversationId, user, summary, insightJson, model, blankToNull(idempotencyKey),
+                hasProposal ? "pending" : null);
         jdbc.update("update coach_conversations set updated_at=now() where id=CAST(? AS uuid)", conversationId);
         Map<String, Object> row = jdbc.queryForList(
                 "select * from coach_messages where id=CAST(? AS uuid)", id).get(0);
@@ -186,6 +192,147 @@ public class CoachConversationService {
         }).toList();
     }
 
+    /**
+     * Stamps each proposed exercise with its catalog id (or null). Returns true when the
+     * insight carried a proposal at all.
+     */
+    @SuppressWarnings("unchecked")
+    private boolean enrichProposal(Map<String, Object> insight) {
+        Object plan = insight.get("proposed_plan");
+        if (!(plan instanceof Map<?, ?> planMap)) return false;
+        Object exercises = ((Map<String, Object>) planMap).get("exercises");
+        if (!(exercises instanceof List<?> list)) return false;
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> exercise)) continue;
+            Map<String, Object> ex = (Map<String, Object>) exercise;
+            Object name = ex.get("name");
+            String matched = null;
+            if (name instanceof String s && !s.isBlank()) {
+                List<Map<String, Object>> rows = jdbc.queryForList(
+                        "select id from exercises where lower(name)=lower(?) limit 1", s.trim());
+                if (!rows.isEmpty()) matched = String.valueOf(rows.get(0).get("id"));
+            }
+            ex.put("exercise_id", matched);
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ proposals (V29)
+
+    /**
+     * Applies a pending proposal as a workout template owned by the caller, atomically with
+     * marking the message applied. Nothing is created unless every proposed exercise matched
+     * the catalog at proposal time and still exists.
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> confirmProposal(UUID user, UUID conversationId, UUID messageId) {
+        Map<String, Object> row = assistantMessageRow(user, conversationId, messageId);
+        requirePending(row);
+        Map<String, Object> insight = insightMap(row);
+        Object planObj = insight == null ? null : insight.get("proposed_plan");
+        if (!(planObj instanceof Map<?, ?> plan)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This message has no proposal to confirm");
+        }
+        String title = String.valueOf(((Map<String, Object>) plan).get("title"));
+        Object exercisesObj = ((Map<String, Object>) plan).get("exercises");
+        if (!(exercisesObj instanceof List<?> exercises) || exercises.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This proposal has no exercises");
+        }
+        List<Map<String, Object>> items = new java.util.ArrayList<>();
+        for (Object item : exercises) {
+            if (!(item instanceof Map<?, ?> raw)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Proposal contains an unmatched exercise");
+            }
+            Map<String, Object> ex = (Map<String, Object>) raw;
+            Object exerciseId = ex.get("exercise_id");
+            if (exerciseId == null || String.valueOf(exerciseId).isBlank() || !exerciseExists(String.valueOf(exerciseId))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Proposal contains an exercise that is not in the catalog: " + ex.get("name"));
+            }
+            items.add(ex);
+        }
+        UUID templateId = UUID.randomUUID();
+        jdbc.update("insert into workout_templates(id,user_id,name,description,workout_type,estimated_minutes,is_favorite)"
+                        + " values (CAST(? AS uuid),CAST(? AS uuid),?,'Created from an AI Coach suggestion',null,null,false)",
+                templateId, user, title);
+        int order = 0;
+        for (Map<String, Object> ex : items) {
+            jdbc.update("insert into workout_template_exercises(id,template_id,exercise_id,order_index,target_sets,target_reps,target_weight)"
+                            + " values (CAST(? AS uuid),CAST(? AS uuid),CAST(? AS uuid),?,?,?,?)",
+                    UUID.randomUUID(), templateId, UUID.fromString(String.valueOf(ex.get("exercise_id"))), order++,
+                    toInt(ex.get("sets"), 3), String.valueOf(toInt(ex.get("reps"), 10)),
+                    ex.get("weight") instanceof Number n ? n : null);
+        }
+        jdbc.update("update coach_messages set proposal_status='applied', proposal_result=? where id=CAST(? AS uuid)",
+                String.valueOf(templateId), messageId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("proposal_status", "applied");
+        out.put("template_id", String.valueOf(templateId));
+        out.put("template_title", title);
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> dismissProposal(UUID user, UUID conversationId, UUID messageId) {
+        Map<String, Object> row = assistantMessageRow(user, conversationId, messageId);
+        String status = row.get("proposal_status") == null ? null : String.valueOf(row.get("proposal_status"));
+        if ("applied".equals(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This proposal was already applied");
+        }
+        if (status == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This message has no proposal to dismiss");
+        }
+        if (!"dismissed".equals(status)) {
+            jdbc.update("update coach_messages set proposal_status='dismissed' where id=CAST(? AS uuid)", messageId);
+        }
+        return Map.of("proposal_status", "dismissed");
+    }
+
+    private Map<String, Object> assistantMessageRow(UUID user, UUID conversationId, UUID messageId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select * from coach_messages where id=CAST(? AS uuid) and conversation_id=CAST(? AS uuid)"
+                        + " and user_id=CAST(? AS uuid) and role='assistant'", messageId, conversationId, user);
+        if (rows.isEmpty()) throw new NoSuchElementException("Message not found");
+        return rows.get(0);
+    }
+
+    private void requirePending(Map<String, Object> row) {
+        String status = row.get("proposal_status") == null ? null : String.valueOf(row.get("proposal_status"));
+        if (status == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This message has no proposal to confirm");
+        }
+        if (!"pending".equals(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "applied".equals(status) ? "This proposal was already applied" : "This proposal was dismissed");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> insightMap(Map<String, Object> row) {
+        Object insight = row.get("insight");
+        if (insight instanceof Map<?, ?> map) return (Map<String, Object>) map;
+        if (insight == null) return null;
+        try {
+            return mapper.readValue(String.valueOf(insight), new TypeReference<Map<String, Object>>() {});
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean exerciseExists(String id) {
+        try {
+            Integer n = jdbc.queryForObject("select count(*) from exercises where id=CAST(? AS uuid)", Integer.class, id);
+            return n != null && n > 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static int toInt(Object value, int fallback) {
+        return value instanceof Number n ? n.intValue() : fallback;
+    }
+
     private Map<String, Object> messageView(Map<String, Object> row) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", row.get("id"));
@@ -193,6 +340,8 @@ public class CoachConversationService {
         out.put("role", row.get("role"));
         out.put("content", row.get("content"));
         out.put("model", row.get("model"));
+        out.put("proposal_status", row.get("proposal_status"));
+        out.put("proposal_result", row.get("proposal_result"));
         out.put("created_at", String.valueOf(row.get("created_at")));
         Object insight = row.get("insight");
         if (insight == null) {

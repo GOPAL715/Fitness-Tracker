@@ -230,6 +230,21 @@ public class CoachController {
             insight.put("recommendations", payload.recommendations());
             insight.put("next_actions", payload.nextActions());
             insight.put("warnings", payload.warnings());
+            if (payload.proposedPlan() != null) {
+                Map<String, Object> plan = new LinkedHashMap<>();
+                plan.put("title", payload.proposedPlan().title());
+                List<Map<String, Object>> exercises = new java.util.ArrayList<>();
+                for (CoachDtos.ProposedExercise ex : payload.proposedPlan().exercises()) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("name", ex.name());
+                    item.put("sets", ex.sets());
+                    item.put("reps", ex.reps());
+                    item.put("weight", ex.weight());
+                    exercises.add(item);
+                }
+                plan.put("exercises", exercises);
+                insight.put("proposed_plan", plan);
+            }
             insight.put("model", result.model());
             insight.put("request_id", requestId());
             Map<String, Object> assistant = conversations.completeExchange(
@@ -277,6 +292,19 @@ public class CoachController {
         Map<String, Object> copy = new LinkedHashMap<>(context);
         copy.put("conversation_history", turns);
         return copy;
+    }
+
+    /** Applies a pending proposal as a workout template. Nothing is created without this call. */
+    @PostMapping("/conversations/{id}/messages/{messageId}/proposal/confirm")
+    public Map<String, Object> confirmProposal(@PathVariable UUID id, @PathVariable UUID messageId,
+                                               @AuthenticationPrincipal String principal) {
+        return conversations.confirmProposal(owner(principal), id, messageId);
+    }
+
+    @PostMapping("/conversations/{id}/messages/{messageId}/proposal/dismiss")
+    public Map<String, Object> dismissProposal(@PathVariable UUID id, @PathVariable UUID messageId,
+                                               @AuthenticationPrincipal String principal) {
+        return conversations.dismissProposal(owner(principal), id, messageId);
     }
 
     @GetMapping("/memories")

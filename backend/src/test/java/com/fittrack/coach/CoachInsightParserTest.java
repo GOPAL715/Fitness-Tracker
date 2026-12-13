@@ -38,6 +38,34 @@ class CoachInsightParserTest {
     }
 
     @Test
+    @DisplayName("a well-formed proposed plan parses with bounded numbers and defaults")
+    void parsesProposedPlan() {
+        CoachInsightPayload p = parser.parse("""
+                {"summary":"Try this.","proposed_plan":{"title":"Push Day","exercises":[
+                  {"name":"Barbell Bench Press","sets":4,"reps":8,"weight":80},
+                  {"name":"Squat"}]}}""");
+        assertThat(p.proposedPlan()).isNotNull();
+        assertThat(p.proposedPlan().title()).isEqualTo("Push Day");
+        assertThat(p.proposedPlan().exercises()).hasSize(2);
+        assertThat(p.proposedPlan().exercises().get(0).sets()).isEqualTo(4);
+        assertThat(p.proposedPlan().exercises().get(0).weight()).isEqualByComparingTo("80");
+        // Missing sets/reps default instead of failing the proposal.
+        assertThat(p.proposedPlan().exercises().get(1).sets()).isEqualTo(3);
+        assertThat(p.proposedPlan().exercises().get(1).reps()).isEqualTo(10);
+        assertThat(p.proposedPlan().exercises().get(1).weight()).isNull();
+    }
+
+    @Test
+    @DisplayName("a malformed proposed plan is dropped, not fatal to the whole insight")
+    void malformedProposalDropped() {
+        CoachInsightPayload p = parser.parse("""
+                {"summary":"Still usable.","proposed_plan":{"title":"Bad","exercises":[
+                  {"name":"X","sets":999,"reps":8}]}}""");
+        assertThat(p.summary()).isEqualTo("Still usable.");
+        assertThat(p.proposedPlan()).isNull();
+    }
+
+    @Test
     @DisplayName("absent optional arrays become empty lists rather than nulls")
     void missingArraysBecomeEmptyLists() {
         CoachInsightPayload p = parser.parse("{\"summary\":\"Minimal answer.\"}");

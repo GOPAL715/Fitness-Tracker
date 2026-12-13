@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles, Loader2, AlertTriangle, RefreshCw, Lightbulb, ListChecks, ArrowRight, Info, Plus, Trash2 } from "lucide-react";
 import { EmptyState } from "../components/ui";
 import {
-  coachErrorMessage, createConversation, createMemory, deleteConversation, deleteMemory,
-  getConversation, listConversations, listMemories, newIdempotencyKey, sendConversationMessage,
+  coachErrorMessage, confirmProposal, createConversation, createMemory, deleteConversation, deleteMemory,
+  dismissProposal, getConversation, listConversations, listMemories, newIdempotencyKey, sendConversationMessage,
   ALLOWED_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, MAX_QUESTION_LENGTH,
   COACH_MEMORY_KINDS,
   type CoachConversation, type CoachInsight, type CoachMemory, type CoachMemoryKind,
@@ -43,6 +43,7 @@ export default function CoachView({ fallbackInput }: Props) {
   const [listError, setListError] = useState<string | null>(null);
   const [memoryError, setMemoryError] = useState<string | null>(null);
   const [showFallback, setShowFallback] = useState(false);
+  const [proposalBusyId, setProposalBusyId] = useState<string | null>(null);
   const pendingKeyRef = useRef<{ content: string; key: string } | null>(null);
 
   const refreshConversations = useCallback(async () => {
@@ -152,6 +153,38 @@ export default function CoachView({ fallbackInput }: Props) {
     }
   }
 
+  async function applyProposal(message: CoachStoredMessage) {
+    if (!activeId) return;
+    setProposalBusyId(message.id);
+    setError(null);
+    try {
+      const result = await confirmProposal(activeId, message.id);
+      setMessages((prev) => prev.map((m) =>
+        m.id === message.id
+          ? { ...m, proposal_status: "applied", proposal_result: result.template_id ?? m.proposal_result }
+          : m));
+    } catch (e) {
+      setError(coachErrorMessage(e));
+    } finally {
+      setProposalBusyId(null);
+    }
+  }
+
+  async function dismissProposalFor(message: CoachStoredMessage) {
+    if (!activeId) return;
+    setProposalBusyId(message.id);
+    setError(null);
+    try {
+      await dismissProposal(activeId, message.id);
+      setMessages((prev) => prev.map((m) =>
+        m.id === message.id ? { ...m, proposal_status: "dismissed" } : m));
+    } catch (e) {
+      setError(coachErrorMessage(e));
+    } finally {
+      setProposalBusyId(null);
+    }
+  }
+
   async function addMemory() {
     const content = memoryDraft.trim();
     if (!content) return;
@@ -238,7 +271,14 @@ export default function CoachView({ fallbackInput }: Props) {
             <p className="reco-text" style={{ margin: "4px 0 0" }}>{m.content}</p>
           </div>
         ) : m.insight ? (
-          <InsightCard key={m.id} insight={m.insight} />
+          <InsightCard
+            key={m.id}
+            insight={m.insight}
+            proposalStatus={m.proposal_status}
+            proposalBusy={proposalBusyId === m.id}
+            onConfirmProposal={() => void applyProposal(m)}
+            onDismissProposal={() => void dismissProposalFor(m)}
+          />
         ) : (
           <div key={m.id} className="card form-group" style={{ margin: 0 }}>
             <p className="reco-text" style={{ margin: 0 }}>{m.content}</p>
@@ -371,11 +411,56 @@ export default function CoachView({ fallbackInput }: Props) {
   );
 }
 
-function InsightCard({ insight }: { insight: CoachInsight }) {
+function InsightCard({ insight, proposalStatus, proposalBusy, onConfirmProposal, onDismissProposal }: {
+  insight: CoachInsight;
+  proposalStatus?: CoachStoredMessage["proposal_status"];
+  proposalBusy?: boolean;
+  onConfirmProposal?: () => void;
+  onDismissProposal?: () => void;
+}) {
   const { t } = useLocale();
+  const plan = insight.proposed_plan;
+  const planUnmatched = plan ? plan.exercises.some((ex) => !ex.exercise_id) : false;
   return (
     <article className="card form-group" aria-live="polite" style={{ margin: 0 }}>
       <p className="reco-text"><strong>{insight.summary}</strong></p>
+      {plan && proposalStatus !== "dismissed" && (
+        <section className="flex-col" style={{ gap: 6 }}>
+          <h3 className="stat-label">{t("coach.proposedPlan")}: {plan.title}</h3>
+          <ul className="reco-text" style={{ margin: 0 }}>
+            {plan.exercises.map((ex, i) => (
+              <li key={i}>
+                {t("coach.planExercise", { name: ex.name, sets: ex.sets, reps: ex.reps })}
+                {ex.weight !== null ? ` @ ${ex.weight}` : ""}
+                {!ex.exercise_id && <span style={{ color: "var(--warning)" }}> — {t("coach.planUnmatched")}</span>}
+              </li>
+            ))}
+          </ul>
+          {proposalStatus === "pending" && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={planUnmatched || proposalBusy}
+                onClick={onConfirmProposal}
+              >
+                {proposalBusy ? t("coach.applyingPlan") : t("coach.confirmPlan")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={proposalBusy}
+                onClick={onDismissProposal}
+              >
+                {t("coach.dismissPlan")}
+              </button>
+            </div>
+          )}
+          {proposalStatus === "applied" && (
+            <span className="badge badge-done">{t("coach.planAdded")}</span>
+          )}
+        </section>
+      )}
       <CoachSection icon={<ListChecks size={16} />} title={t("coach.observations")} items={insight.observations} />
       <CoachSection icon={<Lightbulb size={16} />} title={t("coach.suggestions")} items={insight.recommendations} />
       <CoachSection icon={<ArrowRight size={16} />} title={t("coach.nextSteps")} items={insight.next_actions} />

@@ -69,6 +69,7 @@ export function buildLocalFallback(input: LocalFallbackInput, windowDays: number
       recommendations: [] as string[],
       next_actions: ["Log a workout or a day of metrics, then ask again."] as string[],
       warnings: [] as string[],
+      proposed_plan: null,
       model: "",
       request_id: "",
     };
@@ -119,6 +120,7 @@ export function buildLocalFallback(input: LocalFallbackInput, windowDays: number
     recommendations,
     next_actions: nextActions,
     warnings,
+    proposed_plan: null,
     model: "",
     request_id: "",
   };

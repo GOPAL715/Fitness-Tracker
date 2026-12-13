@@ -90,10 +90,18 @@ public class CoachPromptBuilder {
                    "observations": [string],
                    "recommendations": [string],
                    "next_actions": [string],
-                   "warnings": [string]}
+                   "warnings": [string],
+                   "proposed_plan": {"title": string,
+                     "exercises": [{"name": string, "sets": number, "reps": number, "weight": number}]}}
                 Every array may be empty when it has nothing to report. Keep each string concise and \
                 specific to the supplied data. Never include a diagnosis, a medication, or a \
                 treatment plan.
+                Include "proposed_plan" ONLY when the user asks for a concrete workout or plan \
+                suggestion. Use common exercise names (for example "Barbell Bench Press", "Squat", \
+                "Deadlift", "Pull-Up"), 2-8 exercises, integer sets (1-20) and reps (1-50), and a \
+                weight in the app's stored unit only when it is meaningful for that exercise. \
+                Omit the key entirely for general advice. A proposed plan is shown to the user \
+                for confirmation and is never applied automatically.
                 """;
     }
 

@@ -61,7 +61,58 @@ public class CoachInsightParser {
                 textArray(root, "observations"),
                 textArray(root, "recommendations"),
                 textArray(root, "next_actions"),
-                textArray(root, "warnings"));
+                textArray(root, "warnings"),
+                proposedPlan(root));
+    }
+
+    /**
+     * The optional proposed workout. Unlike the core fields, a malformed proposal does not
+     * fail the whole response: the insight text remains usable, and the proposal is simply
+     * dropped (null). The user can never act on a proposal the server could not validate, and
+     * a provider formatting slip in an optional field should not erase an otherwise good answer.
+     */
+    private CoachDtos.ProposedPlan proposedPlan(JsonNode root) {
+        JsonNode node = root.get("proposed_plan");
+        if (node == null || node.isNull()) return null;
+        try {
+            if (!node.isObject()) return null;
+            JsonNode titleNode = node.get("title");
+            if (titleNode == null || !titleNode.isTextual()) return null;
+            String title = titleNode.asText().trim();
+            if (title.isEmpty() || title.length() > 120) return null;
+            JsonNode exercises = node.get("exercises");
+            if (exercises == null || !exercises.isArray() || exercises.isEmpty() || exercises.size() > 12) return null;
+            List<CoachDtos.ProposedExercise> parsed = new ArrayList<>();
+            for (JsonNode item : exercises) {
+                if (!item.isObject()) return null;
+                JsonNode nameNode = item.get("name");
+                if (nameNode == null || !nameNode.isTextual()) return null;
+                String name = nameNode.asText().trim();
+                if (name.isEmpty() || name.length() > 80) return null;
+                int sets = boundedInt(item.get("sets"), 3, 1, 20);
+                int reps = boundedInt(item.get("reps"), 10, 1, 50);
+                if (sets < 0 || reps < 0) return null;
+                java.math.BigDecimal weight = null;
+                JsonNode weightNode = item.get("weight");
+                if (weightNode != null && !weightNode.isNull()) {
+                    if (!weightNode.isNumber()) return null;
+                    weight = weightNode.decimalValue();
+                    if (weight.signum() < 0 || weight.compareTo(java.math.BigDecimal.valueOf(1000)) > 0) return null;
+                }
+                parsed.add(new CoachDtos.ProposedExercise(name, sets, reps, weight));
+            }
+            return new CoachDtos.ProposedPlan(title, parsed);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** @return the bounded int, the default when absent, or -1 when present-but-invalid. */
+    private int boundedInt(JsonNode node, int fallback, int min, int max) {
+        if (node == null || node.isNull()) return fallback;
+        if (!node.isNumber()) return -1;
+        int value = node.asInt();
+        return value < min || value > max ? -1 : value;
     }
 
     private String requiredText(JsonNode root, String field, int max) {

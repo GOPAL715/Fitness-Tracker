@@ -157,6 +157,72 @@ class CoachConversationsAcceptanceTest extends AiAssertions {
     }
 
     @Test
+    @DisplayName("proposal lifecycle: catalog enrichment, confirm creates template once, dismiss is terminal")
+    void proposalLifecycle() throws Exception {
+        Session user = register("coach-proposal-");
+        Session other = register("coach-proposal-other-");
+        fake().reset();
+        fake().use(Mode.SUCCESS_WITH_PROPOSAL);
+        String conversationId = createConversation(user);
+        String base = "/api/v1/coach/conversations/" + conversationId + "/messages";
+
+        MvcResult sent = postAs(user, base, "{\"content\":\"Give me a push workout\"}", "prop-key-1");
+        assertStatus(sent, 200);
+        var assistant = json(sent).path("assistant_message");
+        String messageId = assistant.path("id").asText();
+        var plan = assistant.path("insight").path("proposed_plan");
+        assertThat(plan.path("title").asText()).isEqualTo("Push Day Starter");
+        assertThat(plan.path("exercises").get(0).path("exercise_id").asText())
+                .isEqualTo("e0000000-0000-0000-0000-000000000001");
+        assertThat(plan.path("exercises").get(1).path("exercise_id").isNull()).isTrue();
+        assertThat(assistant.path("proposal_status").asText()).isEqualTo("pending");
+        // Nothing applied yet.
+        Integer templatesBefore = jdbc.queryForObject(
+                "select count(*) from workout_templates where user_id=CAST(? AS uuid)", Integer.class, user.id());
+        assertThat(templatesBefore).isZero();
+
+        String proposalBase = "/api/v1/coach/conversations/" + conversationId + "/messages/" + messageId + "/proposal";
+        // Confirm is blocked while an exercise is unmatched.
+        assertStatus(postAs(other, proposalBase + "/confirm", "{}"), 404);
+        assertStatus(postAs(user, proposalBase + "/confirm", "{}"), 409);
+
+        // Dismiss resolves it; confirming afterwards conflicts.
+        assertStatus(postAs(user, proposalBase + "/dismiss", "{}"), 200);
+        assertStatus(postAs(user, proposalBase + "/confirm", "{}"), 409);
+        assertThat(json(getAs(user, "/api/v1/coach/conversations/" + conversationId))
+                .path("messages").get(1).path("proposal_status").asText()).isEqualTo("dismissed");
+    }
+
+    @Test
+    @DisplayName("confirming a fully-matched proposal creates the template and cannot be repeated")
+    void confirmCreatesTemplate() throws Exception {
+        Session user = register("coach-prop-ok-");
+        fake().use(Mode.SUCCESS_WITH_PROPOSAL);
+        String conversationId = createConversation(user);
+        String base = "/api/v1/coach/conversations/" + conversationId + "/messages";
+        String messageId = json(postAs(user, base, "{\"content\":\"plan please\"}", "prop-key-9"))
+                .path("assistant_message").path("id").asText();
+        // Remove the unmatched exercise from the stored proposal, as a matched-only plan would look.
+        jdbc.update("update coach_messages set insight = jsonb_set(insight, '{proposed_plan,exercises,1}', 'null')"
+                + " where id=CAST(? AS uuid)", messageId);
+        jdbc.update("update coach_messages set insight = jsonb_set(insight, '{proposed_plan,exercises}',"
+                + " (insight->'proposed_plan'->'exercises'->0) || '[]'::jsonb) where id=CAST(? AS uuid)", messageId);
+
+        String proposalBase = "/api/v1/coach/conversations/" + conversationId + "/messages/" + messageId + "/proposal";
+        MvcResult confirmed = postAs(user, proposalBase + "/confirm", "{}");
+        assertStatus(confirmed, 200);
+        assertThat(json(confirmed).path("proposal_status").asText()).isEqualTo("applied");
+        String templateId = json(confirmed).path("template_id").asText();
+        assertThat(jdbc.queryForObject("select name from workout_templates where id=CAST(? AS uuid)",
+                String.class, templateId)).isEqualTo("Push Day Starter");
+        assertThat(jdbc.queryForObject("select count(*) from workout_template_exercises where template_id=CAST(? AS uuid)",
+                Integer.class, templateId)).isEqualTo(1);
+
+        assertStatus(postAs(user, proposalBase + "/confirm", "{}"), 409);
+        assertStatus(postAs(user, proposalBase + "/dismiss", "{}"), 409);
+    }
+
+    @Test
     @DisplayName("turn validation: blank content and bad windows are 400s that persist nothing")
     void turnValidation() throws Exception {
         Session user = register("coach-turnvalid-");
