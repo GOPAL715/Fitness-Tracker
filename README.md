@@ -291,8 +291,12 @@ Key properties:
 - Mixed and Indian dishes are supported because the prompt asks for component-level identification.
 - Barcodes are a separate, non-AI path: the food picker resolves a scanned/typed code via
   `GET /api/v1/foods/barcode/{code}` (camera via `BarcodeDetector`, manual entry fallback). The
-  shared catalog is read-only through the API and ships without barcodes, so codes only resolve
-  when the catalog carries them — unknown codes get a clear "not found", never a guessed food.
+  seeded catalog ships without barcodes, so a catalog miss with a valid GTIN check digit falls
+  back to Open Food Facts (public dataset, no key): the product is catalogued on first scan —
+  per-100g macros, source recorded — and served from the catalog thereafter, which also makes
+  it loggable in meals like any other catalog food. Invalid check digits never reach the
+  provider; unknown codes and products without usable nutrition data get a clear "not found",
+  never a guessed food, and provider outages surface as 502.
 
 ---
 
@@ -332,8 +336,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-596 frontend tests (Vitest + Testing Library, 49 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 911 backend tests cover the API
+610 frontend tests (Vitest + Testing Library, 50 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 926 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -456,10 +460,11 @@ hardcoded), an in-app database restore (operational scripts only, by design), an
 10-second window on list deletions. Free-plan AI ceilings (scans/coach insights per day) are
 enforced server-side; other Pro features are not differentiated yet.
 
-**Barcode coverage is catalog-bound.** Lookup resolves only barcodes present in the seeded
-catalog (currently none are seeded), and the catalog is read-only via the API, so real-world
-product codes will mostly report "not found" until a barcode dataset is seeded or user-owned
-custom foods exist.
+**Barcode coverage depends on Open Food Facts.** The seeded catalog carries no barcodes, so a
+first scan of a real product is fetched from Open Food Facts and catalogued (shared across
+accounts, source recorded); rescans hit the catalog. Coverage is that dataset's: crowd-sourced
+products vary in completeness, items without energy data are not catalogued, and an OFF outage
+surfaces as a temporary-unavailable error rather than a wrong food.
 
 **Verification status.** Backend acceptance (Testcontainers PostgreSQL) and frontend suites run in CI on
 every push. Integration code paths (Google, Fitbit, Stripe, SMTP, AI providers, web push) are tested
@@ -476,4 +481,8 @@ parent/child writes atomic; a few workflows still make multiple requests.
 **Every mutation refetches everything.** `useAppData.reload()` re-reads all 20 queries after any change.
 Simple and always correct, but more work than a targeted refresh.
 
-**Bundle size.** The main JS chunk is about 450 kB before gzip (~120 kB gzipped). Route-level code splitting would help further.
+**Bundle size.** Feature views are lazy-loaded per tab, so first load is the ~78 kB entry chunk
+plus the ~158 kB vendor chunk (~75 kB gzipped combined); the remaining tab/modals chunks
+(Workouts, Nutrition, Profile, …) load on first visit and are warmed after idle. Exercise demo
+animations are vendored WebMs under `public/exercises/` (~1.8 MB total, loaded only when a
+detail view is opened).
