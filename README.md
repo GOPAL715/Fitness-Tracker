@@ -344,7 +344,7 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-644 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
+646 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
 real components with HTTP intercepted at the fetch boundary; 942 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
@@ -463,9 +463,10 @@ scanner returns a clear not-configured message and the Coach tab shows its label
 Everything else works.
 
 **Localization is phased:** nine locales (English, Hindi, Spanish, French, German, Portuguese,
-Japanese, Korean, Chinese) cover navigation, Friends, Challenges, Habits, Goals and Reminders via
-the header language switcher (device-local, like the theme); the remaining views follow in later
-increments and stay English meanwhile. Also not implemented: an in-app database restore (operational scripts only, by design), and undo beyond
+Japanese, Korean, Chinese) cover navigation, Friends, Challenges, Habits, Goals, Reminders, Coach
+and History via the header language switcher (device-local, like the theme); the remaining views
+follow in later increments and stay English meanwhile. The Coach's local (no-provider) fallback
+summary text is still English. Also not implemented: an in-app database restore (operational scripts only, by design), and undo beyond
 the 10-second window on list deletions. Free-plan AI ceilings (scans/coach insights per day) are
 enforced server-side; other Pro features are not differentiated yet. The social layer is
 deliberately small: exact-email friend search (no directory browsing), friend-only challenge

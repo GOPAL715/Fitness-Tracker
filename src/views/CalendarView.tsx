@@ -6,6 +6,8 @@ import {
 import { getCalendarSummary, type CalendarSummary } from "../lib/api/calendarApi";
 import { EmptyState, SectionHeader } from "../components/ui";
 import { todayISO, formatLongDate, round, DAY_LABELS_MON } from "../lib/utils";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Filter = "all" | "workout" | "nutrition" | "body" | "health" | "pr" | "habits";
 
@@ -19,6 +21,7 @@ type Filter = "all" | "workout" | "nutrition" | "body" | "health" | "pr" | "habi
  * day. The server now groups by the calendar day the client recorded.
  */
 export default function CalendarView() {
+  const { t } = useLocale();
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string>(todayISO());
   const [filter, setFilter] = useState<Filter>("all");
@@ -60,12 +63,12 @@ export default function CalendarView() {
     try {
       setData(await getCalendarSummary(window.from, window.to));
     } catch {
-      setError("The calendar could not be loaded. Please try again.");
+      setError(t("calendar.loadError"));
     } finally {
       // finally, so a thrown request can never leave the grid loading for good.
       setLoading(false);
     }
-  }, [window.from, window.to]);
+  }, [window.from, window.to, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -118,24 +121,24 @@ export default function CalendarView() {
     const events: Event[] = [];
     if (!data) return events;
     for (const s of datedOnly(data.sessions)) {
-      events.push({ id: `s-${s.id}`, date: s.date, kind: "workout", title: s.title, detail: s.workout_type || "Session" });
+      events.push({ id: `s-${s.id}`, date: s.date, kind: "workout", title: s.title, detail: s.workout_type || t("calendar.sessionFallback") });
     }
     for (const m of datedOnly(data.meals)) {
       events.push({
         id: `m-${m.id}`, date: m.date, kind: "nutrition", title: m.name,
-        detail: `${(m.meal_type ?? "meal").toLowerCase()}${m.calories != null ? ` · ${round(m.calories)} kcal` : ""}`,
+        detail: `${(m.meal_type ?? t("calendar.mealFallback")).toLowerCase()}${m.calories != null ? ` · ${round(m.calories)} kcal` : ""}`,
       });
     }
     for (const l of datedOnly(data.habitLogs)) {
-      events.push({ id: `h-${l.id}`, date: l.date, kind: "habits", title: l.name, detail: "Completed" });
+      events.push({ id: `h-${l.id}`, date: l.date, kind: "habits", title: l.name, detail: t("calendar.completedDetail") });
     }
     for (const r of datedOnly(data.personalRecords)) {
-      events.push({ id: `p-${r.id}`, date: r.date, kind: "pr", title: `New record: ${r.exercise}`, detail: `${r.record_value} ${r.unit}` });
+      events.push({ id: `p-${r.id}`, date: r.date, kind: "pr", title: t("calendar.newRecordTitle", { exercise: r.exercise }), detail: `${r.record_value} ${r.unit}` });
     }
     // Every event carries a real date: the server excludes records that have none rather than
     // returning a null that would sort as the newest entry and format as "Invalid Date".
     return events.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
-  }, [data]);
+  }, [data, t]);
   const totalHabits = useMemo(() => new Set(data?.habitLogs.map((l) => l.name) ?? []).size, [data]);
   function show(kind: Exclude<Filter, "all">) {
     return filter === "all" || filter === kind;
@@ -145,19 +148,19 @@ export default function CalendarView() {
 
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
-      <SectionHeader title="Calendar & history" subtitle="Every workout, meal and measurement in one timeline" />
+      <SectionHeader title={t("calendar.title")} subtitle={t("calendar.subtitle")} />
       {error && <div className="form-error" role="alert" style={{ marginBottom: 12 }}><span>{error}</span></div>}
-      {loading && <p className="stat-meta" style={{ marginBottom: 12 }}>Loading calendar…</p>}
+      {loading && <p className="stat-meta" style={{ marginBottom: 12 }}>{t("calendar.loading")}</p>}
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {([
-          { id: "all", label: "Everything" },
-          { id: "workout", label: "Workouts" },
-          { id: "nutrition", label: "Nutrition" },
-          { id: "body", label: "Body" },
-          { id: "health", label: "Health" },
-          { id: "pr", label: "PRs" },
-          { id: "habits", label: "Habits" },
+          { id: "all", label: t("calendar.filterEverything") },
+          { id: "workout", label: t("calendar.filterWorkouts") },
+          { id: "nutrition", label: t("calendar.filterNutrition") },
+          { id: "body", label: t("calendar.filterBody") },
+          { id: "health", label: t("calendar.filterHealth") },
+          { id: "pr", label: t("calendar.filterPRs") },
+          { id: "habits", label: t("calendar.filterHabits") },
         ] as const).map((f) => (
           <button key={f.id} className={`chip ${filter === f.id ? "chip-on" : ""}`} onClick={() => setFilter(f.id)}>
             {f.label}
@@ -167,17 +170,19 @@ export default function CalendarView() {
 
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <button className="icon-btn" onClick={() => setMonthOffset((v) => v - 1)} aria-label="Previous month">
+          <button className="icon-btn" onClick={() => setMonthOffset((v) => v - 1)} aria-label={t("calendar.prevMonth")}>
             <ChevronLeft size={18} color="var(--text-muted)" />
           </button>
           <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{monthLabel}</span>
-          <button className="icon-btn" onClick={() => setMonthOffset((v) => Math.min(0, v + 1))} aria-label="Next month">
+          <button className="icon-btn" onClick={() => setMonthOffset((v) => Math.min(0, v + 1))} aria-label={t("calendar.nextMonth")}>
             <ChevronRight size={18} color="var(--text-muted)" />
           </button>
         </div>
 
         <div className="cal-grid-head">
-          {DAY_LABELS_MON.map((d) => <span key={d}>{d.slice(0, 1)}</span>)}
+          {DAY_LABELS_MON.map((_, i) => (
+            <span key={i}>{t(`habits.dayMon${i}` as TranslationKey).slice(0, 1)}</span>
+          ))}
         </div>
 
         <div className="cal-grid">
@@ -210,11 +215,11 @@ export default function CalendarView() {
         </div>
 
         <div className="cal-legend">
-          <Legend color="var(--accent)" label="Workout" />
-          <Legend color="var(--warning)" label="Nutrition" />
-          <Legend color="var(--success)" label="Body" />
-          <Legend color="var(--amber)" label="PR" />
-          <Legend color="var(--violet)" label="Habits" />
+          <Legend color="var(--accent)" label={t("calendar.filterWorkouts")} />
+          <Legend color="var(--warning)" label={t("calendar.filterNutrition")} />
+          <Legend color="var(--success)" label={t("calendar.filterBody")} />
+          <Legend color="var(--amber)" label={t("calendar.legendPR")} />
+          <Legend color="var(--violet)" label={t("calendar.filterHabits")} />
         </div>
       </div>
 
@@ -224,22 +229,26 @@ export default function CalendarView() {
           <CalendarIcon size={18} color="var(--accent)" />
           <span style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{formatLongDate(selectedDate)}</span>
         </div>
-        <p className="stat-meta" style={{ marginBottom: 18, display: "block" }}>Complete summary for this day</p>
+        <p className="stat-meta" style={{ marginBottom: 18, display: "block" }}>{t("calendar.daySummaryNote")}</p>
 
         {show("health") && summaryPanel.dayMetric && (
           <DayRow
             icon={<HeartPulse size={16} color="var(--danger)" />}
-            label="Daily health"
-            value={`Readiness ${summaryPanel.dayMetric.readiness ?? 0}/100`}
-            detail={`${summaryPanel.dayMetric.sleep_hours ?? 0}h sleep · ${(summaryPanel.dayMetric.steps ?? 0).toLocaleString()} steps · ${summaryPanel.dayMetric.water_oz ?? 0} oz water`}
+            label={t("calendar.dailyHealth")}
+            value={t("calendar.readinessValue", { value: summaryPanel.dayMetric.readiness ?? 0 })}
+            detail={t("calendar.healthDetail", {
+              sleep: summaryPanel.dayMetric.sleep_hours ?? 0,
+              steps: (summaryPanel.dayMetric.steps ?? 0).toLocaleString(),
+              water: summaryPanel.dayMetric.water_oz ?? 0,
+            })}
           />
         )}
 
         {show("workout") && summaryPanel.daySessions.length > 0 && (
           <DayRow
             icon={<Dumbbell size={16} color="var(--accent)" />}
-            label={`${summaryPanel.daySessions.length} detailed session${summaryPanel.daySessions.length === 1 ? "" : "s"}`}
-            value={`${summaryPanel.sessionVolume.toLocaleString()} lb volume`}
+            label={t(summaryPanel.daySessions.length === 1 ? "calendar.sessionsLabelOne" : "calendar.sessionsLabel", { count: summaryPanel.daySessions.length })}
+            value={t("calendar.volumeValue", { volume: summaryPanel.sessionVolume.toLocaleString() })}
             detail={summaryPanel.daySessions.map((s) => s.title).join(", ")}
           />
         )}
@@ -248,25 +257,25 @@ export default function CalendarView() {
         {show("nutrition") && summaryPanel.dayMeals.length > 0 && (
           <DayRow
             icon={<Utensils size={16} color="var(--warning)" />}
-            label={`${summaryPanel.dayMeals.length} meal${summaryPanel.dayMeals.length === 1 ? "" : "s"} logged`}
+            label={t(summaryPanel.dayMeals.length === 1 ? "calendar.mealsLabelOne" : "calendar.mealsLabel", { count: summaryPanel.dayMeals.length })}
             value={`${summaryPanel.mealTotals.calories} kcal`}
-            detail={`${summaryPanel.dayMeals.map((m) => (m.meal_type ?? "meal").toLowerCase()).join(", ")}`}
+            detail={`${summaryPanel.dayMeals.map((m) => (m.meal_type ?? t("calendar.mealFallback")).toLowerCase()).join(", ")}`}
           />
         )}
 
         {show("body") && summaryPanel.dayBody && (
           <DayRow
             icon={<Ruler size={16} color="var(--success)" />}
-            label="Body measurement"
+            label={t("calendar.bodyMeasurement")}
             value={`${summaryPanel.dayBody.weight_lb} lb`}
-            detail={`${summaryPanel.dayBody.body_fat_pct ?? 0}% body fat · waist ${summaryPanel.dayBody.waist_in ?? 0} in`}
+            detail={t("calendar.bodyFatDetail", { pct: summaryPanel.dayBody.body_fat_pct ?? 0, waist: summaryPanel.dayBody.waist_in ?? 0 })}
           />
         )}
 
         {show("pr") && summaryPanel.dayPRs.length > 0 && (
           <DayRow
             icon={<Trophy size={16} color="var(--amber)" />}
-            label={`${summaryPanel.dayPRs.length} personal record${summaryPanel.dayPRs.length === 1 ? "" : "s"}`}
+            label={t(summaryPanel.dayPRs.length === 1 ? "calendar.prLabelOne" : "calendar.prLabel", { count: summaryPanel.dayPRs.length })}
             value={summaryPanel.dayPRs[0].exercise}
             detail={summaryPanel.dayPRs.map((r) => `${r.exercise} ${r.record_value} ${r.unit}`).join(" · ")}
           />
@@ -275,8 +284,8 @@ export default function CalendarView() {
         {show("habits") && summaryPanel.dayLogs.length > 0 && (
           <DayRow
             icon={<Repeat size={16} color="var(--violet)" />}
-            label={`${summaryPanel.dayLogs.length} habit${summaryPanel.dayLogs.length === 1 ? "" : "s"} completed`}
-            value={totalHabits > 0 ? `${Math.round((summaryPanel.dayLogs.length / totalHabits) * 100)}% of habits` : ""}
+            label={t(summaryPanel.dayLogs.length === 1 ? "calendar.habitsDoneOne" : "calendar.habitsDone", { count: summaryPanel.dayLogs.length })}
+            value={totalHabits > 0 ? t("calendar.percentOfHabits", { pct: Math.round((summaryPanel.dayLogs.length / totalHabits) * 100) }) : ""}
             detail={summaryPanel.dayLogs.map((l) => l.name).join(", ")}
           />
         )}
@@ -290,21 +299,21 @@ export default function CalendarView() {
           !summaryPanel.dayMetric && (
             <EmptyState
               icon={<CalendarIcon size={28} color="var(--text-faint)" />}
-              title="Nothing recorded this day"
-              message="Pick another date, or log a workout or meal to fill in this day."
+              title={t("calendar.nothingTitle")}
+              message={t("calendar.nothingMsg")}
             />
           )}
       </div>
 
       {/* History timeline */}
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Recent history</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("calendar.recentHistory")}</h3>
         {timeline.filter((e) => show(e.kind)).length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<Clock size={28} color="var(--text-faint)" />}
-              title="No history yet"
-              message="Your logged workouts, meals and measurements will appear here."
+              title={t("calendar.noHistoryTitle")}
+              message={t("calendar.noHistoryMsg")}
             />
           </div>
         ) : (

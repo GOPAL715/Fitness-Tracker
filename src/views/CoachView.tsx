@@ -7,6 +7,7 @@ import {
   type CoachInsight, type WindowDays,
 } from "../lib/api/coachApi";
 import { buildLocalFallback, type LocalFallbackInput } from "../lib/coachFallback";
+import { useLocale } from "../lib/i18n";
 
 type Props = {
   /** Local aggregates used to build the fallback when the provider is unavailable. */
@@ -25,6 +26,7 @@ type Props = {
  * showing AI-styled text we did not generate would misrepresent where the words came from.
  */
 export default function CoachView({ fallbackInput }: Props) {
+  const { t } = useLocale();
   const [question, setQuestion] = useState("");
   const [windowDays, setWindowDays] = useState<WindowDays>(DEFAULT_WINDOW_DAYS);
   const [insight, setInsight] = useState<CoachInsight | null>(null);
@@ -38,7 +40,7 @@ export default function CoachView({ fallbackInput }: Props) {
   const ask = useCallback(async () => {
     const trimmed = question.trim();
     if (trimmed.length === 0 && question.length > 0) {
-      setError("Enter a question, or clear the box to get a general review.");
+      setError(t("coach.questionRequired"));
       return;
     }
     setLoading(true);
@@ -62,7 +64,7 @@ export default function CoachView({ fallbackInput }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [idempotencyKey, question, windowDays]);
+  }, [idempotencyKey, question, windowDays, t]);
 
   function startNewQuestion() {
     setIdempotencyKey(newIdempotencyKey());
@@ -77,24 +79,24 @@ export default function CoachView({ fallbackInput }: Props) {
   return (
     <div className="flex-col">
       <div>
-        <h2 className="section-title">AI Coach</h2>
-        <p className="section-sub">General fitness and wellness guidance from your own data.</p>
+        <h2 className="section-title">{t("coach.title")}</h2>
+        <p className="section-sub">{t("coach.subtitle")}</p>
       </div>
 
       <div className="card form-group">
-        <label className="form-label" htmlFor="coach-question">Ask a question (optional)</label>
+        <label className="form-label" htmlFor="coach-question">{t("coach.questionLabel")}</label>
         <textarea
           id="coach-question"
           className="form-input"
           rows={3}
           maxLength={MAX_QUESTION_LENGTH}
-          placeholder="How should I adjust my training this week?"
+          placeholder={t("coach.questionPlaceholder")}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
         <div className="header-actions" style={{ justifyContent: "space-between" }}>
           <span className="stat-meta">{question.length} / {MAX_QUESTION_LENGTH}</span>
-          <div className="habit-days" role="group" aria-label="Time window">
+          <div className="habit-days" role="group" aria-label={t("coach.timeWindow")}>
             {ALLOWED_WINDOW_DAYS.map((days) => (
               <button
                 key={days}
@@ -111,11 +113,11 @@ export default function CoachView({ fallbackInput }: Props) {
 
         <div className="header-actions" style={{ justifyContent: "flex-end" }}>
           <button type="button" className="btn btn-secondary btn-sm" onClick={startNewQuestion} disabled={loading}>
-            <RefreshCw size={16} /> Clear
+            <RefreshCw size={16} /> {t("coach.clear")}
           </button>
           <button type="button" className="btn" onClick={ask} disabled={loading}>
             {loading ? <Loader2 size={16} className="spinner" /> : <Sparkles size={16} />}
-            {loading ? "Thinking…" : "Get insights"}
+            {loading ? t("coach.thinking") : t("coach.getInsights")}
           </button>
         </div>
 
@@ -130,8 +132,8 @@ export default function CoachView({ fallbackInput }: Props) {
       {!shown && !loading && (
         <EmptyState
           icon={<Sparkles size={28} />}
-          title="No insights yet"
-          message="Pick a window and ask a question, or leave the box empty for a general review of your recent training."
+          title={t("coach.emptyTitle")}
+          message={t("coach.emptyMsg")}
         />
       )}
 
@@ -139,8 +141,7 @@ export default function CoachView({ fallbackInput }: Props) {
         <div className="warn-note" role="status">
           <AlertTriangle size={16} />
           <span>
-            The AI Coach is unavailable right now. This is a summary of your own recorded numbers,
-            not AI advice.
+            {t("coach.unavailableNote")}
           </span>
         </div>
       )}
@@ -148,28 +149,26 @@ export default function CoachView({ fallbackInput }: Props) {
       {shown && (
         <article className="card form-group" aria-live="polite">
           <p className="reco-text"><strong>{shown.summary}</strong></p>
-          <CoachSection icon={<ListChecks size={16} />} title="What stands out" items={shown.observations} />
-          <CoachSection icon={<Lightbulb size={16} />} title="Suggestions" items={shown.recommendations} />
-          <CoachSection icon={<ArrowRight size={16} />} title="Next steps" items={shown.next_actions} />
+          <CoachSection icon={<ListChecks size={16} />} title={t("coach.observations")} items={shown.observations} />
+          <CoachSection icon={<Lightbulb size={16} />} title={t("coach.suggestions")} items={shown.recommendations} />
+          <CoachSection icon={<ArrowRight size={16} />} title={t("coach.nextSteps")} items={shown.next_actions} />
           {shown.warnings.length > 0 && (
-            <section className="warn-note" aria-label="Safety notes">
+            <section className="warn-note" aria-label={t("coach.safetyNotes")}>
               <span className="reco-icon"><AlertTriangle size={16} /></span>
               <div>
-                <strong>Worth checking</strong>
+                <strong>{t("coach.worthChecking")}</strong>
                 <ul className="reco-text">{shown.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
               </div>
             </section>
           )}
-          {shown.model && <p className="stat-meta">Generated by {shown.model}</p>}
+          {shown.model && <p className="stat-meta">{t("coach.generatedBy", { model: shown.model })}</p>}
         </article>
       )}
 
       <div className="info-note">
         <Info size={16} />
         <p className="reco-text">
-          The Coach offers general fitness and wellness guidance only. It does not diagnose conditions,
-          prescribe treatment, or replace a doctor or other qualified professional. If you are unwell or
-          having urgent symptoms, contact a healthcare professional or your local emergency service.
+          {t("coach.disclaimer")}
         </p>
       </div>
     </div>

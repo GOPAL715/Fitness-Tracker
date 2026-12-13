@@ -3,6 +3,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { LocaleProvider, useLocale } from "../src/lib/i18n";
 import HabitsView from "../src/views/HabitsView";
+import CoachView from "../src/views/CoachView";
+import CalendarView from "../src/views/CalendarView";
+import { vi } from "vitest";
+
+vi.mock("../src/lib/api/calendarApi", () => ({
+  getCalendarSummary: vi.fn(async () => ({
+    sessions: [], meals: [], habitLogs: [], bodyMetrics: [], personalRecords: [], days: [],
+  })),
+}));
 import {
   detectLocale, isLocale, translate, SUPPORTED_LOCALES, TRANSLATIONS, LOCALE_STORAGE_KEY,
 } from "../src/lib/locales";
@@ -78,6 +87,29 @@ describe("LocaleProvider", () => {
   it("defaults to English without a provider (existing tests render bare views)", () => {
     render(<Probe />);
     expect(screen.getByText("en:Friends")).toBeTruthy();
+  });
+
+  it("localizes CoachView (3c) in Hindi", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <CoachView fallbackInput={{ sessions: [], dailyMetrics: [], profile: null, habits: [], habitLogs: [], meals: [] } as never} />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "AI कोच" })).toBeTruthy();
+    expect(screen.getByLabelText(/प्रश्न पूछें/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /जानकारी पाएं/ })).toBeTruthy();
+    expect(screen.getByText(/अभी कोई जानकारी नहीं/)).toBeTruthy();
+  });
+
+  it("localizes CalendarView (3c) in Hindi", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <CalendarView />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "कैलेंडर और इतिहास" })).toBeTruthy();
+    expect(await screen.findByText(/इस दिन कुछ दर्ज नहीं/)).toBeTruthy();
+    expect(screen.getByText(/सब कुछ/)).toBeTruthy();
   });
 
   it("localizes HabitsView (3b) in Hindi", async () => {
