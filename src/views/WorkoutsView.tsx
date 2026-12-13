@@ -14,6 +14,8 @@ import { formatDate, todayISO, dayIndex, round } from "../lib/utils";
 import { ExerciseLibraryView } from "./ExerciseLibraryView";
 import SessionLogger from "./SessionLogger";
 import TemplatesView from "./TemplatesView";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type TemplateWithItems = WorkoutTemplate & { items: (TemplateExercise & { exercise: Exercise | null })[] };
 
@@ -30,6 +32,11 @@ type Props = {
 type SubTab = "plan" | "sessions" | "templates" | "library" | "history";
 
 export default function WorkoutsView({ workouts, plan, sessions, templates, exercises, records, onRefresh }: Props) {
+  const { t } = useLocale();
+  const typeLabel = (value: string) =>
+    t(({ Strength: "workouts.typeStrength", Cardio: "workouts.typeCardio", HIIT: "workouts.typeHIIT", Yoga: "workouts.typeYoga", Mobility: "workouts.typeMobility", Cycling: "workouts.typeCycling", Running: "workouts.typeRunning", Swimming: "workouts.typeSwimming", Walking: "workouts.typeWalking" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {});
+  const intensityLabel = (value: string) =>
+    t(({ Easy: "workouts.intensityEasy", Moderate: "workouts.intensityModerate", Hard: "workouts.intensityHard", Max: "workouts.intensityMax" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {});
   const [subTab, setSubTab] = useState<SubTab>("plan");
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [loggerPreset, setLoggerPreset] = useState<{ title: string; type: string } | null>(null);
@@ -110,7 +117,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
   }
 
   function togglePlan(session: PlanSession) {
-    return runRowMutation(session.id, "That plan session could not be updated. Please try again.", () =>
+    return runRowMutation(session.id, t("workouts.planUpdateError"), () =>
       apiData.from("plan_sessions").update({ completed: !session.completed }).eq("id", session.id)
     );
   }
@@ -143,7 +150,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
   async function savePlanSession() {
     if (!planForm.title.trim()) {
-      setError("Give the planned session a name.");
+      setError(t("workouts.planNameRequired"));
       return;
     }
     setSaving(true);
@@ -158,7 +165,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
     });
     setSaving(false);
     if (insertError) {
-      setError("That planned session could not be saved. Please try again.");
+      setError(t("workouts.planSaveError"));
       return;
     }
     setPlanForm({
@@ -173,13 +180,13 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
   }
 
   function deletePlanSession(session: PlanSession) {
-    return runRowMutation(session.id, "That planned session could not be deleted. Please try again.", () =>
+    return runRowMutation(session.id, t("workouts.planDeleteError"), () =>
       apiData.from("plan_sessions").delete().eq("id", session.id));
   }
 
   async function saveQuickWorkout() {
     if (!quickForm.title.trim()) {
-      setError("Give the session a name.");
+      setError(t("workouts.sessionNameRequired"));
       return;
     }
     setSaving(true);
@@ -198,7 +205,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
     });
     setSaving(false);
     if (insertError) {
-      setError("That session could not be saved. Please try again.");
+      setError(t("workouts.sessionSaveError"));
       return;
     }
     setQuickForm({ ...quickForm, title: "", distance_miles: "", notes: "" });
@@ -207,7 +214,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
   }
 
   function toggleWorkout(w: Workout) {
-    return runRowMutation(w.id, "That workout could not be updated. Please try again.", () =>
+    return runRowMutation(w.id, t("workouts.workoutUpdateError"), () =>
       apiData.from("workouts").update({ completed: !w.completed }).eq("id", w.id)
     );
   }
@@ -216,11 +223,11 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
   async function deleteWorkout(id: string) {
     const snapshot = workouts.find((w) => w.id === id);
-    const removed = await runRowMutation(id, "That workout could not be deleted. Please try again.", () =>
+    const removed = await runRowMutation(id, t("workouts.workoutDeleteError"), () =>
       apiData.from("workouts").delete().eq("id", id)
     );
     if (removed && snapshot) {
-      offerUndo(`Deleted ${snapshot.title}`, async () => {
+      offerUndo(t("workouts.deletedItem", { title: snapshot.title }), async () => {
         const { error: restoreError } = await apiData.from("workouts").insert({
           title: snapshot.title,
           workout_type: snapshot.workout_type,
@@ -234,7 +241,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           completed: snapshot.completed,
         });
         if (restoreError) {
-          setError("That workout could not be restored.");
+          setError(t("workouts.workoutRestoreError"));
           return;
         }
         onRefresh();
@@ -244,11 +251,11 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
   async function deleteSession(id: string) {
     const snapshot = sessions.find((s) => s.id === id);
-    const removed = await runRowMutation(id, "That session could not be deleted. Please try again.", () =>
+    const removed = await runRowMutation(id, t("workouts.sessionDeleteError"), () =>
       apiData.from("workout_sessions").delete().eq("id", id)
     );
     if (removed && snapshot) {
-      offerUndo(`Deleted ${snapshot.title}`, async () => {
+      offerUndo(t("workouts.deletedItem", { title: snapshot.title }), async () => {
         try {
           await completeWorkoutSession({
             session: {
@@ -275,7 +282,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           });
           onRefresh();
         } catch {
-          setError("That session could not be restored.");
+          setError(t("workouts.sessionRestoreError"));
         }
       });
     }
@@ -284,13 +291,13 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
   return (
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title="Workouts" subtitle="Plan, log and review every training session" />
+        <SectionHeader title={t("workouts.title")} subtitle={t("workouts.subtitle")} />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn" onClick={() => openStructuredLogger()}>
-            <Plus size={16} /> Log workout
+            <Plus size={16} /> {t("workouts.logWorkout")}
           </button>
           <button className="btn btn-secondary" onClick={() => { setError(null); setQuickLogOpen(true); }}>
-            Quick log
+            {t("workouts.quickLog")}
           </button>
         </div>
       </div>
@@ -310,53 +317,53 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
       <div className="grid-4">
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Sessions</span>
+            <span className="stat-label">{t("workouts.statSessions")}</span>
             <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}><Dumbbell size={18} /></div>
           </div>
           <div className="stat-value">{stats.sessions}</div>
-          <span className="stat-meta">with set detail</span>
+          <span className="stat-meta">{t("workouts.statSessionsMeta")}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Total volume</span>
+            <span className="stat-label">{t("workouts.statVolume")}</span>
             <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "var(--success)" }}><TrendingUp size={18} /></div>
           </div>
           <div className="stat-value">{stats.volume.toLocaleString()}</div>
-          <span className="stat-meta">lb lifted · weight × reps</span>
+          <span className="stat-meta">{t("workouts.statVolumeMeta")}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Working sets</span>
+            <span className="stat-label">{t("workouts.statSets")}</span>
             <div className="stat-icon" style={{ background: "rgba(251,191,36,0.14)", color: "var(--amber)" }}><ClipboardList size={18} /></div>
           </div>
           <div className="stat-value">{stats.sets}</div>
-          <span className="stat-meta">logged across sessions</span>
+          <span className="stat-meta">{t("workouts.statSetsMeta")}</span>
         </div>
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
-            <span className="stat-label">Training time</span>
+            <span className="stat-label">{t("workouts.statMinutes")}</span>
             <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--warning) 14%, transparent)", color: "var(--warning)" }}><Timer size={18} /></div>
           </div>
           <div className="stat-value">{stats.minutes}</div>
-          <span className="stat-meta">minutes recorded</span>
+          <span className="stat-meta">{t("workouts.statMinutesMeta")}</span>
         </div>
       </div>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {([
-          { id: "plan", label: "Weekly plan", icon: Calendar },
-          { id: "sessions", label: "Set tracking", icon: Dumbbell },
-          { id: "templates", label: "Templates", icon: LayoutTemplate },
-          { id: "library", label: "Exercise library", icon: Library },
-          { id: "history", label: "History", icon: ClipboardList },
-        ] as const).map((t) => (
+          { id: "plan", label: t("workouts.subPlan"), icon: Calendar },
+          { id: "sessions", label: t("workouts.subSessions"), icon: Dumbbell },
+          { id: "templates", label: t("workouts.subTemplates"), icon: LayoutTemplate },
+          { id: "library", label: t("workouts.subLibrary"), icon: Library },
+          { id: "history", label: t("workouts.subHistory"), icon: ClipboardList },
+        ] as const).map((tab) => (
           <button
-            key={t.id}
-            onClick={() => setSubTab(t.id)}
-            className={`nav-btn ${subTab === t.id ? "nav-btn-active" : ""}`}
+            key={tab.id}
+            onClick={() => setSubTab(tab.id)}
+            className={`nav-btn ${subTab === tab.id ? "nav-btn-active" : ""}`}
           >
-            <t.icon size={16} />
-            <span>{t.label}</span>
+            <tab.icon size={16} />
+            <span>{tab.label}</span>
           </button>
         ))}
       </div>
@@ -365,18 +372,18 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         <div className="flex-col" style={{ gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button className="btn btn-sm" onClick={() => setPlanFormOpen(true)}>
-              <Plus size={14} /> Add to weekly plan
+              <Plus size={14} /> {t("workouts.addToPlan")}
             </button>
           </div>
           {plan.length === 0 ? (
             <div className="card">
               <EmptyState
                 icon={<Calendar size={28} color="var(--text-faint)" />}
-                title="No plan yet"
-                message="Your weekly plan will appear here once it is created."
+                title={t("workouts.planEmptyTitle")}
+                message={t("workouts.planEmptyMsg")}
                 action={
                   <button className="btn btn-sm" onClick={() => setPlanFormOpen(true)}>
-                    <Plus size={14} /> Plan a session
+                    <Plus size={14} /> {t("workouts.planSession")}
                   </button>
                 }
               />
@@ -397,28 +404,28 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                       color: isToday ? "var(--accent)" : "var(--text-muted)",
                     }}
                   >
-                    <span style={{ fontSize: 12, fontWeight: 800 }}>{DAY_LABELS[s.day_index]}</span>
+                    <span style={{ fontSize: 12, fontWeight: 800 }}>{t(`habits.dayMon${s.day_index}` as TranslationKey)}</span>
                   </div>
                   <div className="workout-info">
                     <div className="workout-title">
-                      {s.title} {isToday && <span style={{ color: "var(--accent)", fontSize: 12 }}>· Today</span>}
+                      {s.title} {isToday && <span style={{ color: "var(--accent)", fontSize: 12 }}>{t("workouts.todaySuffix")}</span>}
                     </div>
                     <div className="workout-meta">
-                      <span>{s.workout_type}</span>
-                      <span>{s.duration_minutes} min</span>
-                      <span className={`badge badge-${s.intensity.toLowerCase()}`}>{s.intensity}</span>
+                      <span>{typeLabel(s.workout_type)}</span>
+                      <span>{t("common.minutesShort", { count: s.duration_minutes })}</span>
+                      <span className={`badge badge-${s.intensity.toLowerCase()}`}>{intensityLabel(s.intensity)}</span>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
                     {s.completed && (
                       <button className="btn btn-secondary btn-sm" onClick={() => togglePlan(s)} disabled={busyId === s.id}>
-                        <Check size={14} /> Done
+                        <Check size={14} /> {t("workouts.doneBtn")}
                       </button>
                     )}
                     <button className="btn btn-sm" onClick={() => startPlanSession(s)}>
-                      <Play size={14} /> Start
+                      <Play size={14} /> {t("workouts.startBtn")}
                     </button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => void deletePlanSession(s)} disabled={busyId === s.id} aria-label={`Delete ${s.title} from the weekly plan`}>
+                    <button className="btn btn-secondary btn-sm" onClick={() => void deletePlanSession(s)} disabled={busyId === s.id} aria-label={t("workouts.deletePlanAria", { title: s.title })}>
                       <Trash2 size={14} />
                     </button>
                   </div>
@@ -435,11 +442,11 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
             <div className="card">
               <EmptyState
                 icon={<Dumbbell size={28} color="var(--text-faint)" />}
-                title="No detailed sessions yet"
-                message="Use Log workout to record exercises with sets, reps and weight. Your volume and estimated one-rep max are calculated automatically."
+                title={t("workouts.sessionsEmptyTitle")}
+                message={t("workouts.sessionsEmptyMsg")}
                 action={
                   <button className="btn btn-sm" onClick={() => openStructuredLogger()}>
-                    <Plus size={14} /> Log a session
+                    <Plus size={14} /> {t("workouts.logSessionBtn")}
                   </button>
                 }
               />
@@ -454,22 +461,22 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                       <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{s.title}</div>
                       <div className="workout-meta" style={{ marginTop: 4 }}>
                         <span>{formatDate(s.started_at.slice(0, 10))}</span>
-                        <span>{s.workout_type}</span>
-                        <span>{s.duration_minutes} min</span>
+                        <span>{typeLabel(s.workout_type)}</span>
+                        <span>{t("common.minutesShort", { count: s.duration_minutes })}</span>
                         <span>RPE {s.perceived_effort}/10</span>
                       </div>
                     </div>
-                    <button className="btn btn-secondary btn-sm" onClick={() => deleteSession(s.id)} disabled={busyId === s.id} aria-label="Delete session">
+                    <button className="btn btn-secondary btn-sm" onClick={() => deleteSession(s.id)} disabled={busyId === s.id} aria-label={t("workouts.deleteSessionAria")}>
                       <Trash2 size={14} color="var(--danger)" />
                     </button>
                   </div>
 
                   <div className="set-totals" style={{ marginTop: 14, gridTemplateColumns: "repeat(4, 1fr)" }}>
-                    <div><span className="stat-meta">Sets</span><strong>{m.totalSets}</strong></div>
-                    <div><span className="stat-meta">Reps</span><strong>{m.totalReps}</strong></div>
-                    <div><span className="stat-meta">Volume</span><strong>{m.totalVolume.toLocaleString()} lb</strong></div>
+                    <div><span className="stat-meta">{t("workouts.setsLabel")}</span><strong>{m.totalSets}</strong></div>
+                    <div><span className="stat-meta">{t("workouts.repsLabel")}</span><strong>{m.totalReps}</strong></div>
+                    <div><span className="stat-meta">{t("workouts.volumeLabel")}</span><strong>{m.totalVolume.toLocaleString()} lb</strong></div>
                     <div>
-                      <span className="stat-meta">Top lift</span>
+                      <span className="stat-meta">{t("workouts.topLiftLabel")}</span>
                       <strong>{m.heaviestLift ? `${m.heaviestLift.weight} × ${m.heaviestLift.reps}` : "—"}</strong>
                     </div>
                   </div>
@@ -482,14 +489,14 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                         <div key={we.id}>
                           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
                             <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
-                              {we.exercise?.name ?? "Exercise"}
+                              {we.exercise?.name ?? t("workouts.exerciseFallback")}
                             </span>
                             <span className="stat-meta">{we.exercise?.muscle_group}</span>
                           </div>
                           <div className="workout-meta" style={{ marginTop: 4 }}>
                             {exSets.map((x) => (
                               <span key={x.id} className="set-pill">
-                                {x.reps ?? 0} reps{x.weight ? ` × ${x.weight} lb` : ""}
+                                {t("workouts.repsPill", { reps: x.reps ?? 0 })}{x.weight ? t("workouts.weightPill", { weight: x.weight }) : ""}
                               </span>
                             ))}
                           </div>
@@ -554,11 +561,11 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
             <div className="card">
               <EmptyState
                 icon={<ClipboardList size={28} color="var(--text-faint)" />}
-                title="No sessions logged"
-                message="Quick-logged sessions appear here with duration, calories and intensity."
+                title={t("workouts.historyEmptyTitle")}
+                message={t("workouts.historyEmptyMsg")}
                 action={
                   <button className="btn btn-sm" onClick={() => setQuickLogOpen(true)}>
-                    <Plus size={14} /> Quick log a workout
+                    <Plus size={14} /> {t("workouts.quickLogBtn")}
                   </button>
                 }
               />
@@ -579,21 +586,21 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                   <div className="workout-title">{w.title}</div>
                   <div className="workout-meta">
                     <span>{formatDate(w.workout_date)}</span>
-                    <span>{w.workout_type}</span>
-                    <span>{w.duration_minutes} min</span>
-                    <span>{w.calories_burned} cal</span>
+                    <span>{typeLabel(w.workout_type)}</span>
+                    <span>{t("common.minutesShort", { count: w.duration_minutes })}</span>
+                    <span>{t("today.calUnit", { count: w.calories_burned })}</span>
                     {w.distance_miles ? <span>{round(w.distance_miles, 2)} mi</span> : null}
-                    <span className={`badge badge-${w.intensity.toLowerCase()}`}>{w.intensity}</span>
+                    <span className={`badge badge-${w.intensity.toLowerCase()}`}>{intensityLabel(w.intensity)}</span>
                   </div>
                   {w.notes && (
                     <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "6px 0 0", lineHeight: 1.5 }}>{w.notes}</p>
                   )}
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="btn btn-secondary btn-sm" onClick={() => toggleWorkout(w)} disabled={busyId === w.id} aria-label="Toggle completion">
+                  <button className="btn btn-secondary btn-sm" onClick={() => toggleWorkout(w)} disabled={busyId === w.id} aria-label={t("workouts.toggleCompletionAria")}>
                     {w.completed ? <Check size={14} /> : <Play size={14} />}
                   </button>
-                  <button className="btn btn-secondary btn-sm" onClick={() => deleteWorkout(w.id)} disabled={busyId === w.id} aria-label="Delete workout">
+                  <button className="btn btn-secondary btn-sm" onClick={() => deleteWorkout(w.id)} disabled={busyId === w.id} aria-label={t("workouts.deleteWorkoutAria")}>
                     <Trash2 size={14} color="var(--danger)" />
                   </button>
                 </div>
@@ -616,75 +623,75 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
       )}
 
       {quickLogOpen && (
-        <Modal title="Quick log a workout" onClose={() => setQuickLogOpen(false)}>
+        <Modal title={t("workouts.quickLogTitle")} onClose={() => setQuickLogOpen(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div className="form-group">
-              <label className="form-label">Session name</label>
-              <input className="form-input" placeholder="e.g. Morning run" value={quickForm.title} onChange={(e) => setQuickForm({ ...quickForm, title: e.target.value })} />
+              <label className="form-label">{t("workouts.sessionNameLabel")}</label>
+              <input className="form-input" placeholder={t("workouts.sessionNamePlaceholder")} value={quickForm.title} onChange={(e) => setQuickForm({ ...quickForm, title: e.target.value })} />
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Type</label>
+                <label className="form-label">{t("workouts.typeLabel")}</label>
                 <select className="form-select" value={quickForm.workout_type} onChange={(e) => setQuickForm({ ...quickForm, workout_type: e.target.value })}>
-                  {WORKOUT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {WORKOUT_TYPES.map((value) => <option key={value} value={value}>{typeLabel(value)}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Intensity</label>
+                <label className="form-label">{t("workouts.intensityLabel")}</label>
                 <select className="form-select" value={quickForm.intensity} onChange={(e) => setQuickForm({ ...quickForm, intensity: e.target.value })}>
-                  {INTENSITY_LEVELS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {INTENSITY_LEVELS.map((value) => <option key={value} value={value}>{intensityLabel(value)}</option>)}
                 </select>
               </div>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Duration (minutes)</label>
+                <label className="form-label">{t("workouts.durationLabel")}</label>
                 <input className="form-input" type="number" min={1} value={quickForm.duration_minutes} onChange={(e) => setQuickForm({ ...quickForm, duration_minutes: Number(e.target.value) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Calories burned</label>
+                <label className="form-label">{t("workouts.caloriesLabel")}</label>
                 <input className="form-input" type="number" min={0} value={quickForm.calories_burned} onChange={(e) => setQuickForm({ ...quickForm, calories_burned: Number(e.target.value) })} />
               </div>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Effort (RPE 1 to 10)</label>
+                <label className="form-label">{t("workouts.effortLabel")}</label>
                 <input className="form-input" type="number" min={1} max={10} value={quickForm.perceived_effort} onChange={(e) => setQuickForm({ ...quickForm, perceived_effort: Number(e.target.value) })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Distance (miles, optional)</label>
-                <input className="form-input" type="number" step="0.01" min={0} placeholder="e.g. 3.5" value={quickForm.distance_miles} onChange={(e) => setQuickForm({ ...quickForm, distance_miles: e.target.value })} />
+                <label className="form-label">{t("workouts.distanceLabel")}</label>
+                <input className="form-input" type="number" step="0.01" min={0} placeholder={t("workouts.distancePlaceholder")} value={quickForm.distance_miles} onChange={(e) => setQuickForm({ ...quickForm, distance_miles: e.target.value })} />
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Notes (optional)</label>
-              <textarea className="form-input" rows={3} placeholder="How did it feel?" value={quickForm.notes} onChange={(e) => setQuickForm({ ...quickForm, notes: e.target.value })} />
+              <label className="form-label">{t("workouts.notesLabel")}</label>
+              <textarea className="form-input" rows={3} placeholder={t("workouts.notesPlaceholder")} value={quickForm.notes} onChange={(e) => setQuickForm({ ...quickForm, notes: e.target.value })} />
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setQuickLogOpen(false)}>Cancel</button>
-              <button className="btn" onClick={saveQuickWorkout} disabled={saving}>{saving ? "Saving…" : "Save session"}</button>
+              <button className="btn btn-secondary" onClick={() => setQuickLogOpen(false)}>{t("common.cancel")}</button>
+              <button className="btn" onClick={saveQuickWorkout} disabled={saving}>{saving ? t("common.saving") : t("workouts.saveSession")}</button>
             </div>
           </div>
         </Modal>
       )}
 
       {planFormOpen && (
-        <Modal title="Add to weekly plan" onClose={() => setPlanFormOpen(false)}>
+        <Modal title={t("workouts.planModalTitle")} onClose={() => setPlanFormOpen(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div className="form-group">
-              <label className="form-label">Session name</label>
+              <label className="form-label">{t("workouts.sessionNameLabel")}</label>
               <input
                 className="form-input"
-                placeholder="e.g. Upper body strength"
+                placeholder={t("workouts.planNamePlaceholder")}
                 value={planForm.title}
                 onChange={(e) => setPlanForm({ ...planForm, title: e.target.value })}
               />
@@ -692,41 +699,41 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Day</label>
+                <label className="form-label">{t("workouts.dayLabel")}</label>
                 <select
                   className="form-select"
                   value={planForm.day_index}
                   onChange={(e) => setPlanForm({ ...planForm, day_index: Number(e.target.value) })}
                 >
                   {DAY_LABELS.map((label, i) => (
-                    <option key={label} value={i}>{label}</option>
+                    <option key={label} value={i}>{t(`habits.dayMon${i}` as TranslationKey)}</option>
                   ))}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Type</label>
+                <label className="form-label">{t("workouts.typeLabel")}</label>
                 <select className="form-select" value={planForm.workout_type} onChange={(e) => setPlanForm({ ...planForm, workout_type: e.target.value })}>
-                  {WORKOUT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {WORKOUT_TYPES.map((value) => <option key={value} value={value}>{typeLabel(value)}</option>)}
                 </select>
               </div>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Intensity</label>
+                <label className="form-label">{t("workouts.intensityLabel")}</label>
                 <select className="form-select" value={planForm.intensity} onChange={(e) => setPlanForm({ ...planForm, intensity: e.target.value })}>
-                  {INTENSITY_LEVELS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {INTENSITY_LEVELS.map((value) => <option key={value} value={value}>{intensityLabel(value)}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Duration (minutes)</label>
+                <label className="form-label">{t("workouts.durationLabel")}</label>
                 <input className="form-input" type="number" min={1} value={planForm.duration_minutes} onChange={(e) => setPlanForm({ ...planForm, duration_minutes: Number(e.target.value) })} />
               </div>
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setPlanFormOpen(false)}>Cancel</button>
-              <button className="btn" onClick={() => void savePlanSession()} disabled={saving}>{saving ? "Saving…" : "Add to plan"}</button>
+              <button className="btn btn-secondary" onClick={() => setPlanFormOpen(false)}>{t("common.cancel")}</button>
+              <button className="btn" onClick={() => void savePlanSession()} disabled={saving}>{saving ? t("common.saving") : t("workouts.addToPlanBtn")}</button>
             </div>
           </div>
         </Modal>

@@ -9,6 +9,8 @@
  * aid over the catalog data, not an anatomical claim beyond it.
  */
 
+import { useLocale } from "../lib/i18n";
+
 export type MuscleRegion =
   | "chest" | "delts-front" | "delts-back" | "biceps" | "triceps" | "abs"
   | "lats" | "upper-back" | "glutes" | "quads" | "hamstrings" | "calves";
@@ -111,8 +113,9 @@ function fill(roles: Partial<Record<MuscleRegion, RegionRole>>, region: MuscleRe
 }
 
 function FrontBody({ roles }: { roles: Partial<Record<MuscleRegion, RegionRole>> }) {
+  const { t } = useLocale();
   return (
-    <svg viewBox="0 0 100 220" width="84" height="185" role="img" aria-label="Front muscle view">
+    <svg viewBox="0 0 100 220" width="84" height="185" role="img" aria-label={t("library.frontView")}>
       <circle cx="50" cy="13" r="8.5" fill={INACTIVE} />
       <rect x="46" y="20" width="8" height="6" fill={INACTIVE} />
       <ellipse cx="27" cy="36" rx="9" ry="11" data-region="delts-front" {...fill(roles, "delts-front")} />
@@ -135,8 +138,9 @@ function FrontBody({ roles }: { roles: Partial<Record<MuscleRegion, RegionRole>>
 }
 
 function BackBody({ roles }: { roles: Partial<Record<MuscleRegion, RegionRole>> }) {
+  const { t } = useLocale();
   return (
-    <svg viewBox="0 0 100 220" width="84" height="185" role="img" aria-label="Back muscle view">
+    <svg viewBox="0 0 100 220" width="84" height="185" role="img" aria-label={t("library.backView")}>
       <circle cx="50" cy="13" r="8.5" fill={INACTIVE} />
       <rect x="46" y="20" width="8" height="6" fill={INACTIVE} />
       <polygon points="38,22 62,22 68,44 32,44" data-region="upper-back" {...fill(roles, "upper-back")} />
@@ -160,6 +164,7 @@ function BackBody({ roles }: { roles: Partial<Record<MuscleRegion, RegionRole>> 
 }
 
 export function MuscleMap({ exercise }: { exercise: MuscleLike }) {
+  const { t } = useLocale();
   const roles = muscleRegionRoles(exercise);
   const primaryNames = Object.entries(roles)
     .filter(([, role]) => role === "primary")
@@ -168,30 +173,30 @@ export function MuscleMap({ exercise }: { exercise: MuscleLike }) {
     .filter(([, role]) => role === "secondary")
     .map(([region]) => region);
   const label = [
-    primaryNames.length ? `Primary: ${primaryNames.join(", ")}` : null,
-    secondaryNames.length ? `Secondary: ${secondaryNames.join(", ")}` : null,
-  ].filter(Boolean).join("; ") || "No primary muscle group catalogued";
+    primaryNames.length ? `${t("library.primary")}: ${primaryNames.join(", ")}` : null,
+    secondaryNames.length ? `${t("library.secondary")}: ${secondaryNames.join(", ")}` : null,
+  ].filter(Boolean).join("; ") || t("library.noPrimary");
 
   return (
-    <figure style={{ margin: 0 }} aria-label={`Muscle map for ${exercise.name}. ${label}`}>
+    <figure style={{ margin: 0 }} aria-label={t("library.muscleMapFor", { name: exercise.name, label })}>
       <div style={{ display: "flex", gap: 18, justifyContent: "center" }}>
         <div style={{ textAlign: "center" }}>
           <FrontBody roles={roles} />
-          <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Front</figcaption>
+          <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{t("library.front")}</figcaption>
         </div>
         <div style={{ textAlign: "center" }}>
           <BackBody roles={roles} />
-          <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Back</figcaption>
+          <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{t("library.back")}</figcaption>
         </div>
       </div>
       <div style={{ display: "flex", gap: 16, justifyContent: "center", marginTop: 8, fontSize: 11, color: "#94a3b8" }}>
         <span>
           <span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 2, background: PRIMARY, marginRight: 5 }} />
-          Primary
+          {t("library.primary")}
         </span>
         <span>
           <span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 2, background: PRIMARY, opacity: SECONDARY_OPACITY, marginRight: 5 }} />
-          Secondary
+          {t("library.secondary")}
         </span>
       </div>
     </figure>

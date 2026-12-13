@@ -6,6 +6,8 @@ import type { Exercise, WorkoutTemplate, TemplateExercise } from "../lib/types";
 import { EmptyState, Modal, SectionHeader, UndoBanner } from "../components/ui";
 import { useUndoDelete } from "../lib/useUndoDelete";
 import { templateSummary } from "../lib/workoutMetrics";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type TemplateWithItems = WorkoutTemplate & { items: (TemplateExercise & { exercise: Exercise | null })[] };
 
@@ -17,6 +19,7 @@ type Props = {
 };
 
 export default function TemplatesView({ templates, exercises, onRefresh, onStartFromTemplate }: Props) {
+  const { t: tr } = useLocale();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<TemplateWithItems | null>(null);
   const [saving, setSaving] = useState(false);
@@ -57,11 +60,11 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
 
   async function saveTemplate() {
     if (!form.name.trim()) {
-      setError("Give the template a name.");
+      setError(tr("templates.nameRequired"));
       return;
     }
     if (picked.length === 0) {
-      setError("Add at least one exercise to the template.");
+      setError(tr("templates.exerciseRequired"));
       return;
     }
     setSaving(true);
@@ -87,7 +90,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
       } else {
         await completeWorkoutTemplate(payload);
       }
-    } catch { setSaving(false); setError('That template could not be saved.'); return; }
+    } catch { setSaving(false); setError(tr("templates.saveError")); return; }
     setSaving(false);
     setEditorOpen(false);
     onRefresh();
@@ -100,7 +103,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
     try {
       await completeWorkoutTemplate({
         template: {
-          name: `${t.name} (copy)`,
+          name: `${t.name}${tr("templates.copySuffix")}`,
           description: t.description,
           workout_type: t.workout_type,
           estimated_minutes: t.estimated_minutes,
@@ -115,7 +118,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
         })),
       });
     } catch {
-      setListError("That template could not be duplicated.");
+      setListError(tr("templates.duplicateError"));
       return;
     }
     onRefresh();
@@ -130,11 +133,11 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
     const { error } = await apiData.from("workout_templates").delete().eq("id", t.id);
     setConfirmDelete(null);
     if (error) {
-      setListError("That template could not be deleted.");
+      setListError(tr("templates.deleteError"));
       return;
     }
     onRefresh();
-    offerUndo(`Deleted ${t.name}`, async () => {
+    offerUndo(tr("templates.deletedUndo", { name: t.name }), async () => {
       try {
         await completeWorkoutTemplate({
           template: {
@@ -154,7 +157,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
         });
         onRefresh();
       } catch {
-        setListError("That template could not be restored.");
+        setListError(tr("templates.restoreError"));
       }
     });
   }
@@ -162,9 +165,9 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
   return (
     <div className="flex-col">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title="Workout templates" subtitle="Reusable plans you can start with one tap" />
+        <SectionHeader title={tr("templates.title")} subtitle={tr("templates.subtitle")} />
         <button className="btn" onClick={openNew}>
-          <Plus size={16} /> New template
+          <Plus size={16} /> {tr("templates.new")}
         </button>
       </div>
 
@@ -175,11 +178,11 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
         <div className="card">
           <EmptyState
             icon={<ClipboardList size={28} color="var(--text-faint)" />}
-            title="No templates yet"
-            message="Build a template once, then start it whenever you train."
+            title={tr("templates.emptyTitle")}
+            message={tr("templates.emptyMsg")}
             action={
               <button className="btn btn-sm" onClick={openNew}>
-                <Plus size={14} /> Create a template
+                <Plus size={14} /> {tr("templates.create")}
               </button>
             }
           />
@@ -206,25 +209,25 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
               <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "14px 0" }}>
                 {(t.items ?? []).slice(0, 4).map((i) => (
                   <div key={i.id} className="template-row">
-                    <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>{i.exercise?.name ?? "Unknown exercise"}</span>
+                    <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>{i.exercise?.name ?? tr("templates.unknownExercise")}</span>
                     <span className="stat-meta">{i.target_sets} × {i.target_reps}</span>
                   </div>
                 ))}
-                {(t.items ?? []).length > 4 && <span className="stat-meta">+ {(t.items ?? []).length - 4} more exercises</span>}
+                {(t.items ?? []).length > 4 && <span className="stat-meta">{tr("templates.moreExercises", { count: (t.items ?? []).length - 4 })}</span>}
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button className="btn btn-sm" onClick={() => onStartFromTemplate(t)}>
-                  <Play size={14} /> Start workout
+                  <Play size={14} /> {tr("templates.startWorkout")}
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => openEdit(t)}>Edit</button>
-                <button className="btn btn-secondary btn-sm" onClick={() => duplicate(t)} aria-label="Duplicate template">
+                <button className="btn btn-secondary btn-sm" onClick={() => openEdit(t)}>{tr("templates.edit")}</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => duplicate(t)} aria-label={tr("templates.duplicateAria")}>
                   <Copy size={14} />
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => toggleFavorite(t)} aria-label="Favorite template">
+                <button className="btn btn-secondary btn-sm" onClick={() => toggleFavorite(t)} aria-label={tr("templates.favoriteAria")}>
                   <Star size={14} color={t.is_favorite ? "var(--amber)" : "var(--text-faint)"} />
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(t)} aria-label="Delete template">
+                <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(t)} aria-label={tr("templates.deleteAria")}>
                   <Trash2 size={14} color="var(--danger)" />
                 </button>
               </div>
@@ -234,36 +237,40 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
       )}
 
       {editorOpen && (
-        <Modal title={editing ? "Edit template" : "New template"} onClose={() => setEditorOpen(false)}>
+        <Modal title={editing ? tr("templates.editTitle") : tr("templates.new")} onClose={() => setEditorOpen(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
             <div className="form-group">
-              <label className="form-label">Template name</label>
-              <input className="form-input" placeholder="e.g. Push Day" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <label className="form-label">{tr("templates.nameLabel")}</label>
+              <input className="form-input" placeholder={tr("templates.namePlaceholder")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Type</label>
+                <label className="form-label">{tr("templates.typeLabel")}</label>
                 <select className="form-select" value={form.workout_type} onChange={(e) => setForm({ ...form, workout_type: e.target.value })}>
-                  {WORKOUT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {WORKOUT_TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {tr(({ Strength: "workouts.typeStrength", Cardio: "workouts.typeCardio", HIIT: "workouts.typeHIIT", Yoga: "workouts.typeYoga", Mobility: "workouts.typeMobility", Cycling: "workouts.typeCycling", Running: "workouts.typeRunning", Swimming: "workouts.typeSwimming", Walking: "workouts.typeWalking" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {})}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Estimated minutes</label>
+                <label className="form-label">{tr("templates.estimatedMinutes")}</label>
                 <input className="form-input" type="number" min={5} step={5} value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Description (optional)</label>
-              <input className="form-input" placeholder="What is this session for?" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <label className="form-label">{tr("templates.descriptionLabel")}</label>
+              <input className="form-input" placeholder={tr("templates.descriptionPlaceholder")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
 
             <div>
-              <div className="stat-label" style={{ marginBottom: 8 }}>Exercises</div>
-              {picked.length === 0 && <p style={{ fontSize: 13, color: "var(--text-faint)", margin: "0 0 10px" }}>No exercises added yet.</p>}
+              <div className="stat-label" style={{ marginBottom: 8 }}>{tr("templates.exercisesLabel")}</div>
+              {picked.length === 0 && <p style={{ fontSize: 13, color: "var(--text-faint)", margin: "0 0 10px" }}>{tr("templates.noExercisesYet")}</p>}
               <div className="flex-col" style={{ gap: 8 }}>
                 {picked.map((p, idx) => (
                   <div key={`${p.exercise.id}-${idx}`} className="picked-row">
@@ -273,7 +280,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
                       type="number"
                       min={1}
                       max={10}
-                      aria-label="Target sets"
+                      aria-label={tr("templates.targetSetsAria")}
                       value={p.target_sets}
                       onChange={(e) => {
                         const v = Number(e.target.value);
@@ -283,41 +290,41 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
                     <input
                       className="form-input set-input"
                       style={{ width: 78 }}
-                      aria-label="Target reps"
+                      aria-label={tr("templates.targetRepsAria")}
                       value={p.target_reps}
                       onChange={(e) => {
                         const v = e.target.value;
                         setPicked((prev) => prev.map((x, i) => (i === idx ? { ...x, target_reps: v } : x)));
                       }}
                     />
-                    <button className="icon-btn" onClick={() => setPicked((prev) => prev.filter((_, i) => i !== idx))} aria-label="Remove exercise">
+                    <button className="icon-btn" onClick={() => setPicked((prev) => prev.filter((_, i) => i !== idx))} aria-label={tr("templates.removeExerciseAria")}>
                       <X size={14} color="var(--danger)" />
                     </button>
                   </div>
                 ))}
               </div>
               <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} onClick={() => setPickerOpen(true)}>
-                <Plus size={14} /> Add exercise
+                <Plus size={14} /> {tr("templates.addExercise")}
               </button>
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setEditorOpen(false)}>Cancel</button>
-              <button className="btn" onClick={saveTemplate} disabled={saving}>{saving ? "Saving…" : "Save template"}</button>
+              <button className="btn btn-secondary" onClick={() => setEditorOpen(false)}>{tr("common.cancel")}</button>
+              <button className="btn" onClick={saveTemplate} disabled={saving}>{saving ? tr("common.saving") : tr("templates.save")}</button>
             </div>
 
             {pickerOpen && (
               <div className="picker-overlay">
                 <div className="picker">
                   <div className="picker-head">
-                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Choose an exercise</span>
-                    <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label="Close">
+                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{tr("templates.chooseExercise")}</span>
+                    <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label={tr("templates.close")}>
                       <X size={16} color="var(--text-muted)" />
                     </button>
                   </div>
                   <div style={{ position: "relative", marginBottom: 12 }}>
                     <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
-                    <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search exercises" value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
+                    <input className="form-input" style={{ paddingLeft: 36 }} placeholder={tr("templates.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
                   </div>
                   <div className="picker-list">
                     {filtered.map((e) => (
@@ -343,13 +350,13 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
       )}
 
       {confirmDelete && (
-        <Modal title="Delete template?" onClose={() => setConfirmDelete(null)}>
+        <Modal title={tr("templates.deleteTitle")} onClose={() => setConfirmDelete(null)}>
           <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-            “{confirmDelete.name}” will be removed. Your logged workouts are not affected.
+            {tr("templates.deleteMsg", { name: confirmDelete.name })}
           </p>
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 20 }}>
-            <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>Keep it</button>
-            <button className="btn btn-danger" onClick={() => doDelete(confirmDelete)}>Delete template</button>
+            <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>{tr("common.keepIt")}</button>
+            <button className="btn btn-danger" onClick={() => doDelete(confirmDelete)}>{tr("templates.deleteBtn")}</button>
           </div>
         </Modal>
       )}

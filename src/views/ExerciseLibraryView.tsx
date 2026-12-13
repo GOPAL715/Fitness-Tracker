@@ -6,6 +6,8 @@ import { MuscleMap } from "../components/MuscleMap";
 import { bestOneRepMax, type SessionWithDetail } from "../lib/workoutMetrics";
 import { formatDate } from "../lib/utils";
 import type { PersonalRecord } from "../lib/domain";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type Props = {
   exercises: Exercise[];
@@ -48,6 +50,9 @@ const difficultyTone: Record<string, string> = {
 };
 
 export function ExerciseLibraryView({ exercises, sessions, records, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
+  const { t } = useLocale();
+  const difficultyLabel = (d: string) =>
+    t(({ Beginner: "library.diffBeginner", Intermediate: "library.diffIntermediate", Advanced: "library.diffAdvanced" })[d] as TranslationKey | undefined ?? (d as TranslationKey), {});
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [equipment, setEquipment] = useState("All");
@@ -97,7 +102,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
       await onAddToTemplate(templateId, selected);
       setAddedToTemplate(templateName);
     } catch {
-      setAddTemplateError("That exercise could not be added to the template. Please try again.");
+      setAddTemplateError(t("library.addError"));
     }
   }
   useEffect(() => {
@@ -136,7 +141,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
 
   return (
     <div className="flex-col">
-      <SectionHeader title="Exercise library" subtitle={`${exercises.length} exercises you can add to any workout`} />
+      <SectionHeader title={t("library.title")} subtitle={t("library.subtitle", { count: exercises.length })} />
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div style={{ position: "relative", flex: 1, minWidth: 220 }}>
@@ -144,18 +149,18 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
           <input
             className="form-input"
             style={{ paddingLeft: 36 }}
-            placeholder="Search by name, muscle or equipment"
+            placeholder={t("library.searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search exercises"
+            aria-label={t("library.searchAria")}
           />
         </div>
-        <select className="form-select" style={{ width: "auto" }} value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Filter by muscle group">
-          <option value="All">All muscle groups</option>
+        <select className="form-select" style={{ width: "auto" }} value={group} onChange={(e) => setGroup(e.target.value)} aria-label={t("library.filterMuscle")}>
+          <option value="All">{t("library.allMuscles")}</option>
           {MUSCLE_GROUPS.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
-        <select className="form-select" style={{ width: "auto" }} value={equipment} onChange={(e) => setEquipment(e.target.value)} aria-label="Filter by equipment">
-          <option value="All">All equipment</option>
+        <select className="form-select" style={{ width: "auto" }} value={equipment} onChange={(e) => setEquipment(e.target.value)} aria-label={t("library.filterEquipment")}>
+          <option value="All">{t("library.allEquipment")}</option>
           {equipmentOptions.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
       </div>
@@ -164,8 +169,8 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
         <div className="card">
           <EmptyState
             icon={<Search size={28} color="var(--text-faint)" />}
-            title="No exercises match"
-            message="Try a different search term or clear the filters."
+            title={t("library.noMatchTitle")}
+            message={t("library.noMatchMsg")}
           />
         </div>
       ) : (
@@ -199,8 +204,8 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                   <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "8px 0 10px", lineHeight: 1.5 }}>{e.description}</p>
                   <div className="workout-meta">
                     <span>{e.equipment}</span>
-                    <span style={{ color: difficultyTone[e.difficulty] ?? "var(--text-muted)", fontWeight: 600 }}>{e.difficulty}</span>
-                    {e.is_compound && <span>Compound</span>}
+                    <span style={{ color: difficultyTone[e.difficulty] ?? "var(--text-muted)", fontWeight: 600 }}>{difficultyLabel(e.difficulty)}</span>
+                    {e.is_compound && <span>{t("library.compound")}</span>}
                   </div>
                 </button>
               ))}
@@ -215,13 +220,13 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
             <div className="workout-meta">
               <span className="badge badge-moderate">{selected.muscle_group}</span>
               <span>{selected.equipment}</span>
-              <span style={{ color: difficultyTone[selected.difficulty] ?? "var(--text-muted)", fontWeight: 600 }}>{selected.difficulty}</span>
-              {selected.is_compound && <span className="badge badge-done">Compound</span>}
+              <span style={{ color: difficultyTone[selected.difficulty] ?? "var(--text-muted)", fontWeight: 600 }}>{difficultyLabel(selected.difficulty)}</span>
+              {selected.is_compound && <span className="badge badge-done">{t("library.compound")}</span>}
             </div>
 
             {selected.video_url && (
               <div>
-                <div className="stat-label" style={{ marginBottom: 6 }}>Demo</div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>{t("library.demo")}</div>
                 {/.(mp4|webm|mov)(\?|$)/i.test(selected.video_url) ? (
                   <>
                     {/* Catalogued demos are looping animations: autoplay muted (the standard
@@ -246,7 +251,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                         aria-pressed={playRate === 0.5}
                         onClick={() => setPlayRate(0.5)}
                       >
-                        Slow motion
+                        {t("library.slowMotion")}
                       </button>
                       <button
                         type="button"
@@ -254,53 +259,53 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                         aria-pressed={playRate === 1}
                         onClick={() => setPlayRate(1)}
                       >
-                        Normal speed
+                        {t("library.normalSpeed")}
                       </button>
                     </div>
                   </>
                 ) : (
-                  <img loading="lazy" src={selected.video_url} alt={`${selected.name} demo`} style={{ width: "100%", borderRadius: 10 }} />
+                  <img loading="lazy" src={selected.video_url} alt={t("library.demoAlt", { name: selected.name })} style={{ width: "100%", borderRadius: 10 }} />
                 )}
                 {localAnimationStills(selected.video_url) && (
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <figure style={{ flex: 1, margin: 0 }}>
-                      <img loading="lazy" src={localAnimationStills(selected.video_url)!.poster} alt={`${selected.name} start position`} style={{ width: "100%", borderRadius: 8, display: "block" }} />
-                      <figcaption style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>Start position</figcaption>
+                      <img loading="lazy" src={localAnimationStills(selected.video_url)!.poster} alt={t("library.startPositionAlt", { name: selected.name })} style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                      <figcaption style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>{t("library.startPosition")}</figcaption>
                     </figure>
                     <figure style={{ flex: 1, margin: 0 }}>
-                      <img loading="lazy" src={localAnimationStills(selected.video_url)!.end} alt={`${selected.name} end position`} style={{ width: "100%", borderRadius: 8, display: "block" }} />
-                      <figcaption style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>End position</figcaption>
+                      <img loading="lazy" src={localAnimationStills(selected.video_url)!.end} alt={t("library.endPositionAlt", { name: selected.name })} style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                      <figcaption style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>{t("library.endPosition")}</figcaption>
                     </figure>
                   </div>
                 )}
                 <p style={{ fontSize: 11, color: "var(--text-faint)", margin: "6px 0 0", lineHeight: 1.5 }}>
-                  Filmed demos via Wikimedia Commons contributors (CC BY / CC BY-SA); animated demos built from Free Exercise DB photos (public domain); Burpee animation from Taco fleur's Wikimedia Commons sequence (CC BY-SA 4.0).
+                  {t("library.mediaCredit")}
                 </p>
               </div>
             )}
 
             <div>
-              <div className="stat-label" style={{ marginBottom: 6 }}>Muscle map</div>
+              <div className="stat-label" style={{ marginBottom: 6 }}>{t("library.muscleMap")}</div>
               <MuscleMap exercise={selected} />
             </div>
 
             {(history || records?.some((r) => r.exercise === selected.name)) && (
               <div>
-                <div className="stat-label" style={{ marginBottom: 6 }}>Your history</div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>{t("library.yourHistory")}</div>
                 {history && history.count === 0 && !records?.some((r) => r.exercise === selected.name) ? (
                   <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
-                    Not logged yet — use “Log this exercise” to record your first session.
+                    {t("library.notLoggedYet")}
                   </p>
                 ) : history && history.count > 0 ? (
                   <div className="workout-meta">
-                    <span>{history.count} session{history.count === 1 ? "" : "s"} logged</span>
-                    {history.lastDate && <span>Last performed {formatDate(history.lastDate)}</span>}
-                    {history.bestOrm !== null && <span>Best est. 1RM {history.bestOrm} lb</span>}
+                    <span>{t(history.count === 1 ? "library.sessionsLoggedOne" : "library.sessionsLogged", { count: history.count })}</span>
+                    {history.lastDate && <span>{t("library.lastPerformed", { date: formatDate(history.lastDate) })}</span>}
+                    {history.bestOrm !== null && <span>{t("library.bestEst1rm", { value: history.bestOrm })}</span>}
                   </div>
                 ) : null}
                 {records?.filter((r) => r.exercise === selected.name).map((pr) => (
                   <p key={pr.id} style={{ fontSize: 13, color: "var(--text-secondary)", margin: "8px 0 0", lineHeight: 1.6 }}>
-                    Personal record: <strong style={{ color: "var(--text-primary)" }}>{pr.record_value} {pr.unit}</strong>
+                    {t("library.personalRecord")} <strong style={{ color: "var(--text-primary)" }}>{pr.record_value} {pr.unit}</strong>
                     {pr.achieved_date ? ` · ${formatDate(pr.achieved_date)}` : ""}
                   </p>
                 ))}
@@ -308,15 +313,15 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
             )}
 
             <div>
-              <div className="stat-label" style={{ marginBottom: 6 }}>How to perform it</div>
+              <div className="stat-label" style={{ marginBottom: 6 }}>{t("library.howTo")}</div>
               <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, margin: 0 }}>
-                {selected.instructions || "No instructions recorded for this exercise yet."}
+                {selected.instructions || t("library.noInstructions")}
               </p>
             </div>
 
             {selected.secondary_muscles.length > 0 && (
               <div>
-                <div className="stat-label" style={{ marginBottom: 6 }}>Also works</div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>{t("library.alsoWorks")}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {selected.secondary_muscles.map((m) => <span key={m} className="badge badge-pending">{m}</span>)}
                 </div>
@@ -332,10 +337,10 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
 
             {onAddToTemplate && templates && templates.length > 0 && (
               <div>
-                <div className="stat-label" style={{ marginBottom: 6 }}>Add to template</div>
+                <div className="stat-label" style={{ marginBottom: 6 }}>{t("library.addToTemplate")}</div>
                 {addTemplateError && <div className="form-error" role="alert"><span>{addTemplateError}</span></div>}
                 {addedToTemplate ? (
-                  <p style={{ fontSize: 13, color: "var(--success)", margin: 0 }}>Added to {addedToTemplate}.</p>
+                  <p style={{ fontSize: 13, color: "var(--success)", margin: 0 }}>{t("library.addedTo", { name: addedToTemplate })}</p>
                 ) : addingToTemplate ? (
                   <div className="flex-col" style={{ gap: 8 }}>
                     {templates.map((t) => (
@@ -346,20 +351,20 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                   </div>
                 ) : (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAddingToTemplate(true)}>
-                    Choose a template
+                    {t("library.chooseTemplate")}
                   </button>
                 )}
               </div>
             )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <button className="btn btn-secondary" onClick={() => setSelected(null)}>Close</button>
+              <button className="btn btn-secondary" onClick={() => setSelected(null)}>{t("library.close")}</button>
               {onAddToPlan && (
                 <button
                   className="btn btn-secondary"
                   onClick={() => { onAddToPlan(selected); setSelected(null); }}
                 >
-                  <Plus size={14} /> Add to weekly plan
+                  <Plus size={14} /> {t("library.addToPlan")}
                 </button>
               )}
               {onLogExercise && (
@@ -367,7 +372,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                   className="btn"
                   onClick={() => { onLogExercise(selected); setSelected(null); }}
                 >
-                  <Play size={14} /> Log this exercise
+                  <Play size={14} /> {t("library.logExercise")}
                 </button>
               )}
             </div>

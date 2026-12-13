@@ -6,6 +6,8 @@ import type { Exercise } from "../lib/types";
 import { Modal } from "../components/ui";
 import { estimateOneRepMax } from "../lib/workoutMetrics";
 import { round, todayISO } from "../lib/utils";
+import { useLocale } from "../lib/i18n";
+import type { TranslationKey } from "../lib/locales";
 
 type SetDraft = { key: string; reps: string; weight: string; rpe: string };
 type ExerciseDraft = { key: string; exercise: Exercise; sets: SetDraft[] };
@@ -27,7 +29,8 @@ const nextKey = () => `k${++keyCounter}`;
 const blankSet = (): SetDraft => ({ key: nextKey(), reps: "8", weight: "", rpe: "" });
 
 export default function SessionLogger({ exercises, onClose, onSaved, onQueued, initialTitle = "", initialType = "Strength", initialExercise }: Props) {
-  const [title, setTitle] = useState(initialTitle || (initialExercise ? `${initialExercise.muscle_group} Session` : ""));
+  const { t } = useLocale();
+  const [title, setTitle] = useState(initialTitle || (initialExercise ? t("logger.sessionTitle", { group: initialExercise.muscle_group }) : ""));
   const [workoutType, setWorkoutType] = useState<string>(initialType);
   const [effort, setEffort] = useState("7");
   const [notes, setNotes] = useState("");
@@ -67,7 +70,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
     setDrafts((prev) => [...prev, { key: nextKey(), exercise, sets: [blankSet()] }]);
     setPickerOpen(false);
     setSearch("");
-    if (!title.trim()) setTitle(`${exercise.muscle_group} Session`);
+    if (!title.trim()) setTitle(t("logger.sessionTitle", { group: exercise.muscle_group }));
   }
 
   function updateSet(exKey: string, setKey: string, patch: Partial<SetDraft>) {
@@ -96,18 +99,18 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
 
   async function save() {
     if (!title.trim()) {
-      setError("Give the session a name.");
+      setError(t("logger.nameRequired"));
       return;
     }
     const usable = drafts.filter((d) => d.sets.some((s) => Number(s.reps) > 0 || Number(s.weight) > 0));
     if (usable.length === 0) {
-      setError("Add at least one set with reps or weight.");
+      setError(t("logger.setRequired"));
       return;
     }
     for (const d of usable) {
       for (const s of d.sets) {
         if (Number(s.reps) < 0 || Number(s.weight) < 0 || Number(s.rpe) < 0) {
-          setError("Sets cannot contain negative values.");
+          setError(t("logger.negativeError"));
           return;
         }
       }
@@ -125,7 +128,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
       else onSaved();
     } catch {
       setSaving(false);
-      setError("That session could not be saved. Please try again.");
+      setError(t("logger.saveError"));
       return;
     }
 
@@ -133,19 +136,23 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
     onClose();
   }
   return (
-    <Modal title="Log a workout" onClose={onClose}>
+    <Modal title={t("logger.title")} onClose={onClose}>
       <div className="flex-col" style={{ gap: 16 }}>
         {error && <div className="form-error" role="alert"><span>{error}</span></div>}
 
         <div className="form-row">
           <div className="form-group">
-            <label className="form-label">Session name</label>
-            <input className="form-input" placeholder="e.g. Push Day" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <label className="form-label">{t("logger.sessionName")}</label>
+            <input className="form-input" placeholder={t("logger.sessionNamePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="form-label">Type</label>
+            <label className="form-label">{t("logger.type")}</label>
             <select className="form-select" value={workoutType} onChange={(e) => setWorkoutType(e.target.value)}>
-              {WORKOUT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              {WORKOUT_TYPES.map((value) => (
+                <option key={value} value={value}>
+                  {t(({ Strength: "workouts.typeStrength", Cardio: "workouts.typeCardio", HIIT: "workouts.typeHIIT", Yoga: "workouts.typeYoga", Mobility: "workouts.typeMobility", Cycling: "workouts.typeCycling", Running: "workouts.typeRunning", Swimming: "workouts.typeSwimming", Walking: "workouts.typeWalking" })[value] as TranslationKey | undefined ?? (value as TranslationKey), {})}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -153,7 +160,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
         {drafts.length === 0 && (
           <div className="set-empty">
             <Dumbbell size={22} color="var(--text-faint)" />
-            <span>No exercises yet. Add one to start logging sets.</span>
+            <span>{t("logger.noExercises")}</span>
           </div>
         )}
 
@@ -164,13 +171,13 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
                 <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{d.exercise.name}</span>
                 <span className="badge badge-pending" style={{ marginLeft: 8 }}>{d.exercise.muscle_group}</span>
               </div>
-              <button className="icon-btn" onClick={() => removeExercise(d.key)} aria-label={`Remove ${d.exercise.name}`}>
+              <button className="icon-btn" onClick={() => removeExercise(d.key)} aria-label={t("logger.removeExercise", { name: d.exercise.name })}>
                 <Trash2 size={15} color="var(--danger)" />
               </button>
             </div>
 
             <div className="set-grid-head">
-              <span>Set</span><span>Reps</span><span>Weight</span><span>RPE</span><span />
+              <span>{t("logger.setCol")}</span><span>{t("logger.repsCol")}</span><span>{t("logger.weightCol")}</span><span>{t("logger.rpeCol")}</span><span />
             </div>
 
             {d.sets.map((s, idx) => {
@@ -178,12 +185,12 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
               return (
                 <div key={s.key} className="set-grid-row">
                   <span className="set-index">{idx + 1}</span>
-                  <input className="form-input set-input" type="number" min={0} inputMode="numeric" aria-label="Reps" value={s.reps} onChange={(e) => updateSet(d.key, s.key, { reps: e.target.value })} />
-                  <input className="form-input set-input" type="number" min={0} step="0.5" inputMode="decimal" aria-label="Weight" placeholder="lb" value={s.weight} onChange={(e) => updateSet(d.key, s.key, { weight: e.target.value })} />
-                  <input className="form-input set-input" type="number" min={0} max={10} step="0.5" aria-label="Effort" placeholder="1-10" value={s.rpe} onChange={(e) => updateSet(d.key, s.key, { rpe: e.target.value })} />
+                  <input className="form-input set-input" type="number" min={0} inputMode="numeric" aria-label={t("logger.repsAria")} value={s.reps} onChange={(e) => updateSet(d.key, s.key, { reps: e.target.value })} />
+                  <input className="form-input set-input" type="number" min={0} step="0.5" inputMode="decimal" aria-label={t("logger.weightAria")} placeholder="lb" value={s.weight} onChange={(e) => updateSet(d.key, s.key, { weight: e.target.value })} />
+                  <input className="form-input set-input" type="number" min={0} max={10} step="0.5" aria-label={t("logger.effortAria")} placeholder="1-10" value={s.rpe} onChange={(e) => updateSet(d.key, s.key, { rpe: e.target.value })} />
                   <div className="set-row-actions">
-                    {orm !== null && <span className="set-orm" title="Estimated one rep max">≈{orm}</span>}
-                    <button className="icon-btn" onClick={() => removeSet(d.key, s.key)} aria-label="Remove set">
+                    {orm !== null && <span className="set-orm" title={t("logger.estimatedOrm")}>≈{orm}</span>}
+                    <button className="icon-btn" onClick={() => removeSet(d.key, s.key)} aria-label={t("logger.removeSet")}>
                       <X size={14} color="var(--text-faint)" />
                     </button>
                   </div>
@@ -192,39 +199,39 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
             })}
 
             <button className="btn btn-secondary btn-sm" onClick={() => addSet(d.key)}>
-              <Plus size={14} /> Add set
+              <Plus size={14} /> {t("logger.addSet")}
             </button>
           </div>
         ))}
 
         <button className="btn btn-secondary" onClick={() => setPickerOpen(true)}>
-          <Plus size={16} /> Add exercise
+          <Plus size={16} /> {t("logger.addExercise")}
         </button>
 
         {totals.sets > 0 && (
           <div className="set-totals">
-            <div><span className="stat-meta">Sets</span><strong>{totals.sets}</strong></div>
-            <div><span className="stat-meta">Reps</span><strong>{totals.reps}</strong></div>
-            <div><span className="stat-meta">Volume</span><strong>{totals.volume} lb</strong></div>
-            <div><span className="stat-meta">Best est. 1RM</span><strong>{totals.bestOrm || "—"}</strong></div>
+            <div><span className="stat-meta">{t("logger.setsLabel")}</span><strong>{totals.sets}</strong></div>
+            <div><span className="stat-meta">{t("logger.repsLabel")}</span><strong>{totals.reps}</strong></div>
+            <div><span className="stat-meta">{t("logger.volumeLabel")}</span><strong>{t("logger.volumeUnit", { volume: totals.volume })}</strong></div>
+            <div><span className="stat-meta">{t("logger.bestOrm")}</span><strong>{totals.bestOrm || "—"}</strong></div>
           </div>
         )}
 
         <div className="form-row">
           <div className="form-group">
-            <label className="form-label">Overall effort (RPE 1 to 10)</label>
+            <label className="form-label">{t("logger.overallEffort")}</label>
             <input className="form-input" type="number" min={1} max={10} value={effort} onChange={(e) => setEffort(e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="form-label">Notes (optional)</label>
-            <input className="form-input" placeholder="How did it feel?" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <label className="form-label">{t("logger.notes")}</label>
+            <input className="form-input" placeholder={t("logger.notesPlaceholder")} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-          <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button>
           <button className="btn" onClick={save} disabled={saving}>
-            <Save size={16} /> {saving ? "Saving…" : "Save session"}
+            <Save size={16} /> {saving ? t("common.saving") : t("logger.saveSession")}
           </button>
         </div>
 
@@ -232,18 +239,18 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
           <div className="picker-overlay">
             <div className="picker">
               <div className="picker-head">
-                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Choose an exercise</span>
-                <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label="Close">
+                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{t("logger.chooseExercise")}</span>
+                <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label={t("logger.close")}>
                   <X size={16} color="var(--text-muted)" />
                 </button>
               </div>
               <div style={{ position: "relative", marginBottom: 12 }}>
                 <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
-                <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search exercises" value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
+                <input className="form-input" style={{ paddingLeft: 36 }} placeholder={t("logger.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
               </div>
               <div className="picker-list">
                 {filtered.length === 0 ? (
-                  <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No exercises found.</p>
+                  <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>{t("logger.noExercisesFound")}</p>
                 ) : (
                   filtered.map((e) => (
                     <button key={e.id} className="picker-item" onClick={() => addExercise(e)}>

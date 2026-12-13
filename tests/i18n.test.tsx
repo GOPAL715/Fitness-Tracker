@@ -5,6 +5,7 @@ import { LocaleProvider, useLocale } from "../src/lib/i18n";
 import HabitsView from "../src/views/HabitsView";
 import TodayView from "../src/views/TodayView";
 import ProgressView from "../src/views/ProgressView";
+import WorkoutsView from "../src/views/WorkoutsView";
 import CoachView from "../src/views/CoachView";
 import CalendarView from "../src/views/CalendarView";
 import { vi } from "vitest";
@@ -158,6 +159,24 @@ describe("LocaleProvider", () => {
     expect(await screen.findByRole("heading", { name: "प्रगति" })).toBeTruthy();
     expect(screen.getByText(/आज की तत्परता/)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /माप जोड़ें/ }).length).toBeGreaterThan(0);
+  });
+
+  it("localizes WorkoutsView (3d) in Hindi", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <WorkoutsView
+          workouts={[]}
+          plan={[]}
+          sessions={[]}
+          templates={[]}
+          exercises={[]}
+          onRefresh={() => undefined}
+        />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "कसरत" })).toBeTruthy();
+    expect(screen.getAllByText(/साप्ताहिक योजना/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/अभी कोई योजना नहीं/)).toBeTruthy();
   });
 
   it("localizes HabitsView (3b) in Hindi", async () => {
