@@ -139,3 +139,41 @@ export const postChallengeComment = (challengeId: string, body: string) =>
 
 export const deleteChallengeComment = (challengeId: string, commentId: string) =>
   apiClient(`/challenges/${challengeId}/comments/${commentId}`, { method: "DELETE" });
+
+export type FriendActivity = {
+  session_id: string;
+  owner_id: string;
+  display_name?: string | null;
+  email?: string | null;
+  title: string;
+  workout_type?: string | null;
+  duration_minutes?: number | null;
+  activity_date: string;
+  comment_count: number;
+};
+
+export type ActivityComment = {
+  id: string;
+  session_id: string;
+  author_id: string;
+  display_name?: string | null;
+  email?: string | null;
+  body: string;
+  created_at: string;
+  mine: boolean;
+};
+
+export const getFriendsActivity = () =>
+  apiClient<FriendActivity[]>("/friends/activity");
+
+export const listActivityComments = (sessionId: string) =>
+  apiClient<ActivityComment[]>(`/friends/activity/${sessionId}/comments`);
+
+export const postActivityComment = (sessionId: string, body: string) =>
+  apiClient<ActivityComment>(`/friends/activity/${sessionId}/comments`, {
+    method: "POST",
+    ...json({ body }),
+  });
+
+export const deleteActivityComment = (sessionId: string, commentId: string) =>
+  apiClient(`/friends/activity/${sessionId}/comments/${commentId}`, { method: "DELETE" });

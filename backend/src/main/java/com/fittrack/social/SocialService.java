@@ -32,6 +32,11 @@ import java.util.UUID;
  * <p>Challenge comments (V26) follow the same rule: only participants may read or
  * post, and a comment may be deleted by its author only — anyone else gets the same
  * 404 as a missing comment, so comment existence is never leaked.
+ *
+ * <p>Friends' activity comments (V27) apply the identical rule one level out: a
+ * completed workout is commentable by its owner and their accepted friends, and the
+ * feed lists only friends' sessions — never a stranger's, never in a way that
+ * reveals who trains when to accounts outside the friendship.
  */
 @Service
 public class SocialService {
@@ -418,12 +423,12 @@ public class SocialService {
         }
     }
 
-    private Map<String, Object> commentView(Map<String, Object> row, UUID viewer) {
+    private Map<String, Object> commentView(Map<String, Object> row, UUID viewer, String scopeKey) {
         UUID authorId = uuidOf(row.get("author_id"));
         Map<String, Object> profile = profileOf(authorId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", row.get("id"));
-        out.put("challenge_id", row.get("challenge_id"));
+        out.put(scopeKey, row.get(scopeKey));
         out.put("author_id", authorId);
         out.put("display_name", profile == null ? null : profile.get("display_name"));
         out.put("email", profile == null ? null : profile.get("email"));
@@ -438,24 +443,21 @@ public class SocialService {
         return jdbc.queryForList(
                 "select * from challenge_comments where challenge_id=CAST(? AS uuid)"
                         + " order by created_at asc, id asc", challengeId)
-                .stream().map(row -> commentView(row, viewer)).toList();
+                .stream().map(row -> commentView(row, viewer, "challenge_id")).toList();
     }
 
     @Transactional
     public Map<String, Object> addComment(UUID challengeId, UUID author, String body) {
         requireParticipant(challengeId, author);
-        String trimmed = body == null ? "" : body.trim();
-        if (trimmed.isEmpty() || trimmed.length() > 1000) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A comment must be between 1 and 1000 characters");
-        }
+        checkCommentBody(body);
+        String trimmed = body.trim();
         UUID id = UUID.randomUUID();
         jdbc.update("insert into challenge_comments(id,challenge_id,author_id,body)"
                         + " values (CAST(? AS uuid),CAST(? AS uuid),CAST(? AS uuid),?)",
                 id, challengeId, author, trimmed);
         Map<String, Object> row = jdbc.queryForList(
                 "select * from challenge_comments where id=CAST(? AS uuid)", id).get(0);
-        return commentView(row, author);
+        return commentView(row, author, "challenge_id");
     }
 
     @Transactional
@@ -464,6 +466,95 @@ public class SocialService {
         int removed = jdbc.update("delete from challenge_comments where id=CAST(? AS uuid)"
                         + " and challenge_id=CAST(? AS uuid) and author_id=CAST(? AS uuid)",
                 commentId, challengeId, user);
+        if (removed == 0) throw new NoSuchElementException("Comment not found");
+        return Map.of("deleted", true);
+    }
+
+    // ------------------------------------------------------- friends' activity + comments
+
+    /**
+     * Recent completed workouts of the viewer's accepted friends, newest first
+     * (20 is enough for a feed; older activity stays on each owner's History).
+     * Legacy sessions may have a NULL session_date; their creation date stands in.
+     */
+    public List<Map<String, Object>> friendsActivity(UUID viewer) {
+        return jdbc.queryForList(
+                "select s.id as session_id, s.user_id as owner_id, s.title, s.workout_type,"
+                        + " s.duration_minutes,"
+                        + " coalesce(s.session_date, cast(s.created_at as date)) as activity_date,"
+                        + " (select count(*) from activity_comments c where c.session_id=s.id) as comment_count"
+                        + " from workout_sessions s where s.completed"
+                        + " and exists (select 1 from friendships f where f.status='accepted'"
+                        + " and ((f.requester_id=CAST(? AS uuid) and f.addressee_id=s.user_id)"
+                        + " or (f.addressee_id=CAST(? AS uuid) and f.requester_id=s.user_id)))"
+                        + " order by coalesce(s.session_date, cast(s.created_at as date)) desc, s.created_at desc"
+                        + " limit 20", viewer, viewer)
+                .stream().map(row -> {
+                    UUID ownerId = uuidOf(row.get("owner_id"));
+                    Map<String, Object> profile = profileOf(ownerId);
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("session_id", row.get("session_id"));
+                    out.put("owner_id", ownerId);
+                    out.put("display_name", profile == null ? null : profile.get("display_name"));
+                    out.put("email", profile == null ? null : profile.get("email"));
+                    String title = row.get("title") == null ? null : String.valueOf(row.get("title"));
+                    out.put("title", title == null || title.isBlank()
+                            ? (row.get("workout_type") == null ? "Workout" : String.valueOf(row.get("workout_type")))
+                            : title);
+                    out.put("workout_type", row.get("workout_type"));
+                    out.put("duration_minutes", row.get("duration_minutes"));
+                    out.put("activity_date", String.valueOf(row.get("activity_date")));
+                    out.put("comment_count", row.get("comment_count"));
+                    return out;
+                }).toList();
+    }
+
+    /** Access gate for one activity item: the owner, or an accepted friend of the owner. */
+    private void requireActivityAccess(UUID sessionId, UUID viewer) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select user_id from workout_sessions where id=CAST(? AS uuid)", sessionId);
+        if (rows.isEmpty()) throw new NoSuchElementException("Activity not found");
+        UUID ownerId = uuidOf(rows.get(0).get("user_id"));
+        if (!viewer.equals(ownerId) && !areFriends(viewer, ownerId)) {
+            throw new NoSuchElementException("Activity not found");
+        }
+    }
+
+    private void checkCommentBody(String body) {
+        String trimmed = body == null ? "" : body.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A comment must be between 1 and 1000 characters");
+        }
+    }
+
+    public List<Map<String, Object>> listActivityComments(UUID sessionId, UUID viewer) {
+        requireActivityAccess(sessionId, viewer);
+        return jdbc.queryForList(
+                "select * from activity_comments where session_id=CAST(? AS uuid)"
+                        + " order by created_at asc, id asc", sessionId)
+                .stream().map(row -> commentView(row, viewer, "session_id")).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> addActivityComment(UUID sessionId, UUID author, String body) {
+        requireActivityAccess(sessionId, author);
+        checkCommentBody(body);
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into activity_comments(id,session_id,author_id,body)"
+                        + " values (CAST(? AS uuid),CAST(? AS uuid),CAST(? AS uuid),?)",
+                id, sessionId, author, body.trim());
+        Map<String, Object> row = jdbc.queryForList(
+                "select * from activity_comments where id=CAST(? AS uuid)", id).get(0);
+        return commentView(row, author, "session_id");
+    }
+
+    @Transactional
+    public Map<String, Object> deleteActivityComment(UUID sessionId, UUID user, UUID commentId) {
+        requireActivityAccess(sessionId, user);
+        int removed = jdbc.update("delete from activity_comments where id=CAST(? AS uuid)"
+                        + " and session_id=CAST(? AS uuid) and author_id=CAST(? AS uuid)",
+                commentId, sessionId, user);
         if (removed == 0) throw new NoSuchElementException("Comment not found");
         return Map.of("deleted", true);
     }

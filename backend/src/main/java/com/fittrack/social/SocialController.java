@@ -171,6 +171,33 @@ public class SocialController {
         return service.deleteComment(id, owner(user), commentId);
     }
 
+    // ------------------------------------------------------- friends' activity + comments
+
+    @GetMapping("/friends/activity")
+    public List<Map<String, Object>> friendsActivity(@AuthenticationPrincipal String user) {
+        return service.friendsActivity(owner(user));
+    }
+
+    @GetMapping("/friends/activity/{sessionId}/comments")
+    public List<Map<String, Object>> activityComments(@PathVariable UUID sessionId,
+                                                      @AuthenticationPrincipal String user) {
+        return service.listActivityComments(sessionId, owner(user));
+    }
+
+    @PostMapping("/friends/activity/{sessionId}/comments")
+    public Map<String, Object> addActivityComment(@PathVariable UUID sessionId,
+                                                  @Valid @RequestBody CommentBody body,
+                                                  @AuthenticationPrincipal String user) {
+        return service.addActivityComment(sessionId, owner(user), body.body());
+    }
+
+    @DeleteMapping("/friends/activity/{sessionId}/comments/{commentId}")
+    public Map<String, Object> deleteActivityComment(@PathVariable UUID sessionId,
+                                                     @PathVariable UUID commentId,
+                                                     @AuthenticationPrincipal String user) {
+        return service.deleteActivityComment(sessionId, owner(user), commentId);
+    }
+
     @PostMapping("/challenges/invites/{id}/decline")
     public Map<String, Object> declineInvite(@PathVariable UUID id, @AuthenticationPrincipal String user) {
         return service.respondInvite(owner(user), id, false);

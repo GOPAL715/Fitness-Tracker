@@ -262,6 +262,63 @@ class SocialAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("friends' activity feed and comments: friends+owner only, author deletes, unfriending revokes")
+    void friendsActivityComments() throws Exception {
+        Session a = registerWithEmail("activity-a@example.test");
+        Session b = registerWithEmail("activity-b@example.test");
+        Session c = registerWithEmail("activity-c@example.test");
+        befriend(a, b);
+        seedSession(b, "2026-12-05", 40);
+        String sessionId = jdbc.queryForObject(
+                "select id::text from workout_sessions where user_id=CAST(? AS uuid)",
+                String.class, java.util.UUID.fromString(b.id()));
+
+        // The feed shows B's completed workout to A (a friend), with a zero comment count.
+        JsonNode feed = json(getAs(a, "/api/v1/friends/activity"));
+        assertThat(feed.size()).isEqualTo(1);
+        assertThat(feed.get(0).path("session_id").asText()).isEqualTo(sessionId);
+        assertThat(feed.get(0).path("owner_id").asText()).isEqualTo(b.id());
+        assertThat(feed.get(0).path("comment_count").asInt()).isZero();
+        // C has no friends: empty feed, and B's activity is a plain 404 to them.
+        assertThat(json(getAs(c, "/api/v1/friends/activity"))).isEmpty();
+        assertStatus(getAs(c, "/api/v1/friends/activity/" + sessionId + "/comments"), 404);
+        assertThat(postAs(c, "/api/v1/friends/activity/" + sessionId + "/comments",
+                "{\"body\":\"sneaky\"}").getResponse().getStatus()).isEqualTo(404);
+
+        // Blank bodies are rejected for friends too.
+        assertThat(postAs(a, "/api/v1/friends/activity/" + sessionId + "/comments",
+                "{\"body\":\"  \"}").getResponse().getStatus()).isEqualTo(400);
+
+        // A (friend) posts; the owner B posts back. Both list in order with mine flags.
+        JsonNode first = json(postAs(a, "/api/v1/friends/activity/" + sessionId + "/comments",
+                "{\"body\":\"  Beast mode  \"}"));
+        assertThat(first.path("body").asText()).isEqualTo("Beast mode");
+        assertThat(first.path("mine").asBoolean()).isTrue();
+        String firstId = first.path("id").asText();
+        assertStatus(postAs(b, "/api/v1/friends/activity/" + sessionId + "/comments",
+                "{\"body\":\"Thanks!\"}"), 200);
+        JsonNode listForB = json(getAs(b, "/api/v1/friends/activity/" + sessionId + "/comments"));
+        assertThat(listForB.size()).isEqualTo(2);
+        assertThat(listForB.get(0).path("mine").asBoolean()).isFalse();
+        assertThat(listForB.get(1).path("mine").asBoolean()).isTrue();
+        assertThat(json(getAs(a, "/api/v1/friends/activity")).get(0).path("comment_count").asInt())
+                .isEqualTo(2);
+
+        // Only the author deletes: the owner cannot delete a friend's comment either.
+        assertThat(mvc.perform(delete("/api/v1/friends/activity/" + sessionId + "/comments/" + firstId)
+                .header("Authorization", "Bearer " + b.access())).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
+        assertStatus(mvc.perform(delete("/api/v1/friends/activity/" + sessionId + "/comments/" + firstId)
+                .header("Authorization", "Bearer " + a.access())).andReturn(), 200);
+
+        // Unfriending revokes feed and comment access immediately.
+        assertStatus(mvc.perform(delete("/api/v1/friends/" + b.id())
+                .header("Authorization", "Bearer " + a.access())).andReturn(), 200);
+        assertThat(json(getAs(a, "/api/v1/friends/activity"))).isEmpty();
+        assertStatus(getAs(a, "/api/v1/friends/activity/" + sessionId + "/comments"), 404);
+    }
+
+    @Test
     @DisplayName("challenge validation rejects bad metrics, non-positive targets, and inverted windows")
     void challengeValidation() throws Exception {
         Session a = registerWithEmail("challenge-valid@example.test");

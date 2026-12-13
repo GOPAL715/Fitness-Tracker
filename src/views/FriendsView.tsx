@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { Search, UserPlus, UserMinus, Check, X } from "lucide-react";
+import { Search, UserPlus, UserMinus, Check, X, MessageCircle, Trash2 } from "lucide-react";
 import { EmptyState, SectionHeader } from "../components/ui";
 import {
-  acceptFriendRequest, declineFriendRequest, getFriendsOverview, removeFriend,
+  acceptFriendRequest, declineFriendRequest, deleteActivityComment, getFriendsActivity,
+  getFriendsOverview, listActivityComments, postActivityComment, removeFriend,
   searchFriends, sendFriendRequest,
-  type FriendRef, type FriendRequestRef, type FriendSearchResult, type FriendsOverview,
+  type ActivityComment, type FriendActivity, type FriendRef, type FriendRequestRef,
+  type FriendSearchResult, type FriendsOverview,
 } from "../lib/api/socialApi";
 import { ApiError } from "../lib/api/apiClient";
+import { formatDate, relativeTime } from "../lib/utils";
 
 function displayOf(person: FriendRef): string {
   return person.display_name?.trim() || person.email || "FitTrack user";
+}
+
+function activityAuthorOf(a: FriendActivity): string {
+  return a.display_name?.trim() || a.email || "FitTrack user";
 }
 
 function failureMessage(e: unknown, fallback: string): string {
@@ -24,6 +31,14 @@ export default function FriendsView() {
   const [email, setEmail] = useState("");
   const [results, setResults] = useState<FriendSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [activity, setActivity] = useState<FriendActivity[]>([]);
+  const [activityError, setActivityError] = useState<string | null>(null);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
+  const [commentsBySession, setCommentsBySession] = useState<Record<string, ActivityComment[]>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [commentErrors, setCommentErrors] = useState<Record<string, string>>({});
+  const [postingSessionId, setPostingSessionId] = useState<string | null>(null);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,9 +50,86 @@ export default function FriendsView() {
     } finally {
       setLoading(false);
     }
+    // The activity feed is secondary: its failure must not blank the friends list.
+    try {
+      setActivity(await getFriendsActivity());
+      setActivityError(null);
+    } catch {
+      setActivity([]);
+      setActivityError("Friends' activity could not be loaded.");
+    }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function toggleComments(item: FriendActivity) {
+    const sessionId = item.session_id;
+    if (expandedSessionId === sessionId) {
+      setExpandedSessionId(null);
+      return;
+    }
+    setExpandedSessionId(sessionId);
+    setCommentErrors((prev) => ({ ...prev, [sessionId]: "" }));
+    try {
+      const list = await listActivityComments(sessionId);
+      setCommentsBySession((prev) => ({ ...prev, [sessionId]: list }));
+    } catch (e) {
+      setCommentsBySession((prev) => ({ ...prev, [sessionId]: [] }));
+      setCommentErrors((prev) => ({
+        ...prev,
+        [sessionId]: failureMessage(e, "Comments could not be loaded."),
+      }));
+    }
+  }
+
+  async function submitActivityComment(item: FriendActivity) {
+    const sessionId = item.session_id;
+    const body = (commentDrafts[sessionId] ?? "").trim();
+    if (!body) return;
+    setPostingSessionId(sessionId);
+    setCommentErrors((prev) => ({ ...prev, [sessionId]: "" }));
+    try {
+      const created = await postActivityComment(sessionId, body);
+      setCommentsBySession((prev) => ({
+        ...prev,
+        [sessionId]: [...(prev[sessionId] ?? []), created],
+      }));
+      setCommentDrafts((prev) => ({ ...prev, [sessionId]: "" }));
+      setActivity((prev) => prev.map((a) =>
+        a.session_id === sessionId ? { ...a, comment_count: a.comment_count + 1 } : a));
+    } catch (e) {
+      setCommentErrors((prev) => ({
+        ...prev,
+        [sessionId]: failureMessage(e, "That comment could not be posted. Please try again."),
+      }));
+    } finally {
+      setPostingSessionId(null);
+    }
+  }
+
+  async function removeActivityComment(item: FriendActivity, comment: ActivityComment) {
+    const sessionId = item.session_id;
+    setDeletingCommentId(comment.id);
+    setCommentErrors((prev) => ({ ...prev, [sessionId]: "" }));
+    try {
+      await deleteActivityComment(sessionId, comment.id);
+      setCommentsBySession((prev) => ({
+        ...prev,
+        [sessionId]: (prev[sessionId] ?? []).filter((c) => c.id !== comment.id),
+      }));
+      setActivity((prev) => prev.map((a) =>
+        a.session_id === sessionId
+          ? { ...a, comment_count: Math.max(0, a.comment_count - 1) }
+          : a));
+    } catch (e) {
+      setCommentErrors((prev) => ({
+        ...prev,
+        [sessionId]: failureMessage(e, "That comment could not be deleted. Please try again."),
+      }));
+    } finally {
+      setDeletingCommentId(null);
+    }
+  }
 
   async function act(key: string, action: () => Promise<unknown>, failure: string) {
     setBusyId(key);
@@ -209,6 +301,116 @@ export default function FriendsView() {
           </p>
         )}
       </div>
+
+      {overview && overview.friends.length > 0 && (
+        <div>
+          <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px" }}>
+            Friends' activity
+          </h3>
+          {activityError && (
+            <div className="form-error" role="alert" style={{ marginBottom: 10 }}>
+              <span>{activityError}</span>
+            </div>
+          )}
+          {activity.length === 0 && !activityError ? (
+            <div className="card">
+              <EmptyState
+                icon={<MessageCircle size={28} color="var(--text-faint)" />}
+                title="No recent workouts"
+                message="Completed workouts from your friends will show up here — open one to leave a comment and cheer them on."
+              />
+            </div>
+          ) : (
+            <div className="flex-col" style={{ gap: 8 }}>
+              {activity.map((item) => {
+                const expanded = expandedSessionId === item.session_id;
+                const list = commentsBySession[item.session_id] ?? [];
+                const draft = commentDrafts[item.session_id] ?? "";
+                const cerr = commentErrors[item.session_id];
+                return (
+                  <div key={item.session_id} className="workout-item" style={{ padding: "10px 14px", alignItems: "flex-start" }}>
+                    <div className="workout-info">
+                      <div className="workout-title" style={{ fontSize: 14 }}>
+                        {activityAuthorOf(item)} · {item.title}
+                      </div>
+                      <div className="workout-meta">
+                        <span>{formatDate(item.activity_date.slice(0, 10))}</span>
+                        {item.duration_minutes !== null && item.duration_minutes !== undefined && (
+                          <span>{item.duration_minutes} min</span>
+                        )}
+                        {item.workout_type && <span>{item.workout_type}</span>}
+                      </div>
+                      {expanded && (
+                        <div className="flex-col" style={{ gap: 8, marginTop: 10 }}>
+                          {cerr && (
+                            <div className="form-error" role="alert">
+                              <span>{cerr}</span>
+                            </div>
+                          )}
+                          {list.length === 0 && !cerr && (
+                            <p className="stat-meta" style={{ margin: 0 }}>No comments yet — be the first to cheer.</p>
+                          )}
+                          {list.map((cm) => (
+                            <div key={cm.id} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                              <p style={{ flex: 1, fontSize: 13, color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
+                                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                                  {cm.display_name || cm.email || "FitTrack user"}{cm.mine ? " (you)" : ""}
+                                </span>{" "}
+                                {cm.body}{" "}
+                                <span className="stat-meta">· {relativeTime(cm.created_at)}</span>
+                              </p>
+                              {cm.mine && (
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  aria-label={`Delete comment: ${cm.body}`}
+                                  disabled={deletingCommentId === cm.id}
+                                  onClick={() => void removeActivityComment(item, cm)}
+                                >
+                                  <Trash2 size={14} color="var(--danger)" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <input
+                              className="form-input"
+                              style={{ flex: 1 }}
+                              placeholder="Add a comment…"
+                              aria-label={`Comment on ${item.title}`}
+                              maxLength={1000}
+                              value={draft}
+                              onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [item.session_id]: e.target.value }))}
+                              onKeyDown={(e) => { if (e.key === "Enter") void submitActivityComment(item); }}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={!draft.trim() || postingSessionId === item.session_id}
+                              onClick={() => void submitActivityComment(item)}
+                            >
+                              {postingSessionId === item.session_id ? "Posting…" : "Post"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      aria-expanded={expanded}
+                      aria-label={`Comments on ${item.title}`}
+                      onClick={() => void toggleComments(item)}
+                    >
+                      <MessageCircle size={14} /> {item.comment_count}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
