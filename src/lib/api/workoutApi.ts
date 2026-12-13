@@ -11,8 +11,10 @@ const resourceApi = <T,>(resource: Resource) => ({
 export const workoutsApi = resourceApi<unknown>("workouts");
 export const workoutSessionsApi = resourceApi<unknown>("workout-sessions");
 export const workoutTemplatesApi = resourceApi<unknown>("workout-templates");
-export const workoutTemplateExercisesApi = resourceApi<unknown>("workout-template-exercises");
-export const exerciseSetsApi = resourceApi<unknown>("exercise-sets");
+// No resourceApi for workout-template-exercises / exercise-sets: session and template children
+// are written through the composite endpoints below (and the one routable child POST, template
+// exercise appends, goes through the data adapter from the library). A generic CRUD surface
+// here would 404 on update/remove, so it was removed rather than left as a trap.
 export const completeWorkoutSession = (payload: unknown) => apiClient("/workout-sessions/complete", { method: "POST", ...json(payload) });
 export const completeWorkoutTemplate = (payload: unknown) => apiClient("/workout-templates/complete", { method: "POST", ...json(payload) });
 /**

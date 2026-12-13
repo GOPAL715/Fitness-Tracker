@@ -5,9 +5,14 @@ export const getMeal = (id: string) => apiClient(`${resource}/${id}`);
 export const createMeal = (payload: unknown) => apiClient(resource, { method: "POST", ...json(payload) });
 export const updateMeal = (id: string, payload: unknown) => apiClient(`${resource}/${id}`, { method: "PUT", ...json(payload) });
 export const deleteMeal = (id: string) => apiClient<void>(`${resource}/${id}`, { method: "DELETE" });
-export const createMealItems = (mealId: string, items: unknown[]) => apiClient("/meal-items", { method: "POST", ...json({ mealId, items }) });
+// No createMealItems helper: meal items are written atomically through /meals/complete below.
+// The old helper posted a {mealId, items} body to a route that does not exist, with no callers.
 export const completeMeal = (payload: unknown) => apiClient("/meals/complete", { method: "POST", ...json(payload) });
 
-/** Resolves a scanned/typed barcode to a catalog food. Rejects (404) when the code is unknown. */
+/**
+ * Resolves a scanned/typed barcode to a catalog food (Open Food Facts fallback server-side:
+ * a valid-GTIN catalog miss is fetched and catalogued on first scan). Rejects (404) when the
+ * code is unknown or carries no usable nutrition data.
+ */
 export const lookupBarcode = <T>(code: string) =>
   apiClient<T>(`/foods/barcode/${encodeURIComponent(code.trim())}`);
