@@ -5,7 +5,12 @@
  * before signing up — Google's OAuth verification and Stripe both require public URLs.
  * Operator/contact/jurisdiction below are the deployment's real values (confirmed by the
  * operator); the behaviour described matches what the code actually does.
+ *
+ * <p>Page chrome (title, effective line, links) is localized; the legal body text itself remains
+ * the English authoritative version in every locale, with a short note saying so when the UI
+ * language is not English.
  */
+import { useLocale } from "../lib/i18n";
 
 const EFFECTIVE = "7 December 2026";
 const OPERATOR = "Gudipati Venkata Sesha Satya Surya Gopal";
@@ -132,13 +137,17 @@ const TERMS_SECTIONS: Section[] = [
 ];
 
 export function LegalView({ page }: { page: "privacy" | "terms" }) {
+  const { t, locale } = useLocale();
   const isPrivacy = page === "privacy";
   const sections = isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
   return (
     <div className="auth-page" style={{ alignItems: "flex-start" }}>
       <div className="auth-card" style={{ maxWidth: 760, textAlign: "left" }}>
-        <h1 className="auth-title">{isPrivacy ? "Privacy Policy" : "Terms of Service"}</h1>
-        <p className="auth-sub">Effective {EFFECTIVE} · {OPERATOR}</p>
+        <h1 className="auth-title">{isPrivacy ? t("legal.privacyTitle") : t("legal.termsTitle")}</h1>
+        <p className="auth-sub">{t("legal.effective", { date: EFFECTIVE, operator: OPERATOR })}</p>
+        {locale !== "en" && (
+          <p className="auth-sub" style={{ fontSize: 12 }}>{t("legal.bodyNote")}</p>
+        )}
         {sections.map((section) => (
           <section key={section.title} style={{ marginBottom: 18 }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)", margin: "0 0 8px" }}>{section.title}</h2>
@@ -150,11 +159,11 @@ export function LegalView({ page }: { page: "privacy" | "terms" }) {
           </section>
         ))}
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 18 }}>
-          <a href="/" style={{ color: "var(--accent)" }}>Back to AI FitTrack</a>
+          <a href="/" style={{ color: "var(--accent)" }}>{t("legal.backToApp")}</a>
           {" · "}
           {isPrivacy
-            ? <a href="/terms" style={{ color: "var(--accent)" }}>Terms of Service</a>
-            : <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy Policy</a>}
+            ? <a href="/terms" style={{ color: "var(--accent)" }}>{t("legal.termsTitle")}</a>
+            : <a href="/privacy" style={{ color: "var(--accent)" }}>{t("legal.privacyTitle")}</a>}
         </p>
       </div>
     </div>

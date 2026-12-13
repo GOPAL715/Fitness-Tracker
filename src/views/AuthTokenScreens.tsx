@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, Check, Lock } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { googleRedirectUri, resetPassword, verifyEmailToken } from "../lib/api/auth";
 import { completeFitbitConnect, syncFitbit } from "../lib/api/healthIntegrationsApi";
+import { useLocale } from "../lib/i18n";
 
 /**
  * Full-page screens reached by emailed links and the Google OAuth return.
@@ -41,6 +42,7 @@ function ScreenShell({ title, children }: { title: string; children: React.React
 }
 
 export function PasswordResetScreen() {
+  const { t } = useLocale();
   const [token] = useState<string | null>(() => tokenFromLocation());
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -52,15 +54,15 @@ export function PasswordResetScreen() {
     e.preventDefault();
     setError(null);
     if (!token) {
-      setError("This reset link is missing its token. Request a new password reset from the sign-in screen.");
+      setError(t("token.resetMissing"));
       return;
     }
     if (password.length < 8) {
-      setError("Your password must be at least 8 characters.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
     if (password !== confirm) {
-      setError("Those passwords do not match.");
+      setError(t("profile.passwordsMismatch"));
       return;
     }
     setBusy(true);
@@ -68,7 +70,7 @@ export function PasswordResetScreen() {
       await resetPassword(token, password);
       setDone(true);
     } catch {
-      setError("This reset link is invalid or has expired. Request a new one from the sign-in screen.");
+      setError(t("token.resetInvalid"));
     } finally {
       setBusy(false);
     }
@@ -76,19 +78,19 @@ export function PasswordResetScreen() {
 
   if (done) {
     return (
-      <ScreenShell title="Password updated">
+      <ScreenShell title={t("token.passwordUpdatedTitle")}>
         <div className="info-note" role="status">
-          Your password has changed and every previous session was signed out. Sign in with your new password.
+          {t("token.passwordUpdatedBody")}
         </div>
         <button className="btn auth-submit" type="button" onClick={goHome}>
-          Go to sign in
+          {t("token.goToSignIn")}
         </button>
       </ScreenShell>
     );
   }
 
   return (
-    <ScreenShell title="Choose a new password">
+    <ScreenShell title={t("token.chooseNewTitle")}>
       <form onSubmit={handleSubmit} className="auth-form">
         {error && (
           <div className="form-error" role="alert">
@@ -97,7 +99,7 @@ export function PasswordResetScreen() {
           </div>
         )}
         <div className="form-group">
-          <label className="form-label" htmlFor="new-password">New password</label>
+          <label className="form-label" htmlFor="new-password">{t("profile.newPasswordLabel")}</label>
           <div className="input-with-icon">
             <Lock size={16} color="var(--text-faint)" />
             <input
@@ -105,14 +107,14 @@ export function PasswordResetScreen() {
               className="form-input"
               type="password"
               autoComplete="new-password"
-              placeholder="At least 8 characters"
+              placeholder={t("profile.newPasswordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
         </div>
         <div className="form-group">
-          <label className="form-label" htmlFor="confirm-password">Confirm new password</label>
+          <label className="form-label" htmlFor="confirm-password">{t("profile.confirmNewPassword")}</label>
           <div className="input-with-icon">
             <Lock size={16} color="var(--text-faint)" />
             <input
@@ -120,14 +122,14 @@ export function PasswordResetScreen() {
               className="form-input"
               type="password"
               autoComplete="new-password"
-              placeholder="Re-enter your new password"
+              placeholder={t("token.confirmNewPlaceholder")}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
             />
           </div>
         </div>
         <button className="btn auth-submit" type="submit" disabled={busy || !token}>
-          {busy ? "Please wait…" : "Set new password"}
+          {busy ? t("auth.pleaseWait") : t("token.setNewPassword")}
         </button>
       </form>
     </ScreenShell>
@@ -135,6 +137,7 @@ export function PasswordResetScreen() {
 }
 
 export function VerifyEmailScreen() {
+  const { t } = useLocale();
   const [state, setState] = useState<"working" | "done" | "failed">("working");
   const attempted = useRef(false);
 
@@ -154,16 +157,16 @@ export function VerifyEmailScreen() {
   }, []);
 
   return (
-    <ScreenShell title="Verify your email">
-      {state === "working" && <div className="info-note" role="status">Verifying your email…</div>}
+    <ScreenShell title={t("token.verifyTitle")}>
+      {state === "working" && <div className="info-note" role="status">{t("token.verifying")}</div>}
       {state === "done" && (
         <>
           <div className="info-note" role="status">
             <Check size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />
-            Your email is verified.
+            {t("token.verified")}
           </div>
           <button className="btn auth-submit" type="button" onClick={goHome}>
-            Continue to AI FitTrack
+            {t("token.continueApp")}
           </button>
         </>
       )}
@@ -171,10 +174,10 @@ export function VerifyEmailScreen() {
         <>
           <div className="form-error" role="alert">
             <AlertTriangle size={16} />
-            <span>This verification link is invalid or has expired. Sign in and use “Resend verification email” in your profile.</span>
+            <span>{t("token.verifyInvalid")}</span>
           </div>
           <button className="btn auth-submit" type="button" onClick={goHome}>
-            Go to AI FitTrack
+            {t("token.backToApp")}
           </button>
         </>
       )}
@@ -183,6 +186,7 @@ export function VerifyEmailScreen() {
 }
 
 export function FitbitCallbackScreen({ onDone }: { onDone: () => void }) {
+  const { t } = useLocale();
   const [error, setError] = useState<string | null>(null);
   const attempted = useRef(false);
 
@@ -193,7 +197,7 @@ export function FitbitCallbackScreen({ onDone }: { onDone: () => void }) {
     const code = params.get("code");
     const state = params.get("state");
     if (!code || !state) {
-      setError("Fitbit sign-in was cancelled or did not return the expected parameters.");
+      setError(t("token.fitbitCancelled"));
       return;
     }
     const redirectUri = `${window.location.origin}/health/fitbit/callback`;
@@ -203,12 +207,12 @@ export function FitbitCallbackScreen({ onDone }: { onDone: () => void }) {
         try { await syncFitbit(); } catch { /* connected is enough; the panel Sync button retries */ }
         onDone();
       })
-      .catch(() => setError("Fitbit could not be connected. Please try again from your profile."));
-  }, [onDone]);
+      .catch(() => setError(t("token.fitbitConnectFail")));
+  }, [onDone, t]);
 
   return (
-    <ScreenShell title="Connecting Fitbit">
-      {!error && <div className="info-note" role="status">Connecting your Fitbit account and syncing recent activity…</div>}
+    <ScreenShell title={t("token.fitbitTitle")}>
+      {!error && <div className="info-note" role="status">{t("token.fitbitConnecting")}</div>}
       {error && (
         <>
           <div className="form-error" role="alert">
@@ -225,6 +229,7 @@ export function FitbitCallbackScreen({ onDone }: { onDone: () => void }) {
 }
 
 export function GoogleCallbackScreen({ onDone }: { onDone: () => void }) {
+  const { t } = useLocale();
   const { signInWithGoogleCode } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const attempted = useRef(false);
@@ -236,22 +241,22 @@ export function GoogleCallbackScreen({ onDone }: { onDone: () => void }) {
     const code = params.get("code");
     const denied = params.get("error");
     if (denied || !code) {
-      setError("Google sign-in was cancelled or failed. You can sign in with your email instead.");
+      setError(t("token.googleCancelled"));
       return;
     }
     signInWithGoogleCode(code, googleRedirectUri())
       .then((result) => {
         if (result.error) {
-          setError("Google sign-in could not be completed. Please try again or sign in with your email.");
+          setError(t("token.googleFail"));
         } else {
           onDone();
         }
       });
-  }, [onDone, signInWithGoogleCode]);
+  }, [onDone, signInWithGoogleCode, t]);
 
   return (
-    <ScreenShell title="Signing you in">
-      {!error && <div className="info-note" role="status">Completing Google sign-in…</div>}
+    <ScreenShell title={t("token.googleTitle")}>
+      {!error && <div className="info-note" role="status">{t("token.googleCompleting")}</div>}
       {error && (
         <>
           <div className="form-error" role="alert">
@@ -259,7 +264,7 @@ export function GoogleCallbackScreen({ onDone }: { onDone: () => void }) {
             <span>{error}</span>
           </div>
           <button className="btn auth-submit" type="button" onClick={goHome}>
-            Back to sign in
+            {t("token.backToSignIn")}
           </button>
         </>
       )}

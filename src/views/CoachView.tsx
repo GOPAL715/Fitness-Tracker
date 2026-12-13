@@ -82,7 +82,7 @@ export default function CoachView({ fallbackInput }: Props) {
       setActiveId(detail.id);
       setMessages(detail.messages);
     } catch (e) {
-      setError(coachErrorMessage(e));
+      setError(coachErrorMessage(e, t));
     }
   }
 
@@ -102,7 +102,7 @@ export default function CoachView({ fallbackInput }: Props) {
       if (id === activeId) startNewChat();
       await refreshConversations();
     } catch (e) {
-      setError(coachErrorMessage(e) || t("coach.conversationDeleteError"));
+      setError(coachErrorMessage(e, t) || t("coach.conversationDeleteError"));
     }
   }
 
@@ -112,7 +112,7 @@ export default function CoachView({ fallbackInput }: Props) {
       return;
     }
     if (question.length > MAX_QUESTION_LENGTH) {
-      setError(`Keep your question under ${MAX_QUESTION_LENGTH} characters.`);
+      setError(t("coachApi.questionTooLong", { max: MAX_QUESTION_LENGTH }));
       return;
     }
     const content = question.trim() || t("coach.generalReviewPrompt");
@@ -142,7 +142,7 @@ export default function CoachView({ fallbackInput }: Props) {
       pendingKeyRef.current = null;
       void refreshConversations();
     } catch (err) {
-      setError(coachErrorMessage(err));
+      setError(coachErrorMessage(err, t));
       // Only the provider being unavailable is papered over. A quota refusal, a rejected request
       // or a replay each mean something specific, and silently substituting other content would
       // hide the reason the user is looking at.
@@ -164,7 +164,7 @@ export default function CoachView({ fallbackInput }: Props) {
           ? { ...m, proposal_status: "applied", proposal_result: result.template_id ?? m.proposal_result }
           : m));
     } catch (e) {
-      setError(coachErrorMessage(e));
+      setError(coachErrorMessage(e, t));
     } finally {
       setProposalBusyId(null);
     }
@@ -179,7 +179,7 @@ export default function CoachView({ fallbackInput }: Props) {
       setMessages((prev) => prev.map((m) =>
         m.id === message.id ? { ...m, proposal_status: "dismissed" } : m));
     } catch (e) {
-      setError(coachErrorMessage(e));
+      setError(coachErrorMessage(e, t));
     } finally {
       setProposalBusyId(null);
     }
@@ -194,7 +194,7 @@ export default function CoachView({ fallbackInput }: Props) {
       setMemories((prev) => [...prev, created]);
       setMemoryDraft("");
     } catch (e) {
-      setMemoryError(coachErrorMessage(e) || t("coach.memorySaveError"));
+      setMemoryError(coachErrorMessage(e, t) || t("coach.memorySaveError"));
     }
   }
 
@@ -204,7 +204,7 @@ export default function CoachView({ fallbackInput }: Props) {
       await deleteMemory(id);
       setMemories((prev) => prev.filter((m) => m.id !== id));
     } catch (e) {
-      setMemoryError(coachErrorMessage(e) || t("coach.memoryDeleteError"));
+      setMemoryError(coachErrorMessage(e, t) || t("coach.memoryDeleteError"));
     }
   }
 
@@ -421,9 +421,12 @@ function InsightCard({ insight, proposalStatus, proposalBusy, onConfirmProposal,
   const { t } = useLocale();
   const plan = insight.proposed_plan;
   const planUnmatched = plan ? plan.exercises.some((ex) => !ex.exercise_id) : false;
+  const windowText = insight.windowKey ? t(insight.windowKey, insight.windowVars) : "";
+  const renderText = (text: string, key?: TranslationKey, vars?: Record<string, string | number>) =>
+    key ? t(key, { ...vars, window: windowText }) : text;
   return (
     <article className="card form-group" aria-live="polite" style={{ margin: 0 }}>
-      <p className="reco-text"><strong>{insight.summary}</strong></p>
+      <p className="reco-text"><strong>{renderText(insight.summary, insight.summaryKey, insight.summaryVars)}</strong></p>
       {plan && proposalStatus !== "dismissed" && (
         <section className="flex-col" style={{ gap: 6 }}>
           <h3 className="stat-label">{t("coach.proposedPlan")}: {plan.title}</h3>
@@ -461,15 +464,18 @@ function InsightCard({ insight, proposalStatus, proposalBusy, onConfirmProposal,
           )}
         </section>
       )}
-      <CoachSection icon={<ListChecks size={16} />} title={t("coach.observations")} items={insight.observations} />
-      <CoachSection icon={<Lightbulb size={16} />} title={t("coach.suggestions")} items={insight.recommendations} />
-      <CoachSection icon={<ArrowRight size={16} />} title={t("coach.nextSteps")} items={insight.next_actions} />
+      <CoachSection icon={<ListChecks size={16} />} title={t("coach.observations")} items={insight.observations}
+        keys={insight.observationKeys} vars={insight.observationVars} renderText={renderText} />
+      <CoachSection icon={<Lightbulb size={16} />} title={t("coach.suggestions")} items={insight.recommendations}
+        keys={insight.recommendationKeys} vars={insight.recommendationVars} renderText={renderText} />
+      <CoachSection icon={<ArrowRight size={16} />} title={t("coach.nextSteps")} items={insight.next_actions}
+        keys={insight.nextActionKeys} vars={insight.nextActionVars} renderText={renderText} />
       {insight.warnings.length > 0 && (
         <section className="warn-note" aria-label={t("coach.safetyNotes")}>
           <span className="reco-icon"><AlertTriangle size={16} /></span>
           <div>
             <strong>{t("coach.worthChecking")}</strong>
-            <ul className="reco-text">{insight.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            <ul className="reco-text">{insight.warnings.map((w, i) => <li key={i}>{renderText(w, insight.warningKeys?.[i], insight.warningVars?.[i])}</li>)}</ul>
           </div>
         </section>
       )}
@@ -478,12 +484,18 @@ function InsightCard({ insight, proposalStatus, proposalBusy, onConfirmProposal,
   );
 }
 
-function CoachSection({ icon, title, items }: { icon: React.ReactNode; title: string; items: string[] }) {
+function CoachSection({ icon, title, items, keys, vars, renderText }: {
+  icon: React.ReactNode; title: string; items: string[];
+  keys?: Array<TranslationKey | undefined>;
+  vars?: Array<Record<string, string | number> | undefined>;
+  renderText?: (text: string, key?: TranslationKey, vars?: Record<string, string | number>) => string;
+}) {
   if (!items || items.length === 0) return null;
+  const render = renderText ?? ((text: string) => text);
   return (
     <section className="flex-col" style={{ gap: 6 }}>
       <h3 className="stat-label"><span className="reco-icon">{icon}</span> {title}</h3>
-      <ul className="reco-text">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+      <ul className="reco-text">{items.map((item, i) => <li key={i}>{render(item, keys?.[i], vars?.[i])}</li>)}</ul>
     </section>
   );
 }

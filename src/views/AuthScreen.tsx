@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Mail, Lock, AlertTriangle, ArrowRight } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { getGoogleConfig, googleSignInUrl, requestPasswordReset } from "../lib/api/auth";
+import { useLocale } from "../lib/i18n";
 
 export default function AuthScreen() {
+  const { t } = useLocale();
   const { signIn, signUp, signInWithTotp, cancelTotp, totpPending } = useAuth();
   const [totpCode, setTotpCode] = useState("");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
@@ -39,27 +41,27 @@ export default function AuthScreen() {
     }
 
     if (!email.trim() || !email.includes("@")) {
-      setError("Please enter a valid email address.");
+      setError(t("auth.invalidEmail"));
       return;
     }
     if (mode === "forgot") {
       setBusy(true);
       try {
         await requestPasswordReset(email.trim());
-        setNotice("If an account exists for that email, a password reset link is on its way. Check your inbox (and spam folder).");
+        setNotice(t("auth.resetNotice"));
       } catch {
-        setNotice("If an account exists for that email, a password reset link is on its way. Check your inbox (and spam folder).");
+        setNotice(t("auth.resetNotice"));
       } finally {
         setBusy(false);
       }
       return;
     }
     if (password.length < 8) {
-      setError("Your password must be at least 8 characters.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
     if (mode === "signup" && password !== confirm) {
-      setError("Those passwords do not match.");
+      setError(t("profile.passwordsMismatch"));
       return;
     }
 
@@ -75,7 +77,7 @@ export default function AuthScreen() {
       setMode("signin");
       setPassword("");
       setConfirm("");
-      setNotice("Your account is ready. Sign in to continue.");
+      setNotice(t("auth.accountReady"));
     }
   }
 
@@ -91,15 +93,15 @@ export default function AuthScreen() {
           </span>
         </div>
 
-        <h1 className="auth-title">{totpPending ? "Check your authenticator" : mode === "signin" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Create your account"}</h1>
+        <h1 className="auth-title">{totpPending ? t("auth.titleTotp") : mode === "signin" ? t("auth.titleSignIn") : mode === "forgot" ? t("auth.titleForgot") : t("auth.titleSignUp")}</h1>
         <p className="auth-sub">
           {totpPending
-            ? "Enter the 6-digit code from your authenticator app to finish signing in."
+            ? t("auth.subTotp")
             : mode === "signin"
-              ? "Sign in to view your training, nutrition and recovery."
+              ? t("auth.subSignIn")
               : mode === "forgot"
-                ? "Enter your account email and we will send you a link to choose a new password."
-                : "Your workouts, meals and health data stay private to you."}
+                ? t("auth.subForgot")
+                : t("auth.subSignUp")}
         </p>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -113,7 +115,7 @@ export default function AuthScreen() {
 
           {totpPending ? (
             <div className="form-group">
-              <label className="form-label" htmlFor="totp-code">Authentication code</label>
+              <label className="form-label" htmlFor="totp-code">{t("auth.codeLabel")}</label>
               <div className="input-with-icon">
                 <Lock size={16} color="var(--text-faint)" />
                 <input
@@ -130,7 +132,7 @@ export default function AuthScreen() {
             </div>
           ) : (
           <div className="form-group">
-            <label className="form-label" htmlFor="email">Email address</label>
+            <label className="form-label" htmlFor="email">{t("auth.emailLabel")}</label>
             <div className="input-with-icon">
               <Mail size={16} color="var(--text-faint)" />
               <input
@@ -148,7 +150,7 @@ export default function AuthScreen() {
 
           {mode !== "forgot" && !totpPending && (
           <div className="form-group">
-            <label className="form-label" htmlFor="password">Password</label>
+            <label className="form-label" htmlFor="password">{t("auth.passwordLabel")}</label>
             <div className="input-with-icon">
               <Lock size={16} color="var(--text-faint)" />
               <input
@@ -156,7 +158,7 @@ export default function AuthScreen() {
                 className="form-input"
                 type="password"
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                placeholder="At least 8 characters"
+                placeholder={t("profile.newPasswordPlaceholder")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -166,7 +168,7 @@ export default function AuthScreen() {
 
           {mode === "signup" && (
             <div className="form-group">
-              <label className="form-label" htmlFor="confirm">Confirm password</label>
+              <label className="form-label" htmlFor="confirm">{t("auth.confirmLabel")}</label>
               <div className="input-with-icon">
                 <Lock size={16} color="var(--text-faint)" />
                 <input
@@ -174,7 +176,7 @@ export default function AuthScreen() {
                   className="form-input"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Re-enter your password"
+                  placeholder={t("auth.confirmPlaceholder")}
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                 />
@@ -183,7 +185,7 @@ export default function AuthScreen() {
           )}
 
           <button className="btn auth-submit" type="submit" disabled={busy}>
-            {busy ? "Please wait…" : totpPending ? "Verify and sign in" : mode === "signin" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Create account"}
+            {busy ? t("auth.pleaseWait") : totpPending ? t("auth.verifySignIn") : mode === "signin" ? t("auth.signIn") : mode === "forgot" ? t("auth.sendReset") : t("auth.createAccountBtn")}
             {!busy && <ArrowRight size={16} />}
           </button>
         </form>
@@ -191,7 +193,7 @@ export default function AuthScreen() {
         {mode === "signin" && !totpPending && (
           <div className="auth-switch">
             <button type="button" onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}>
-              Forgot password?
+              {t("auth.forgotPassword")}
             </button>
           </div>
         )}
@@ -199,7 +201,7 @@ export default function AuthScreen() {
         {totpPending && (
           <div className="auth-switch">
             <button type="button" onClick={() => { cancelTotp(); setTotpCode(""); }}>
-              Use a different account
+              {t("auth.differentAccount")}
             </button>
           </div>
         )}
@@ -211,23 +213,23 @@ export default function AuthScreen() {
             style={{ marginTop: 10 }}
             onClick={() => { window.location.assign(googleSignInUrl(googleClientId)); }}
           >
-            Continue with Google
+            {t("auth.continueGoogle")}
           </button>
         )}
 
         <div className="auth-switch">
           {mode === "signin" ? (
             <>
-              <span>New to AI FitTrack?</span>
+              <span>{t("auth.newHere")}</span>
               <button type="button" onClick={() => { setMode("signup"); setError(null); setNotice(null); }}>
-                Create an account
+                {t("auth.createAccountLink")}
               </button>
             </>
           ) : (
             <>
-              <span>Already have an account?</span>
+              <span>{t("auth.haveAccount")}</span>
               <button type="button" onClick={() => { setMode("signin"); setError(null); setNotice(null); }}>
-                Sign in
+                {t("auth.signIn")}
               </button>
             </>
           )}
@@ -235,10 +237,10 @@ export default function AuthScreen() {
       </div>
 
       <p className="auth-footnote">
-        Your health data is protected and only visible to your account.{" "}
-        <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy Policy</a>
+        {t("auth.footnoteProtected")}{" "}
+        <a href="/privacy" style={{ color: "var(--accent)" }}>{t("legal.privacyTitle")}</a>
         {" · "}
-        <a href="/terms" style={{ color: "var(--accent)" }}>Terms of Service</a>
+        <a href="/terms" style={{ color: "var(--accent)" }}>{t("legal.termsTitle")}</a>
       </p>
     </div>
   );

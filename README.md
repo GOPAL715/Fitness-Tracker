@@ -345,7 +345,7 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-654 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
+657 frontend tests (Vitest + Testing Library, 53 files) cover the pure business logic and the
 real components with HTTP intercepted at the fetch boundary; 950 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
@@ -467,11 +467,16 @@ resumes the exchange once a provider answers. Memory notes are always user-autho
 equipment, schedule, goal, preference, fact); nothing is auto-extracted from chat. Everything
 else works.
 
-**Localization is phased:** nine locales (English, Hindi, Spanish, French, German, Portuguese,
-Japanese, Korean, Chinese) cover navigation, Friends, Challenges, Habits, Goals, Reminders, Coach
-and History via the header language switcher (device-local, like the theme); the remaining views
-follow in later increments and stay English meanwhile. The Coach's local (no-provider) fallback
-summary text is still English. Also not implemented: an in-app database restore (operational scripts only, by design), and undo beyond
+**Localization is complete for the UI:** nine locales (English, Hindi, Spanish, French, German,
+Portuguese, Japanese, Korean, Chinese) cover every view — navigation, Friends, Challenges, Habits,
+Goals, Reminders, Coach (including the templated local no-provider fallback sentences), History,
+Today, Progress, Workouts, Nutrition and the AI/barcode scanners, Profile (health integrations and
+notification settings included), Auth, onboarding, Admin, and the app-shell loading/sync states —
+via the header language switcher (device-local, like the theme). Generated insight/review text
+carries locale descriptors next to its English strings, so non-English locales render translated
+templated sentences while English callers keep the original wording. Two honest exceptions:
+server-sent API error messages (`ApiError`) are still English, and the Privacy/Terms legal body
+text remains the English authoritative version (the pages note this in other locales). Also not implemented: an in-app database restore (operational scripts only, by design), and undo beyond
 the 10-second window on list deletions. Free-plan AI ceilings (scans/coach insights per day) are
 enforced server-side; other Pro features are not differentiated yet. The social layer is
 deliberately small: exact-email friend search (no directory browsing), friend-only challenge

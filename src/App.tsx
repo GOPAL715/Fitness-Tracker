@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "./lib/auth";
+import { useLocale } from "./lib/i18n";
 import { parseLaunchParams, parseReminderPath, reminderPath } from "./lib/paths";
 import { useSyncStatus } from "./lib/offline/useSyncStatus";
 import { useAppData } from "./features/appData/useAppData";
@@ -32,10 +33,11 @@ const AdminView = lazy(() => import("./views/AdminView"));
 
 /** Shown inside the shell while a lazy tab chunk loads; keeps layout stable under the header. */
 function TabLoadingFallback() {
+  const { t } = useLocale();
   return (
     <div className="loading-wrap" style={{ minHeight: 240 }} role="status" aria-live="polite">
       <div className="spinner" />
-      <p className="loading-text">Loading…</p>
+      <p className="loading-text">{t("shell.loading")}</p>
     </div>
   );
 }
@@ -65,6 +67,7 @@ function reminderIdFromLocation(): string | null {
  * from the tab configuration, and presentation comes from `AppShell`.
  */
 export default function App() {
+  const { t } = useLocale();
   const { user, loading: authLoading, signOut } = useAuth();
   const app = useAppData();
   const sync = useSyncStatus();
@@ -222,7 +225,7 @@ export default function App() {
   if (path.startsWith("/privacy")) return <LegalView page="privacy" />;
   if (path.startsWith("/terms")) return <LegalView page="terms" />;
 
-  if (authLoading) return <LoadingScreen message="Starting AI FitTrack…" />;
+  if (authLoading) return <LoadingScreen message={t("shell.starting")} />;
   if (!user) return <AuthScreen />;
 
   // A reminder deep link takes precedence over the tab content, and is rendered inside the same
@@ -256,7 +259,7 @@ export default function App() {
     );
   }
 
-  if (app.loading) return <LoadingScreen message="Loading your fitness data…" />;
+  if (app.loading) return <LoadingScreen message={t("shell.loadingData")} />;
   if (app.error) return <ErrorScreen message={app.error} onRetry={app.reload} />;
   if (app.needsOnboarding && app.profile) {
     return <OnboardingScreen profile={app.profile} onComplete={app.completeOnboarding} />;

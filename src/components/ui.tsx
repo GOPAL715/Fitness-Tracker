@@ -122,6 +122,7 @@ type ModalProps = {
 };
 
 export function Modal({ title, onClose, children }: ModalProps) {
+  const { t } = useLocale();
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   // Callbacks are often inline arrows; keep the latest one without re-running the effect on every
@@ -149,7 +150,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         <div className="modal-header">
           <h2 id={titleId} className="modal-title">{title}</h2>
           <button ref={closeRef} className="icon-btn modal-close" type="button"
-                  onClick={() => onCloseRef.current()} aria-label={`Close ${title}`}>
+                  onClick={() => onCloseRef.current()} aria-label={t("common.closeNamed", { title })}>
             <X size={18} />
           </button>
         </div>

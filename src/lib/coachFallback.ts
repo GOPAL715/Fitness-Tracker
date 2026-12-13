@@ -10,6 +10,11 @@
  * there is not enough data, rather than padding a thin week with vague encouragement.
  */
 
+import type { TranslationKey } from "./locales";
+import type { TextVars } from "./insights";
+
+type LocalText = { text: string; key?: TranslationKey; vars?: TextVars };
+
 export type LocalFallbackInput = {
   /** Completed sessions in the window. */
   sessions?: number | null;
@@ -52,10 +57,12 @@ export function buildLocalFallback(input: LocalFallbackInput, windowDays: number
   const meals = num(input.mealsLogged) ?? 0;
   const habits = num(input.habitsTracked) ?? 0;
 
-  const observations: string[] = [];
-  const recommendations: string[] = [];
-  const nextActions: string[] = [];
-  const warnings: string[] = [];
+  const observations: LocalText[] = [];
+  const recommendations: LocalText[] = [];
+  const nextActions: LocalText[] = [];
+  const warnings: LocalText[] = [];
+  const windowKey: TranslationKey = windowDays === 1 ? "coachFb.windowDay" : "coachFb.windowDays";
+  const windowVars: TextVars | undefined = windowDays === 1 ? undefined : { days: windowDays };
 
   const hasSignal = sessions > 0 || minutes > 0 || meals > 0 || habits > 0
     || (sleep !== null && sleep > 0) || (steps !== null && steps > 0);
@@ -65,63 +72,87 @@ export function buildLocalFallback(input: LocalFallbackInput, windowDays: number
   if (!hasSignal) {
     return {
       summary: `There is not enough recorded data across ${label} to summarise anything yet. Log a workout, some meals, or a day's metrics and ask again.`,
+      summaryKey: "coachFb.noDataSummary" as TranslationKey,
       observations: [] as string[],
       recommendations: [] as string[],
-      next_actions: ["Log a workout or a day of metrics, then ask again."] as string[],
+      next_actions: ["Log a workout or a day of metrics, then ask again."],
+      nextActionKeys: ["coachFb.noDataAction" as TranslationKey],
       warnings: [] as string[],
       proposed_plan: null,
       model: "",
       request_id: "",
+      windowKey,
+      windowVars,
     };
   }
 
   if (sessions > 0) {
-    observations.push(`You completed ${sessions} workout${sessions === 1 ? "" : "s"} across ${label}${minutes > 0 ? `, totalling ${Math.round(minutes)} minutes` : ""}.`);
+    observations.push({
+      text: `You completed ${sessions} workout${sessions === 1 ? "" : "s"} across ${label}${minutes > 0 ? `, totalling ${Math.round(minutes)} minutes` : ""}.`,
+      key: minutes > 0
+        ? (sessions === 1 ? "coachFb.workoutsOneMinutes" : "coachFb.workoutsManyMinutes")
+        : (sessions === 1 ? "coachFb.workoutsOne" : "coachFb.workoutsMany"),
+      vars: minutes > 0 ? { sessions, minutes: Math.round(minutes) } : { sessions },
+    });
     // Only compare against a target the user actually set; otherwise there is nothing to say.
     const perWeek = windowDays > 0 ? round1((sessions / windowDays) * 7) : 0;
     if (perWeek >= 2) {
-      recommendations.push("Your training frequency is consistent. Keep the current rhythm rather than adding volume.");
+      recommendations.push({ text: "Your training frequency is consistent. Keep the current rhythm rather than adding volume.", key: "coachFb.freqGood" });
     } else {
-      recommendations.push("Training frequency is on the low side for this window. One or two more sessions would build on what you already have.");
+      recommendations.push({ text: "Training frequency is on the low side for this window. One or two more sessions would build on what you already have.", key: "coachFb.freqLow" });
     }
   } else {
-    observations.push(`No completed workouts were recorded across ${label}.`);
-    nextActions.push("Log a workout, or check that your recent sessions were saved.");
+    observations.push({ text: `No completed workouts were recorded across ${label}.`, key: "coachFb.noWorkouts" });
+    nextActions.push({ text: "Log a workout, or check that your recent sessions were saved.", key: "coachFb.logWorkoutAction" });
   }
 
   if (sleep !== null && sleep > 0) {
-    observations.push(`You averaged ${round1(sleep)} hours of sleep per day.`);
+    observations.push({ text: `You averaged ${round1(sleep)} hours of sleep per day.`, key: "coachFb.sleepAvg", vars: { sleep: round1(sleep) } });
     if (sleep < 6) {
-      recommendations.push("Sleep is the clearest lever here. A consistent bedtime is usually easier to sustain than a longer one.");
+      recommendations.push({ text: "Sleep is the clearest lever here. A consistent bedtime is usually easier to sustain than a longer one.", key: "coachFb.sleepLowReco" });
     }
   }
 
   if (steps !== null && steps > 0) {
-    observations.push(`You averaged ${Math.round(steps).toLocaleString()} steps per day.`);
+    observations.push({ text: `You averaged ${Math.round(steps).toLocaleString()} steps per day.`, key: "coachFb.stepsAvg", vars: { steps: Math.round(steps).toLocaleString() } });
   }
 
   if (meals > 0) {
-    observations.push(`You logged ${meals} meal${meals === 1 ? "" : "s"}.`);
+    observations.push({ text: `You logged ${meals} meal${meals === 1 ? "" : "s"}.`, key: meals === 1 ? "coachFb.mealsOne" : "coachFb.mealsMany", vars: { meals } });
   } else {
-    nextActions.push("Log a few meals so nutrition totals reflect reality.");
+    nextActions.push({ text: "Log a few meals so nutrition totals reflect reality.", key: "coachFb.logMealsAction" });
   }
 
   if (habits === 0) {
-    nextActions.push("Set up one or two habits to track between workouts.");
+    nextActions.push({ text: "Set up one or two habits to track between workouts.", key: "coachFb.habitsAction" });
   }
 
   if (sessions === 0 && sleep === null && steps === null) {
-    warnings.push("Very little data was recorded in this window, so treat this as a reading of your logs rather than of your fitness.");
+    warnings.push({ text: "Very little data was recorded in this window, so treat this as a reading of your logs rather than of your fitness.", key: "coachFb.warningLittle" });
   }
 
+  const texts = (items: LocalText[]) => items.map((i) => i.text);
+  const keysOf = (items: LocalText[]) => items.map((i) => i.key);
+  const varsOf = (items: LocalText[]) => items.map((i) => i.vars);
   return {
     summary: `Here is what your own records show across ${label}.`,
-    observations,
-    recommendations,
-    next_actions: nextActions,
-    warnings,
+    summaryKey: "coachFb.summary" as TranslationKey,
+    observations: texts(observations),
+    recommendations: texts(recommendations),
+    next_actions: texts(nextActions),
+    warnings: texts(warnings),
+    observationKeys: keysOf(observations),
+    observationVars: varsOf(observations),
+    recommendationKeys: keysOf(recommendations),
+    recommendationVars: varsOf(recommendations),
+    nextActionKeys: keysOf(nextActions),
+    nextActionVars: varsOf(nextActions),
+    warningKeys: keysOf(warnings),
+    warningVars: varsOf(warnings),
     proposed_plan: null,
     model: "",
     request_id: "",
+    windowKey,
+    windowVars,
   };
 }

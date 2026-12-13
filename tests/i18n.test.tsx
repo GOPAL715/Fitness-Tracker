@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LocaleProvider, useLocale } from "../src/lib/i18n";
+import { AuthProvider } from "../src/lib/auth";
+import { setAuthTokens } from "../src/lib/api/apiClient";
+import AuthScreen from "../src/views/AuthScreen";
+import { LegalView } from "../src/views/LegalView";
 import HabitsView from "../src/views/HabitsView";
 import TodayView from "../src/views/TodayView";
 import ProgressView from "../src/views/ProgressView";
@@ -196,6 +200,63 @@ describe("LocaleProvider", () => {
     expect(await screen.findByRole("heading", { name: "पोषण" })).toBeTruthy();
     expect(screen.getAllByText(/खाना स्कैन/).length).toBeGreaterThan(0);
     expect(screen.getByText(/आज कोई भोजन दर्ज नहीं/)).toBeTruthy();
+  });
+
+  it("localizes AuthScreen (3e part 3) in Hindi", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/auth/refresh")) return { ok: false, status: 401, json: async () => ({}) } as Response;
+      return { ok: true, status: 200, json: async () => ({ enabled: false, clientId: "" }) } as Response;
+    }));
+    render(
+      <LocaleProvider initialLocale="hi">
+        <AuthProvider>
+          <AuthScreen />
+        </AuthProvider>
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "वापस स्वागत है" })).toBeTruthy();
+    expect(screen.getByLabelText(/ईमेल पता/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /साइन इन करें/ })).toBeTruthy();
+  });
+
+  it("localizes LegalView chrome (3e part 3) in Hindi and notes the English body", async () => {
+    render(
+      <LocaleProvider initialLocale="hi">
+        <LegalView page="privacy" />
+      </LocaleProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "गोपनीयता नीति" })).toBeTruthy();
+    expect(screen.getByText(/नीचे पूरा कानूनी पाठ अंग्रेज़ी में दिया गया है/)).toBeTruthy();
+    expect(screen.getAllByText(/7 December 2026/).length).toBeGreaterThan(0);
+    // The authoritative legal body stays in English.
+    expect(screen.getByText(/sent to the AI provider/i)).toBeTruthy();
+  });
+
+  it("localizes the coach local fallback and its error (3e part 3) in Hindi", async () => {
+    setAuthTokens("test-access-token");
+    const reply = (status: number, body: unknown) =>
+      ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "POST" && url.includes("/messages")) return reply(502, { error: "Bad Gateway" });
+      if (method === "POST" && url.includes("/coach/conversations")) {
+        return reply(200, { id: "conv-1", title: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z" });
+      }
+      return reply(200, []);
+    }));
+    render(
+      <LocaleProvider initialLocale="hi">
+        <CoachView fallbackInput={{ sessions: 3, totalMinutes: 180, avgSleepHours: 7.1, mealsLogged: 14, habitsTracked: 4 } as never} />
+      </LocaleProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /जानकारी पाएं/ }));
+    expect(await screen.findByText(/पिछले 7 दिन में आपके अपने रिकॉर्ड यही दिखाते हैं/)).toBeTruthy();
+    expect(screen.getByText(/आपने पिछले 7 दिन में 3 वर्कआउट पूरे किए, कुल 180 मिनट/)).toBeTruthy();
+    expect(screen.getByText(/आपका औसत 7.1 घंटे नींद प्रति दिन था/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/कोच अस्थायी रूप से अनुपलब्ध है/);
+    setAuthTokens(null, null);
   });
 
   it("localizes HabitsView (3b) in Hindi", async () => {

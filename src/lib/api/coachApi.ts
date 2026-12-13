@@ -1,4 +1,8 @@
 import { apiClient, ApiError, json } from "./apiClient";
+import type { TranslationKey } from "../locales";
+import type { TextVars } from "../insights";
+
+export type TranslateFn = (key: TranslationKey, vars?: TextVars) => string;
 
 /** The server accepts only these windows; anything else is a 400 by design. */
 export const ALLOWED_WINDOW_DAYS = [7, 30, 90] as const;
@@ -33,6 +37,24 @@ export type CoachInsight = {
   proposed_plan: CoachProposedPlan | null;
   model: string;
   request_id: string;
+  /**
+   * Localization descriptors (local fallback only; server answers omit them). The English
+   * strings above stay canonical for existing callers/tests; a localized view renders
+   * `t(key, vars)` instead. Sentence vars may reference `{window}`, resolved from
+   * windowKey/windowVars by the renderer.
+   */
+  windowKey?: TranslationKey;
+  windowVars?: TextVars;
+  summaryKey?: TranslationKey;
+  summaryVars?: TextVars;
+  observationKeys?: Array<TranslationKey | undefined>;
+  observationVars?: Array<TextVars | undefined>;
+  recommendationKeys?: Array<TranslationKey | undefined>;
+  recommendationVars?: Array<TextVars | undefined>;
+  nextActionKeys?: Array<TranslationKey | undefined>;
+  nextActionVars?: Array<TextVars | undefined>;
+  warningKeys?: Array<TranslationKey | undefined>;
+  warningVars?: Array<TextVars | undefined>;
 };
 
 export type CoachInsightRequest = {
@@ -50,6 +72,8 @@ export type AskCoachOptions = {
    */
   idempotencyKey?: string;
   signal?: AbortSignal;
+  /** Optional translator for validation messages; English is used when omitted. */
+  translate?: TranslateFn;
 };
 
 /** A fresh key per logical ask, so a genuine second question is never mistaken for a replay. */
@@ -58,12 +82,12 @@ export function newIdempotencyKey(): string {
   return `coach-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function validate(question: string | undefined, windowDays: WindowDays | undefined): void {
+function validate(question: string | undefined, windowDays: WindowDays | undefined, tr?: TranslateFn): void {
   if (question !== undefined) {
-    if (question.trim().length === 0) throw new Error("Enter a question, or leave it empty for a general review.");
-    if (question.length > MAX_QUESTION_LENGTH) throw new Error(`Keep your question under ${MAX_QUESTION_LENGTH} characters.`);
+    if (question.trim().length === 0) throw new Error(tr ? tr("coachApi.questionEmpty") : "Enter a question, or leave it empty for a general review.");
+    if (question.length > MAX_QUESTION_LENGTH) throw new Error(tr ? tr("coachApi.questionTooLong", { max: MAX_QUESTION_LENGTH }) : `Keep your question under ${MAX_QUESTION_LENGTH} characters.`);
   }
-  if (windowDays !== undefined && !ALLOWED_WINDOW_DAYS.includes(windowDays)) throw new Error("Choose a 7, 30 or 90 day window.");
+  if (windowDays !== undefined && !ALLOWED_WINDOW_DAYS.includes(windowDays)) throw new Error(tr ? tr("coachApi.windowInvalid") : "Choose a 7, 30 or 90 day window.");
 }
 
 /**
@@ -74,8 +98,8 @@ function validate(question: string | undefined, windowDays: WindowDays | undefin
  * has already range-checked every field, and this only guards the shape the renderer depends on.
  */
 export async function askCoach(options: AskCoachOptions = {}): Promise<CoachInsight> {
-  const { question, windowDays = DEFAULT_WINDOW_DAYS, idempotencyKey, signal } = options;
-  validate(question, windowDays);
+  const { question, windowDays = DEFAULT_WINDOW_DAYS, idempotencyKey, signal, translate: tr } = options;
+  validate(question, windowDays, tr);
 
   const body: CoachInsightRequest = { window_days: windowDays };
   if (question !== undefined) body.question = question;
@@ -268,15 +292,16 @@ export const updateMemory = (id: string, kind: CoachMemoryKind, content: string)
 export const deleteMemory = (id: string) =>
   apiClient(`/coach/memories/${id}`, { method: "DELETE" });
 
-export function coachErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+export function coachErrorMessage(error: unknown, tr?: TranslateFn): string {
+  const somethingWrong = tr ? tr("coachApi.somethingWrong") : "Something went wrong. Please try again.";
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : somethingWrong;
   switch (error.status) {
-    case 400: return error.message || "That request was not valid. Try a shorter question.";
-    case 401: return "Please sign in again to use the Coach.";
-    case 409: return "That request was already processed. Ask again to get a new answer.";
-    case 429: return "You have reached the Coach request limit. Wait a minute and try again.";
-    case 502: return "The Coach is temporarily unavailable. Please try again shortly.";
-    case 503: return "The Coach is not configured right now. Please try again later.";
-    default: return error.message || "Something went wrong. Please try again.";
+    case 400: return error.message || (tr ? tr("coachApi.invalidRequest") : "That request was not valid. Try a shorter question.");
+    case 401: return tr ? tr("coachApi.signInAgain") : "Please sign in again to use the Coach.";
+    case 409: return tr ? tr("coachApi.alreadyProcessed") : "That request was already processed. Ask again to get a new answer.";
+    case 429: return tr ? tr("coachApi.rateLimited") : "You have reached the Coach request limit. Wait a minute and try again.";
+    case 502: return tr ? tr("coachApi.unavailable") : "The Coach is temporarily unavailable. Please try again shortly.";
+    case 503: return tr ? tr("coachApi.notConfigured") : "The Coach is not configured right now. Please try again later.";
+    default: return error.message || somethingWrong;
   }
 }

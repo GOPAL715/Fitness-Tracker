@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Activity, AlertTriangle, Check, CloudOff, LogOut, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
 import { TABS, type Tab } from "../features/navigation/tabs";
-import { label as syncLabel, type SyncStatus } from "../lib/offline/syncStatus";
+import { type SyncStatus } from "../lib/offline/syncStatus";
 import { useLocale } from "../lib/i18n";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale, type TranslationKey } from "../lib/locales";
 
@@ -14,6 +14,7 @@ import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale, type TranslationKey } fro
  * speak for itself. The hint is purely cosmetic: it never retries or alters the load.
  */
 export function LoadingScreen({ message }: { message: string }) {
+  const { t } = useLocale();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 3500);
@@ -26,7 +27,7 @@ export function LoadingScreen({ message }: { message: string }) {
         <p className="loading-text">{message}</p>
         {slow && (
           <p className="loading-text" style={{ fontSize: 12, opacity: 0.75, maxWidth: 360, textAlign: "center", lineHeight: 1.6 }}>
-            Still loading — the server sleeps when idle on the free tier, so the first load after a pause can take up to a minute while it wakes up.
+            {t("shell.slowHint")}
           </p>
         )}
       </div>
@@ -36,6 +37,7 @@ export function LoadingScreen({ message }: { message: string }) {
 
 /** Full-screen failure state with a retry action. */
 export function ErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useLocale();
   return (
     <div className="app">
       <div className="loading-wrap" style={{ minHeight: "100vh" }}>
@@ -46,7 +48,7 @@ export function ErrorScreen({ message, onRetry }: { message: string; onRetry: ()
           {message}
         </p>
         <button className="btn" onClick={onRetry}>
-          <RefreshCw size={16} /> Try again
+          <RefreshCw size={16} /> {t("common.tryAgain")}
         </button>
       </div>
     </div>
@@ -69,7 +71,16 @@ type AppShellProps = {
 
 /** Compact connectivity and pending-sync indicator shown in the header. */
 function SyncIndicator({ status }: { status: SyncStatus }) {
+  const { t } = useLocale();
   const offline = status.state === 'offline';
+  const labelText =
+    status.state === 'offline'
+      ? status.pending > 0 ? t("sync.offlinePending", { pending: status.pending }) : t("sync.offline")
+      : status.state === 'syncing' ? t("sync.syncing")
+      : status.state === 'pending' ? t("sync.pending", { pending: status.pending })
+      : status.state === 'failed' ? t("sync.failed", { failed: status.failed })
+      : status.state === 'conflict' ? t(status.conflicts === 1 ? "sync.conflictOne" : "sync.conflictMany", { conflicts: status.conflicts })
+      : t("sync.online");
   return (
     <span
       className="sync-indicator"
@@ -77,12 +88,12 @@ function SyncIndicator({ status }: { status: SyncStatus }) {
       data-state={status.state}
       role="status"
       aria-live="polite"
-      title={'Sync status: ' + status.state}
+      title={t("shell.syncStatusTitle", { state: labelText })}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12,
         color: offline ? 'var(--danger-strong)' : status.state === 'online' ? 'var(--text-muted)' : 'var(--amber)' }}
     >
       {offline && <CloudOff size={13} aria-hidden="true" />}
-      <span>{syncLabel(status)}</span>
+      <span>{labelText}</span>
     </span>
   );
 }
