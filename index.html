@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b1120" />
+    <script>
+      // Theme before first paint (no flash): stored choice wins, else the OS preference,
+      // else the original dark theme.
+      (function () {
+        try {
+          var t = localStorage.getItem("fittrack-theme");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          }
+          document.documentElement.dataset.theme = t;
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "light" ? "#f8fafc" : "#0b1120");
+        } catch (e) { /* private mode etc: dark default stands */ }
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.webp" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

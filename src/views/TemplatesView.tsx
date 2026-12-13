@@ -174,7 +174,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
       {templates.length === 0 ? (
         <div className="card">
           <EmptyState
-            icon={<ClipboardList size={28} color="#64748b" />}
+            icon={<ClipboardList size={28} color="var(--text-faint)" />}
             title="No templates yet"
             message="Build a template once, then start it whenever you train."
             action={
@@ -190,23 +190,23 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
             <div className="card" key={t.id}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc" }}>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
                     {t.name}
-                    {t.is_favorite && <Star size={13} color="#fbbf24" style={{ marginLeft: 6 }} fill="#fbbf24" />}
+                    {t.is_favorite && <Star size={13} color="var(--amber)" style={{ marginLeft: 6 }} fill="var(--amber)" />}
                   </div>
                   <div className="stat-meta" style={{ marginTop: 4 }}>{templateSummary(t, t.items)}</div>
                 </div>
-                <span className="badge" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}>{t.workout_type}</span>
+                <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>{t.workout_type}</span>
               </div>
 
               {t.description && (
-                <p style={{ fontSize: 13, color: "#94a3b8", margin: "10px 0 0", lineHeight: 1.5 }}>{t.description}</p>
+                <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "10px 0 0", lineHeight: 1.5 }}>{t.description}</p>
               )}
 
               <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "14px 0" }}>
                 {(t.items ?? []).slice(0, 4).map((i) => (
                   <div key={i.id} className="template-row">
-                    <span style={{ color: "#cbd5e1", fontSize: 13 }}>{i.exercise?.name ?? "Unknown exercise"}</span>
+                    <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>{i.exercise?.name ?? "Unknown exercise"}</span>
                     <span className="stat-meta">{i.target_sets} × {i.target_reps}</span>
                   </div>
                 ))}
@@ -222,10 +222,10 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
                   <Copy size={14} />
                 </button>
                 <button className="btn btn-secondary btn-sm" onClick={() => toggleFavorite(t)} aria-label="Favorite template">
-                  <Star size={14} color={t.is_favorite ? "#fbbf24" : "#64748b"} />
+                  <Star size={14} color={t.is_favorite ? "var(--amber)" : "var(--text-faint)"} />
                 </button>
                 <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(t)} aria-label="Delete template">
-                  <Trash2 size={14} color="#f87171" />
+                  <Trash2 size={14} color="var(--danger)" />
                 </button>
               </div>
             </div>
@@ -263,11 +263,11 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
 
             <div>
               <div className="stat-label" style={{ marginBottom: 8 }}>Exercises</div>
-              {picked.length === 0 && <p style={{ fontSize: 13, color: "#64748b", margin: "0 0 10px" }}>No exercises added yet.</p>}
+              {picked.length === 0 && <p style={{ fontSize: 13, color: "var(--text-faint)", margin: "0 0 10px" }}>No exercises added yet.</p>}
               <div className="flex-col" style={{ gap: 8 }}>
                 {picked.map((p, idx) => (
                   <div key={`${p.exercise.id}-${idx}`} className="picked-row">
-                    <span style={{ flex: 1, fontSize: 13, color: "#f0f6fc", fontWeight: 600 }}>{p.exercise.name}</span>
+                    <span style={{ flex: 1, fontSize: 13, color: "var(--text-primary)", fontWeight: 600 }}>{p.exercise.name}</span>
                     <input
                       className="form-input set-input"
                       type="number"
@@ -291,7 +291,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
                       }}
                     />
                     <button className="icon-btn" onClick={() => setPicked((prev) => prev.filter((_, i) => i !== idx))} aria-label="Remove exercise">
-                      <X size={14} color="#f87171" />
+                      <X size={14} color="var(--danger)" />
                     </button>
                   </div>
                 ))}
@@ -310,13 +310,13 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
               <div className="picker-overlay">
                 <div className="picker">
                   <div className="picker-head">
-                    <span style={{ fontWeight: 700, color: "#f0f6fc" }}>Choose an exercise</span>
+                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Choose an exercise</span>
                     <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label="Close">
-                      <X size={16} color="#94a3b8" />
+                      <X size={16} color="var(--text-muted)" />
                     </button>
                   </div>
                   <div style={{ position: "relative", marginBottom: 12 }}>
-                    <Search size={16} color="#64748b" style={{ position: "absolute", left: 12, top: 12 }} />
+                    <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
                     <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search exercises" value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
                   </div>
                   <div className="picker-list">
@@ -330,7 +330,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
                           setSearch("");
                         }}
                       >
-                        <span style={{ fontWeight: 600, color: "#f0f6fc" }}>{e.name}</span>
+                        <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{e.name}</span>
                         <span className="stat-meta">{e.muscle_group}</span>
                       </button>
                     ))}
@@ -344,7 +344,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
 
       {confirmDelete && (
         <Modal title="Delete template?" onClose={() => setConfirmDelete(null)}>
-          <p style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.6, marginTop: 0 }}>
+          <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
             “{confirmDelete.name}” will be removed. Your logged workouts are not affected.
           </p>
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 20 }}>

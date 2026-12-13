@@ -89,28 +89,28 @@ export default function AdminView() {
 
       {overview && (
         <div className="stats-grid">
-          <StatTile label="Users" value={overview.users} icon={<Users size={18} />} color="#38bdf8" />
-          <StatTile label="Verified emails" value={overview.verifiedUsers} icon={<BadgeCheck size={18} />} color="#4ade80" />
-          <StatTile label="Workout sessions" value={overview.workoutSessions} icon={<Dumbbell size={18} />} color="#fb923c" />
-          <StatTile label="Meals" value={overview.meals} icon={<Utensils size={18} />} color="#a78bfa" />
-          <StatTile label="Food scans" value={overview.foodScans} icon={<Camera size={18} />} color="#38bdf8" />
-          <StatTile label="Reminders" value={overview.reminders} icon={<Bell size={18} />} color="#fbbf24" />
-          <StatTile label="AI requests" value={overview.aiRequests} icon={<Sparkles size={18} />} color="#a78bfa" />
-          <StatTile label="AI cost (USD)" value={`$${Number(overview.aiCostUsd ?? 0).toFixed(2)}`} icon={<DollarSign size={18} />} color="#4ade80" />
+          <StatTile label="Users" value={overview.users} icon={<Users size={18} />} color="var(--accent)" />
+          <StatTile label="Verified emails" value={overview.verifiedUsers} icon={<BadgeCheck size={18} />} color="var(--success)" />
+          <StatTile label="Workout sessions" value={overview.workoutSessions} icon={<Dumbbell size={18} />} color="var(--warning)" />
+          <StatTile label="Meals" value={overview.meals} icon={<Utensils size={18} />} color="var(--violet)" />
+          <StatTile label="Food scans" value={overview.foodScans} icon={<Camera size={18} />} color="var(--accent)" />
+          <StatTile label="Reminders" value={overview.reminders} icon={<Bell size={18} />} color="var(--amber)" />
+          <StatTile label="AI requests" value={overview.aiRequests} icon={<Sparkles size={18} />} color="var(--violet)" />
+          <StatTile label="AI cost (USD)" value={`$${Number(overview.aiCostUsd ?? 0).toFixed(2)}`} icon={<DollarSign size={18} />} color="var(--success)" />
         </div>
       )}
 
       <div className="card">
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Accounts</div>
-        {loading && <p style={{ color: "#94a3b8", fontSize: 13 }}>Loading accounts…</p>}
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Accounts</div>
+        {loading && <p style={{ color: "var(--text-muted)", fontSize: 13 }}>Loading accounts…</p>}
         {!loading && users.length === 0 && !error && (
-          <p style={{ color: "#94a3b8", fontSize: 13 }}>No accounts found.</p>
+          <p style={{ color: "var(--text-muted)", fontSize: 13 }}>No accounts found.</p>
         )}
         {users.length > 0 && (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr style={{ textAlign: "left", color: "#94a3b8" }}>
+                <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
                   <th style={{ padding: "6px 8px" }}>Email</th>
                   <th style={{ padding: "6px 8px" }}>Verified</th>
                   <th style={{ padding: "6px 8px" }}>Enabled</th>
@@ -123,7 +123,7 @@ export default function AdminView() {
               </thead>
               <tbody>
                 {users.map((user) => (
-                  <tr key={user.id} style={{ borderTop: "1px solid rgba(148,163,184,0.15)" }}>
+                  <tr key={user.id} style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)" }}>
                     <td style={{ padding: "6px 8px" }}>{user.email}</td>
                     <td style={{ padding: "6px 8px" }}>{user.emailVerified ? "Yes" : "No"}</td>
                     <td style={{ padding: "6px 8px" }}>{user.enabled ? "Yes" : "No"}</td>
@@ -134,7 +134,7 @@ export default function AdminView() {
                     <td style={{ padding: "6px 8px" }}>
                       {confirmDeleteId === user.id ? (
                         <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-                          <span style={{ color: "#fca5a5" }}>Delete this account?</span>
+                          <span style={{ color: "var(--danger-strong)" }}>Delete this account?</span>
                           <button className="btn btn-secondary btn-sm" disabled={busyId !== null}
                             onClick={() => void act(user, () => deleteAdminUser(user.id))}>
                             Confirm delete

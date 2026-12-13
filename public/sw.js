@@ -15,7 +15,7 @@
  * any cache a future change might introduce.
  */
 
-const VERSION = "fittrack-v2";
+const VERSION = "fittrack-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 
 const SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest"];

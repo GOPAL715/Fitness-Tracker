@@ -196,7 +196,7 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
 
       {/* Browser support and permission: facts about this browser alone. */}
       <div className="card" style={{ marginBottom: 12 }}>
-        <CardTitle icon={<Smartphone size={18} color="#4ade80" />} title="Browser notifications" />
+        <CardTitle icon={<Smartphone size={18} color="var(--success)" />} title="Browser notifications" />
         <dl style={{ display: "grid", gap: 10, margin: "10px 0 0" }}>
           <Fact
             label="Browser support"
@@ -223,7 +223,7 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
       {/* Server configuration: a fact about the deployment, kept apart from any device. */}
       <div className="card" style={{ marginBottom: 12 }}>
         <CardTitle
-          icon={<Info size={18} color={snapshot.serverConfigured ? "#4ade80" : "#94a3b8"} />}
+          icon={<Info size={18} color={snapshot.serverConfigured ? "var(--success)" : "var(--text-muted)"} />}
           title="Push notifications"
         />
         <dl style={{ display: "grid", gap: 10, margin: "10px 0 0" }}>
@@ -241,7 +241,7 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
       {/* This device, plus a count of the user's other registrations. No names, no endpoints. */}
       <div className="card" style={{ marginBottom: 12 }}>
         <CardTitle
-          icon={<Bell size={18} color={snapshot.thisDeviceSubscribed ? "#4ade80" : "#94a3b8"} />}
+          icon={<Bell size={18} color={snapshot.thisDeviceSubscribed ? "var(--success)" : "var(--text-muted)"} />}
           title="Device status"
         />
         <dl style={{ display: "grid", gap: 10, margin: "10px 0 0" }}>
@@ -262,7 +262,7 @@ function SnapshotBody({ snapshot, busy, result, onEnable, onDisable }: {
       {result && (
         <p
           role="status"
-          style={{ fontSize: 13, margin: "0 0 12px", color: result.ok ? "#4ade80" : "#f87171" }}
+          style={{ fontSize: 13, margin: "0 0 12px", color: result.ok ? "var(--success)" : "var(--danger)" }}
         >
           {result.message}
         </p>
@@ -311,7 +311,7 @@ function CardTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       {icon}
-      <h3 style={{ margin: 0, fontSize: 15, color: "#f0f6fc" }}>{title}</h3>
+      <h3 style={{ margin: 0, fontSize: 15, color: "var(--text-primary)" }}>{title}</h3>
     </div>
   );
 }
@@ -325,15 +325,15 @@ function Fact({ label, value, good, detail }: {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ color: "#94a3b8", fontSize: 13, minWidth: 150 }}>{label}</span>
-        <span style={{ color: "#e2e8f0", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>
-          {good === true && <Check size={13} color="#4ade80" />}
-          {good === false && <ShieldAlert size={13} color="#f87171" />}
+        <span style={{ color: "var(--text-muted)", fontSize: 13, minWidth: 150 }}>{label}</span>
+        <span style={{ color: "var(--text-body)", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {good === true && <Check size={13} color="var(--success)" />}
+          {good === false && <ShieldAlert size={13} color="var(--danger)" />}
           {value}
         </span>
       </div>
       {detail && (
-        <p style={{ color: "#64748b", fontSize: 12, margin: "4px 0 0 150px", lineHeight: 1.5 }}>{detail}</p>
+        <p style={{ color: "var(--text-faint)", fontSize: 12, margin: "4px 0 0 150px", lineHeight: 1.5 }}>{detail}</p>
       )}
     </div>
   );

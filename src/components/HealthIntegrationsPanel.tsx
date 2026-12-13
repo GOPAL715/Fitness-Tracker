@@ -133,7 +133,7 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
       <div className="flex-col" style={{ gap: 10 }}>
         {status.integrations.length === 0 ? (
           <EmptyState
-            icon={<Watch size={28} color="#64748b" />}
+            icon={<Watch size={28} color="var(--text-faint)" />}
             title="No integrations available"
             message="This build does not recognise any health provider."
           />
@@ -203,7 +203,7 @@ function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: 
     <div className="workout-item" data-testid={`integration-${integration.provider}`}>
       <div
         className="workout-icon"
-        style={{ background: `${state.tone}22`, color: state.tone }}
+        style={{ background: `color-mix(in srgb, ${state.tone} 13%, transparent)`, color: state.tone }}
         aria-hidden="true"
       >
         {connected ? <Watch size={20} /> : <Plug size={20} />}
@@ -212,7 +212,7 @@ function IntegrationRow({ integration, busy, onConnect, onSync, onDisconnect }: 
         <div className="workout-title">{integration.label}</div>
         <div className="workout-meta">
           <span className="badge" data-testid={`state-${integration.provider}`}
-            style={{ background: `${state.tone}22`, color: state.tone }}>
+            style={{ background: `color-mix(in srgb, ${state.tone} 13%, transparent)`, color: state.tone }}>
             {state.label}
           </span>
           <span>{availabilityLabel(integration.availability)}</span>
@@ -257,12 +257,12 @@ function ConnectionRow({ connection, busy, canSync, onSync, onDisconnect }: {
   const state = connectionStateLabel(stateOf(connection));
   return (
     <div
-      style={{ marginTop: 8, paddingLeft: 12, borderLeft: "2px solid #1e293b" }}
+      style={{ marginTop: 8, paddingLeft: 12, borderLeft: "2px solid var(--border)" }}
       data-testid={`connection-${connection.id}`}
     >
       <div className="workout-meta">
         <span>{connection.device_name ?? "Connected device"}</span>
-        <span className="badge" style={{ background: `${state.tone}22`, color: state.tone }}>
+        <span className="badge" style={{ background: `color-mix(in srgb, ${state.tone} 13%, transparent)`, color: state.tone }}>
           {state.label}
         </span>
       </div>

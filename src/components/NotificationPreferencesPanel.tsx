@@ -141,8 +141,8 @@ export function NotificationPreferencesPanel() {
     <>
     <div className="card" style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <Moon size={18} color="#4ade80" />
-        <h3 style={{ margin: 0, fontSize: 15, color: "#f0f6fc" }}>Your preferences</h3>
+        <Moon size={18} color="var(--success)" />
+        <h3 style={{ margin: 0, fontSize: 15, color: "var(--text-primary)" }}>Your preferences</h3>
       </div>
       <p className="stat-meta" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
         These are your choices, kept separate from your browser and your devices. Turning them off
@@ -176,10 +176,10 @@ export function NotificationPreferencesPanel() {
       </div>
 
       {status.error && (
-        <p role="status" style={{ fontSize: 13, color: "#f87171", margin: "12px 0 0" }}>{status.error}</p>
+        <p role="status" style={{ fontSize: 13, color: "var(--danger)", margin: "12px 0 0" }}>{status.error}</p>
       )}
       {status.message && !status.error && (
-        <p role="status" style={{ fontSize: 13, color: "#4ade80", margin: "12px 0 0" }}>{status.message}</p>
+        <p role="status" style={{ fontSize: 13, color: "var(--success)", margin: "12px 0 0" }}>{status.message}</p>
       )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center" }}>
@@ -187,12 +187,12 @@ export function NotificationPreferencesPanel() {
           <Save size={15} /> {saving ? "Saving…" : "Save preferences"}
         </button>
         {problem && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#fbbf24" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--amber)" }}>
             <ShieldAlert size={14} /> {problem}
           </span>
         )}
         {status.message && !status.error && !problem && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#4ade80" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--success)" }}>
             <Check size={14} /> Saved
           </span>
         )}
@@ -201,7 +201,7 @@ export function NotificationPreferencesPanel() {
 
     {digestEnabled !== null && (
       <div className="card" style={{ marginBottom: 12 }}>
-        <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "#f0f6fc" }}>Weekly summary email</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "var(--text-primary)" }}>Weekly summary email</h3>
         <p className="stat-meta" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
           One email each Monday with last week's workouts, steps, sleep and habit check-ins.
           Only sent when you turn this on, and only when this deployment has mail configured.
@@ -214,7 +214,7 @@ export function NotificationPreferencesPanel() {
           onChange={(value) => void onToggleDigest(value)}
         />
         {digestError && (
-          <p role="status" style={{ fontSize: 13, color: "#f87171", margin: "12px 0 0" }}>{digestError}</p>
+          <p role="status" style={{ fontSize: 13, color: "var(--danger)", margin: "12px 0 0" }}>{digestError}</p>
         )}
       </div>
     )}
@@ -228,21 +228,21 @@ function QuietHoursFields({ form, saving, update }: {
   update: <K extends keyof NotificationPreferences>(key: K, value: NotificationPreferences[K]) => void;
 }) {
   return (
-    <div style={{ display: "grid", gap: 10, paddingLeft: 12, borderLeft: "2px solid #1e293b" }}>
+    <div style={{ display: "grid", gap: 10, paddingLeft: 12, borderLeft: "2px solid var(--border)" }}>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "#94a3b8" }}>From</span>
+        <span style={{ color: "var(--text-muted)" }}>From</span>
         <input className="form-input" type="time" disabled={saving}
           value={form.quietHoursStart ?? ""}
           onChange={(e) => update("quietHoursStart", e.target.value)} />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "#94a3b8" }}>Until</span>
+        <span style={{ color: "var(--text-muted)" }}>Until</span>
         <input className="form-input" type="time" disabled={saving}
           value={form.quietHoursEnd ?? ""}
           onChange={(e) => update("quietHoursEnd", e.target.value)} />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "#94a3b8" }}>Timezone</span>
+        <span style={{ color: "var(--text-muted)" }}>Timezone</span>
         {/* An explicit field rather than a hidden browser default: the window is a wall-clock range,
             and quietly adopting the browser's zone would move it without telling anyone. */}
         <input className="form-input" type="text" disabled={saving} placeholder="Asia/Kolkata"
@@ -274,8 +274,8 @@ function Toggle({ label, hint, checked, disabled, onChange }: {
       <input type="checkbox" checked={checked} disabled={disabled}
         onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 3 }} />
       <span>
-        <span style={{ display: "block", fontSize: 13, color: "#e2e8f0" }}>{label}</span>
-        <span style={{ display: "block", fontSize: 12, color: "#64748b" }}>{hint}</span>
+        <span style={{ display: "block", fontSize: 13, color: "var(--text-body)" }}>{label}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--text-faint)" }}>{hint}</span>
       </span>
     </label>
   );

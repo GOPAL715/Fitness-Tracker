@@ -27,10 +27,10 @@ function ScreenShell({ title, children }: { title: string; children: React.React
       <div className="auth-card">
         <div className="auth-brand">
           <div className="logo">
-            <Activity size={22} color="#38bdf8" />
+            <Activity size={22} color="var(--accent)" />
           </div>
           <span className="brand-name">
-            AI <span style={{ color: "#38bdf8" }}>FitTrack</span>
+            AI <span style={{ color: "var(--accent)" }}>FitTrack</span>
           </span>
         </div>
         <h1 className="auth-title">{title}</h1>
@@ -99,7 +99,7 @@ export function PasswordResetScreen() {
         <div className="form-group">
           <label className="form-label" htmlFor="new-password">New password</label>
           <div className="input-with-icon">
-            <Lock size={16} color="#64748b" />
+            <Lock size={16} color="var(--text-faint)" />
             <input
               id="new-password"
               className="form-input"
@@ -114,7 +114,7 @@ export function PasswordResetScreen() {
         <div className="form-group">
           <label className="form-label" htmlFor="confirm-password">Confirm new password</label>
           <div className="input-with-icon">
-            <Lock size={16} color="#64748b" />
+            <Lock size={16} color="var(--text-faint)" />
             <input
               id="confirm-password"
               className="form-input"

@@ -152,7 +152,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
 
         {drafts.length === 0 && (
           <div className="set-empty">
-            <Dumbbell size={22} color="#64748b" />
+            <Dumbbell size={22} color="var(--text-faint)" />
             <span>No exercises yet. Add one to start logging sets.</span>
           </div>
         )}
@@ -161,11 +161,11 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
           <div key={d.key} className="set-block">
             <div className="set-block-head">
               <div>
-                <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>{d.exercise.name}</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{d.exercise.name}</span>
                 <span className="badge badge-pending" style={{ marginLeft: 8 }}>{d.exercise.muscle_group}</span>
               </div>
               <button className="icon-btn" onClick={() => removeExercise(d.key)} aria-label={`Remove ${d.exercise.name}`}>
-                <Trash2 size={15} color="#f87171" />
+                <Trash2 size={15} color="var(--danger)" />
               </button>
             </div>
 
@@ -184,7 +184,7 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
                   <div className="set-row-actions">
                     {orm !== null && <span className="set-orm" title="Estimated one rep max">≈{orm}</span>}
                     <button className="icon-btn" onClick={() => removeSet(d.key, s.key)} aria-label="Remove set">
-                      <X size={14} color="#64748b" />
+                      <X size={14} color="var(--text-faint)" />
                     </button>
                   </div>
                 </div>
@@ -232,22 +232,22 @@ export default function SessionLogger({ exercises, onClose, onSaved, onQueued, i
           <div className="picker-overlay">
             <div className="picker">
               <div className="picker-head">
-                <span style={{ fontWeight: 700, color: "#f0f6fc" }}>Choose an exercise</span>
+                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Choose an exercise</span>
                 <button className="icon-btn" onClick={() => setPickerOpen(false)} aria-label="Close">
-                  <X size={16} color="#94a3b8" />
+                  <X size={16} color="var(--text-muted)" />
                 </button>
               </div>
               <div style={{ position: "relative", marginBottom: 12 }}>
-                <Search size={16} color="#64748b" style={{ position: "absolute", left: 12, top: 12 }} />
+                <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
                 <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search exercises" value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
               </div>
               <div className="picker-list">
                 {filtered.length === 0 ? (
-                  <p style={{ color: "#64748b", fontSize: 14, textAlign: "center", padding: 20 }}>No exercises found.</p>
+                  <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No exercises found.</p>
                 ) : (
                   filtered.map((e) => (
                     <button key={e.id} className="picker-item" onClick={() => addExercise(e)}>
-                      <span style={{ fontWeight: 600, color: "#f0f6fc" }}>{e.name}</span>
+                      <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{e.name}</span>
                       <span className="stat-meta">{e.muscle_group} · {e.equipment}</span>
                     </button>
                   ))

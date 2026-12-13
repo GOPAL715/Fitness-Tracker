@@ -168,11 +168,11 @@ export default function CalendarView() {
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <button className="icon-btn" onClick={() => setMonthOffset((v) => v - 1)} aria-label="Previous month">
-            <ChevronLeft size={18} color="#94a3b8" />
+            <ChevronLeft size={18} color="var(--text-muted)" />
           </button>
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>{monthLabel}</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{monthLabel}</span>
           <button className="icon-btn" onClick={() => setMonthOffset((v) => Math.min(0, v + 1))} aria-label="Next month">
-            <ChevronRight size={18} color="#94a3b8" />
+            <ChevronRight size={18} color="var(--text-muted)" />
           </button>
         </div>
 
@@ -198,11 +198,11 @@ export default function CalendarView() {
               >
                 <span className="cal-day">{Number(date.slice(8))}</span>
                 <div className="cal-dots">
-                  {d?.workout ? <span className="cal-dot" style={{ background: "#38bdf8" }} /> : null}
-                  {d?.meals ? <span className="cal-dot" style={{ background: "#fb923c" }} /> : null}
-                  {d?.body ? <span className="cal-dot" style={{ background: "#4ade80" }} /> : null}
-                  {d?.pr ? <span className="cal-dot" style={{ background: "#fbbf24" }} /> : null}
-                  {d?.habits ? <span className="cal-dot" style={{ background: "#a78bfa" }} /> : null}
+                  {d?.workout ? <span className="cal-dot" style={{ background: "var(--accent)" }} /> : null}
+                  {d?.meals ? <span className="cal-dot" style={{ background: "var(--warning)" }} /> : null}
+                  {d?.body ? <span className="cal-dot" style={{ background: "var(--success)" }} /> : null}
+                  {d?.pr ? <span className="cal-dot" style={{ background: "var(--amber)" }} /> : null}
+                  {d?.habits ? <span className="cal-dot" style={{ background: "var(--violet)" }} /> : null}
                 </div>
               </button>
             );
@@ -210,25 +210,25 @@ export default function CalendarView() {
         </div>
 
         <div className="cal-legend">
-          <Legend color="#38bdf8" label="Workout" />
-          <Legend color="#fb923c" label="Nutrition" />
-          <Legend color="#4ade80" label="Body" />
-          <Legend color="#fbbf24" label="PR" />
-          <Legend color="#a78bfa" label="Habits" />
+          <Legend color="var(--accent)" label="Workout" />
+          <Legend color="var(--warning)" label="Nutrition" />
+          <Legend color="var(--success)" label="Body" />
+          <Legend color="var(--amber)" label="PR" />
+          <Legend color="var(--violet)" label="Habits" />
         </div>
       </div>
 
       {/* Day summary */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <CalendarIcon size={18} color="#38bdf8" />
-          <span style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc" }}>{formatLongDate(selectedDate)}</span>
+          <CalendarIcon size={18} color="var(--accent)" />
+          <span style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{formatLongDate(selectedDate)}</span>
         </div>
         <p className="stat-meta" style={{ marginBottom: 18, display: "block" }}>Complete summary for this day</p>
 
         {show("health") && summaryPanel.dayMetric && (
           <DayRow
-            icon={<HeartPulse size={16} color="#f87171" />}
+            icon={<HeartPulse size={16} color="var(--danger)" />}
             label="Daily health"
             value={`Readiness ${summaryPanel.dayMetric.readiness ?? 0}/100`}
             detail={`${summaryPanel.dayMetric.sleep_hours ?? 0}h sleep · ${(summaryPanel.dayMetric.steps ?? 0).toLocaleString()} steps · ${summaryPanel.dayMetric.water_oz ?? 0} oz water`}
@@ -237,7 +237,7 @@ export default function CalendarView() {
 
         {show("workout") && summaryPanel.daySessions.length > 0 && (
           <DayRow
-            icon={<Dumbbell size={16} color="#38bdf8" />}
+            icon={<Dumbbell size={16} color="var(--accent)" />}
             label={`${summaryPanel.daySessions.length} detailed session${summaryPanel.daySessions.length === 1 ? "" : "s"}`}
             value={`${summaryPanel.sessionVolume.toLocaleString()} lb volume`}
             detail={summaryPanel.daySessions.map((s) => s.title).join(", ")}
@@ -247,7 +247,7 @@ export default function CalendarView() {
 
         {show("nutrition") && summaryPanel.dayMeals.length > 0 && (
           <DayRow
-            icon={<Utensils size={16} color="#fb923c" />}
+            icon={<Utensils size={16} color="var(--warning)" />}
             label={`${summaryPanel.dayMeals.length} meal${summaryPanel.dayMeals.length === 1 ? "" : "s"} logged`}
             value={`${summaryPanel.mealTotals.calories} kcal`}
             detail={`${summaryPanel.dayMeals.map((m) => (m.meal_type ?? "meal").toLowerCase()).join(", ")}`}
@@ -256,7 +256,7 @@ export default function CalendarView() {
 
         {show("body") && summaryPanel.dayBody && (
           <DayRow
-            icon={<Ruler size={16} color="#4ade80" />}
+            icon={<Ruler size={16} color="var(--success)" />}
             label="Body measurement"
             value={`${summaryPanel.dayBody.weight_lb} lb`}
             detail={`${summaryPanel.dayBody.body_fat_pct ?? 0}% body fat · waist ${summaryPanel.dayBody.waist_in ?? 0} in`}
@@ -265,7 +265,7 @@ export default function CalendarView() {
 
         {show("pr") && summaryPanel.dayPRs.length > 0 && (
           <DayRow
-            icon={<Trophy size={16} color="#fbbf24" />}
+            icon={<Trophy size={16} color="var(--amber)" />}
             label={`${summaryPanel.dayPRs.length} personal record${summaryPanel.dayPRs.length === 1 ? "" : "s"}`}
             value={summaryPanel.dayPRs[0].exercise}
             detail={summaryPanel.dayPRs.map((r) => `${r.exercise} ${r.record_value} ${r.unit}`).join(" · ")}
@@ -274,7 +274,7 @@ export default function CalendarView() {
 
         {show("habits") && summaryPanel.dayLogs.length > 0 && (
           <DayRow
-            icon={<Repeat size={16} color="#a78bfa" />}
+            icon={<Repeat size={16} color="var(--violet)" />}
             label={`${summaryPanel.dayLogs.length} habit${summaryPanel.dayLogs.length === 1 ? "" : "s"} completed`}
             value={totalHabits > 0 ? `${Math.round((summaryPanel.dayLogs.length / totalHabits) * 100)}% of habits` : ""}
             detail={summaryPanel.dayLogs.map((l) => l.name).join(", ")}
@@ -289,7 +289,7 @@ export default function CalendarView() {
           summaryPanel.dayLogs.length === 0 &&
           !summaryPanel.dayMetric && (
             <EmptyState
-              icon={<CalendarIcon size={28} color="#64748b" />}
+              icon={<CalendarIcon size={28} color="var(--text-faint)" />}
               title="Nothing recorded this day"
               message="Pick another date, or log a workout or meal to fill in this day."
             />
@@ -298,11 +298,11 @@ export default function CalendarView() {
 
       {/* History timeline */}
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "#cbd5e1", margin: "0 0 12px" }}>Recent history</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Recent history</h3>
         {timeline.filter((e) => show(e.kind)).length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<Clock size={28} color="#64748b" />}
+              icon={<Clock size={28} color="var(--text-faint)" />}
               title="No history yet"
               message="Your logged workouts, meals and measurements will appear here."
             />
@@ -316,7 +316,7 @@ export default function CalendarView() {
                   <div className="timeline-marker" style={{ background: kindColor(e.kind) }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>{e.title}</span>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{e.title}</span>
                       <span className="stat-meta">{formatDayMonth(e.date)}</span>
                     </div>
                     <span className="stat-meta">{e.detail}</span>
@@ -332,7 +332,7 @@ export default function CalendarView() {
 
 function Legend({ color, label }: { color: string; label: string }) {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>
       <span className="cal-dot" style={{ background: color }} />
       {label}
     </span>
@@ -342,24 +342,24 @@ function Legend({ color, label }: { color: string; label: string }) {
 function DayRow({ icon, label, value, detail }: { icon: React.ReactNode; label: string; value: string; detail: string }) {
   return (
     <div className="day-row">
-      <div className="stat-icon" style={{ background: "rgba(148,163,184,0.1)", width: 34, height: 34 }}>{icon}</div>
+      <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--text-muted) 10%, transparent)", width: 34, height: 34 }}>{icon}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>{label}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{label}</div>
         <span className="stat-meta">{detail}</span>
       </div>
-      <span style={{ fontSize: 13, fontWeight: 700, color: "#38bdf8", whiteSpace: "nowrap" }}>{value}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>{value}</span>
     </div>
   );
 }
 
 function kindColor(kind: Filter): string {
   switch (kind) {
-    case "workout": return "#38bdf8";
-    case "nutrition": return "#fb923c";
-    case "body": return "#4ade80";
-    case "pr": return "#fbbf24";
-    case "habits": return "#a78bfa";
-    default: return "#64748b";
+    case "workout": return "var(--accent)";
+    case "nutrition": return "var(--warning)";
+    case "body": return "var(--success)";
+    case "pr": return "var(--amber)";
+    case "habits": return "var(--violet)";
+    default: return "var(--text-faint)";
   }
 }
 

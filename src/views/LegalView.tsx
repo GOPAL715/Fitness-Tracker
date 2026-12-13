@@ -141,20 +141,20 @@ export function LegalView({ page }: { page: "privacy" | "terms" }) {
         <p className="auth-sub">Effective {EFFECTIVE} · {OPERATOR}</p>
         {sections.map((section) => (
           <section key={section.title} style={{ marginBottom: 18 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc", margin: "0 0 8px" }}>{section.title}</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)", margin: "0 0 8px" }}>{section.title}</h2>
             {section.body.map((paragraph) => (
-              <p key={paragraph.slice(0, 32)} style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.65, margin: "0 0 8px" }}>
+              <p key={paragraph.slice(0, 32)} style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.65, margin: "0 0 8px" }}>
                 {paragraph}
               </p>
             ))}
           </section>
         ))}
-        <p style={{ fontSize: 13, color: "#94a3b8", marginTop: 18 }}>
-          <a href="/" style={{ color: "#38bdf8" }}>Back to AI FitTrack</a>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 18 }}>
+          <a href="/" style={{ color: "var(--accent)" }}>Back to AI FitTrack</a>
           {" · "}
           {isPrivacy
-            ? <a href="/terms" style={{ color: "#38bdf8" }}>Terms of Service</a>
-            : <a href="/privacy" style={{ color: "#38bdf8" }}>Privacy Policy</a>}
+            ? <a href="/terms" style={{ color: "var(--accent)" }}>Terms of Service</a>
+            : <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy Policy</a>}
         </p>
       </div>
     </div>

@@ -311,7 +311,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Sessions</span>
-            <div className="stat-icon" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}><Dumbbell size={18} /></div>
+            <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}><Dumbbell size={18} /></div>
           </div>
           <div className="stat-value">{stats.sessions}</div>
           <span className="stat-meta">with set detail</span>
@@ -319,7 +319,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Total volume</span>
-            <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "#4ade80" }}><TrendingUp size={18} /></div>
+            <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "var(--success)" }}><TrendingUp size={18} /></div>
           </div>
           <div className="stat-value">{stats.volume.toLocaleString()}</div>
           <span className="stat-meta">lb lifted · weight × reps</span>
@@ -327,7 +327,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Working sets</span>
-            <div className="stat-icon" style={{ background: "rgba(251,191,36,0.14)", color: "#fbbf24" }}><ClipboardList size={18} /></div>
+            <div className="stat-icon" style={{ background: "rgba(251,191,36,0.14)", color: "var(--amber)" }}><ClipboardList size={18} /></div>
           </div>
           <div className="stat-value">{stats.sets}</div>
           <span className="stat-meta">logged across sessions</span>
@@ -335,7 +335,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Training time</span>
-            <div className="stat-icon" style={{ background: "rgba(251,146,60,0.14)", color: "#fb923c" }}><Timer size={18} /></div>
+            <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--warning) 14%, transparent)", color: "var(--warning)" }}><Timer size={18} /></div>
           </div>
           <div className="stat-value">{stats.minutes}</div>
           <span className="stat-meta">minutes recorded</span>
@@ -371,7 +371,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           {plan.length === 0 ? (
             <div className="card">
               <EmptyState
-                icon={<Calendar size={28} color="#64748b" />}
+                icon={<Calendar size={28} color="var(--text-faint)" />}
                 title="No plan yet"
                 message="Your weekly plan will appear here once it is created."
                 action={
@@ -388,20 +388,20 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                 <div
                   className="workout-item"
                   key={s.id}
-                  style={isToday ? { borderColor: "#38bdf8", background: "rgba(56,189,248,0.06)" } : undefined}
+                  style={isToday ? { borderColor: "var(--accent)", background: "color-mix(in srgb, var(--accent) 6%, transparent)" } : undefined}
                 >
                   <div
                     className="workout-icon"
                     style={{
-                      background: isToday ? "rgba(56,189,248,0.18)" : "rgba(148,163,184,0.1)",
-                      color: isToday ? "#38bdf8" : "#94a3b8",
+                      background: isToday ? "color-mix(in srgb, var(--accent) 18%, transparent)" : "color-mix(in srgb, var(--text-muted) 10%, transparent)",
+                      color: isToday ? "var(--accent)" : "var(--text-muted)",
                     }}
                   >
                     <span style={{ fontSize: 12, fontWeight: 800 }}>{DAY_LABELS[s.day_index]}</span>
                   </div>
                   <div className="workout-info">
                     <div className="workout-title">
-                      {s.title} {isToday && <span style={{ color: "#38bdf8", fontSize: 12 }}>· Today</span>}
+                      {s.title} {isToday && <span style={{ color: "var(--accent)", fontSize: 12 }}>· Today</span>}
                     </div>
                     <div className="workout-meta">
                       <span>{s.workout_type}</span>
@@ -434,7 +434,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           {sessions.length === 0 ? (
             <div className="card">
               <EmptyState
-                icon={<Dumbbell size={28} color="#64748b" />}
+                icon={<Dumbbell size={28} color="var(--text-faint)" />}
                 title="No detailed sessions yet"
                 message="Use Log workout to record exercises with sets, reps and weight. Your volume and estimated one-rep max are calculated automatically."
                 action={
@@ -451,7 +451,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                 <div className="card" key={s.id}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
                     <div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc" }}>{s.title}</div>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{s.title}</div>
                       <div className="workout-meta" style={{ marginTop: 4 }}>
                         <span>{formatDate(s.started_at.slice(0, 10))}</span>
                         <span>{s.workout_type}</span>
@@ -460,7 +460,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                       </div>
                     </div>
                     <button className="btn btn-secondary btn-sm" onClick={() => deleteSession(s.id)} disabled={busyId === s.id} aria-label="Delete session">
-                      <Trash2 size={14} color="#f87171" />
+                      <Trash2 size={14} color="var(--danger)" />
                     </button>
                   </div>
 
@@ -481,7 +481,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                       return (
                         <div key={we.id}>
                           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
                               {we.exercise?.name ?? "Exercise"}
                             </span>
                             <span className="stat-meta">{we.exercise?.muscle_group}</span>
@@ -499,7 +499,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                   </div>
 
                   {s.notes && (
-                    <p style={{ fontSize: 13, color: "#94a3b8", margin: "12px 0 0", lineHeight: 1.5 }}>{s.notes}</p>
+                    <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "12px 0 0", lineHeight: 1.5 }}>{s.notes}</p>
                   )}
                 </div>
               );
@@ -553,7 +553,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
           {workouts.length === 0 ? (
             <div className="card">
               <EmptyState
-                icon={<ClipboardList size={28} color="#64748b" />}
+                icon={<ClipboardList size={28} color="var(--text-faint)" />}
                 title="No sessions logged"
                 message="Quick-logged sessions appear here with duration, calories and intensity."
                 action={
@@ -569,8 +569,8 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                 <div
                   className="workout-icon"
                   style={{
-                    background: w.completed ? "rgba(74,222,128,0.14)" : "rgba(148,163,184,0.1)",
-                    color: w.completed ? "#4ade80" : "#94a3b8",
+                    background: w.completed ? "rgba(74,222,128,0.14)" : "color-mix(in srgb, var(--text-muted) 10%, transparent)",
+                    color: w.completed ? "var(--success)" : "var(--text-muted)",
                   }}
                 >
                   <Dumbbell size={20} />
@@ -586,7 +586,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                     <span className={`badge badge-${w.intensity.toLowerCase()}`}>{w.intensity}</span>
                   </div>
                   {w.notes && (
-                    <p style={{ fontSize: 12, color: "#64748b", margin: "6px 0 0", lineHeight: 1.5 }}>{w.notes}</p>
+                    <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "6px 0 0", lineHeight: 1.5 }}>{w.notes}</p>
                   )}
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -594,7 +594,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
                     {w.completed ? <Check size={14} /> : <Play size={14} />}
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => deleteWorkout(w.id)} disabled={busyId === w.id} aria-label="Delete workout">
-                    <Trash2 size={14} color="#f87171" />
+                    <Trash2 size={14} color="var(--danger)" />
                   </button>
                 </div>
               </div>

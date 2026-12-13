@@ -71,7 +71,7 @@ export function BarcodeScanner({
 
   return (
     <div style={{ marginBottom: 12 }}>
-      <video ref={videoRef} muted playsInline style={{ width: "100%", borderRadius: 10, background: "#0b1120" }} />
+      <video ref={videoRef} muted playsInline style={{ width: "100%", borderRadius: 10, background: "var(--bg)" }} />
       {error && <p className="form-error" role="alert"><span>{error}</span></p>}
       <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} style={{ marginTop: 8 }}>
         Close scanner

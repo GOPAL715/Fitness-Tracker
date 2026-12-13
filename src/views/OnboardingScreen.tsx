@@ -59,7 +59,7 @@ export default function OnboardingScreen({ profile, onComplete }: Props) {
       <div className="auth-card auth-card-wide">
         <div className="auth-brand">
           <div className="logo">
-            <UserCog size={22} color="#38bdf8" />
+            <UserCog size={22} color="var(--accent)" />
           </div>
           <span className="brand-name">Set up your profile</span>
         </div>

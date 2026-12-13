@@ -228,7 +228,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
       {habits.length === 0 ? (
         <div className="card">
           <EmptyState
-            icon={<Repeat size={28} color="#64748b" />}
+            icon={<Repeat size={28} color="var(--text-faint)" />}
             title="No habits yet"
             message="Add habits like drinking water, hitting your step goal or sleeping 7+ hours."
             action={
@@ -248,12 +248,12 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                   max={habits.length}
                   size={110}
                   stroke={11}
-                  color="#4ade80"
+                  color="var(--success)"
                   label={`${completedToday}/${habits.length}`}
                   sublabel="TODAY"
                 />
                 <div>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc" }}>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
                     {completedToday === habits.length ? "Every habit done today" : `${habits.length - completedToday} habit${habits.length - completedToday === 1 ? "" : "s"} left today`}
                   </div>
                   <span className="stat-meta">Consistency beats intensity</span>
@@ -261,13 +261,13 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
               </div>
               <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
                 <div>
-                  <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                     {Math.max(0, ...habits.map((h) => habitStreak(h.id, logs)))}
                   </div>
                   <span className="stat-meta">current streak</span>
                 </div>
                 <div>
-                  <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>{habits.length}</div>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>{habits.length}</div>
                   <span className="stat-meta">habits tracked</span>
                 </div>
               </div>
@@ -284,15 +284,15 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
               return (
                 <div className="card habit-row" key={h.id}>
                   <div className="habit-head">
-                    <div className="habit-icon" style={{ background: `${h.color}22` }}>
+                    <div className="habit-icon" style={{ background: `color-mix(in srgb, ${h.color} 13%, transparent)` }}>
                       <HabitIcon name={h.icon} color={h.color} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>{h.name}</div>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{h.name}</div>
                       <div className="workout-meta">
                         <span>{doneCount}/{h.target_per_week} this week</span>
                         {streak > 0 && (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#fb923c", fontWeight: 600 }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--warning)", fontWeight: 600 }}>
                             <Flame size={13} /> {streak} day streak
                           </span>
                         )}
@@ -300,7 +300,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                       </div>
                     </div>
                     <button className="icon-btn" onClick={() => setConfirmDelete(h)} aria-label={`Delete ${h.name}`}>
-                      <Trash2 size={15} color="#f87171" />
+                      <Trash2 size={15} color="var(--danger)" />
                     </button>
                   </div>
 
@@ -312,7 +312,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                         <button
                           key={d}
                           className={`habit-day ${done ? "habit-day-done" : ""} ${isToday ? "habit-day-today" : ""}`}
-                          style={done ? { background: `${h.color}2e`, borderColor: h.color } : undefined}
+                          style={done ? { background: `color-mix(in srgb, ${h.color} 18%, transparent)`, borderColor: h.color } : undefined}
                           onClick={() => toggle(h, d)}
                           disabled={busyId === h.id}
                           aria-label={`${h.name} on ${d}`}
@@ -335,8 +335,8 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Bell size={18} color="#38bdf8" />
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: "#cbd5e1", margin: 0 }}>Reminders</h3>
+            <Bell size={18} color="var(--accent)" />
+            <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Reminders</h3>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={() => { setError(null); setOpenReminder(true); }}>
             <Plus size={14} /> Add reminder
@@ -346,7 +346,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
         {reminders.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<Bell size={28} color="#64748b" />}
+              icon={<Bell size={28} color="var(--text-faint)" />}
               title="No reminders set"
               message="Schedule nudges for workouts, water, meals and sleep with quiet hours respected."
             />
@@ -355,7 +355,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
           <div className="flex-col" style={{ gap: 10 }}>
             {reminders.map((r) => (
               <div className="workout-item" key={r.id}>
-                <div className="workout-icon" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}>
+                <div className="workout-icon" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>
                   <Bell size={18} />
                 </div>
                 <div className="workout-info">
@@ -373,7 +373,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
                     {r.enabled ? "Disable" : "Enable"}
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => deleteReminder(r.id)} disabled={busyId === r.id} aria-label="Delete reminder">
-                    <Trash2 size={14} color="#f87171" />
+                    <Trash2 size={14} color="var(--danger)" />
                   </button>
                 </div>
               </div>
@@ -509,7 +509,7 @@ export default function HabitsView({ habits, logs, reminders, onRefresh }: Props
 
       {confirmDelete && (
         <Modal title="Delete habit?" onClose={() => setConfirmDelete(null)}>
-          <p style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.6, marginTop: 0 }}>
+          <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
             &ldquo;{confirmDelete.name}&rdquo; and its check-in history will be removed.
           </p>
           {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}

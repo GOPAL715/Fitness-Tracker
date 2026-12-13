@@ -278,33 +278,33 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       <div className="card">
         <div className="ring-wrap" style={{ justifyContent: "space-around", flexWrap: "wrap", gap: 28 }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            <ProgressRing value={totals.calories} max={calorieTarget} size={130} stroke={12} color="#fb923c" sublabel="CALORIES" />
+            <ProgressRing value={totals.calories} max={calorieTarget} size={130} stroke={12} color="var(--warning)" sublabel="CALORIES" />
             <span className="stat-meta">{Math.max(0, calorieTarget - totals.calories)} remaining</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            <ProgressRing value={totals.protein} max={proteinTarget} size={130} stroke={12} color="#38bdf8" sublabel="PROTEIN" />
+            <ProgressRing value={totals.protein} max={proteinTarget} size={130} stroke={12} color="var(--accent)" sublabel="PROTEIN" />
             <span className="stat-meta">{totals.protein}g of {proteinTarget}g</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            <ProgressRing value={todayMetric?.water_oz ?? 0} max={waterTarget} size={130} stroke={12} color="#22d3ee" sublabel="WATER" />
+            <ProgressRing value={todayMetric?.water_oz ?? 0} max={waterTarget} size={130} stroke={12} color="var(--cyan)" sublabel="WATER" />
             <span className="stat-meta">{todayMetric?.water_oz ?? 0} of {waterTarget} oz</span>
           </div>
         </div>
       </div>
 
       <div className="grid-4">
-        <MacroCard icon={<Flame size={18} />} label="Calories" value={totals.calories} unit="kcal" color="#fb923c" target={calorieTarget} />
-        <MacroCard icon={<Beef size={18} />} label="Protein" value={totals.protein} unit="g" color="#38bdf8" target={proteinTarget} />
-        <MacroCard icon={<Utensils size={18} />} label="Carbs" value={totals.carbs} unit="g" color="#4ade80" target={Math.round(calorieTarget * 0.45 / 4)} />
-        <MacroCard icon={<Droplets size={18} />} label="Fat" value={totals.fat} unit="g" color="#a78bfa" target={Math.round(calorieTarget * 0.28 / 9)} />
+        <MacroCard icon={<Flame size={18} />} label="Calories" value={totals.calories} unit="kcal" color="var(--warning)" target={calorieTarget} />
+        <MacroCard icon={<Beef size={18} />} label="Protein" value={totals.protein} unit="g" color="var(--accent)" target={proteinTarget} />
+        <MacroCard icon={<Utensils size={18} />} label="Carbs" value={totals.carbs} unit="g" color="var(--success)" target={Math.round(calorieTarget * 0.45 / 4)} />
+        <MacroCard icon={<Droplets size={18} />} label="Fat" value={totals.fat} unit="g" color="var(--violet)" target={Math.round(calorieTarget * 0.28 / 9)} />
       </div>
 
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "#cbd5e1", margin: "0 0 12px" }}>Today's meals</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Today's meals</h3>
         {todayMeals.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<Utensils size={28} color="#64748b" />}
+              icon={<Utensils size={28} color="var(--text-faint)" />}
               title="No meals logged today"
               message="Log a meal manually or scan a photo to see how your nutrition supports training."
               action={
@@ -327,7 +327,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
               return (
                 <div className="card" key={m.id}>
                   <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                    <div className="workout-icon" style={{ background: "rgba(251,146,60,0.14)", color: "#fb923c" }}>
+                    <div className="workout-icon" style={{ background: "color-mix(in srgb, var(--warning) 14%, transparent)", color: "var(--warning)" }}>
                       {mealIcon[m.meal_type as keyof typeof mealIcon] ?? <Utensils size={18} />}
                     </div>
                     <div className="workout-info">
@@ -339,7 +339,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                         <span>{m.carbs_g}g carbs</span>
                         <span>{m.fat_g}g fat</span>
                         {m.source === "scanner" && (
-                          <span className="badge" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}>
+                          <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>
                             <Camera size={11} /> AI scanned
                           </span>
                         )}
@@ -352,7 +352,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                         </button>
                       )}
                       <button className="btn btn-secondary btn-sm" onClick={() => deleteMeal(m.id)} aria-label="Delete meal">
-                        <Trash2 size={14} color="#f87171" />
+                        <Trash2 size={14} color="var(--danger)" />
                       </button>
                     </div>
                   </div>
@@ -361,7 +361,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
                       {items.map((i) => (
                         <div key={i.id} className="template-row">
-                          <span style={{ color: "#cbd5e1", fontSize: 13 }}>
+                          <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                             {i.food_name} <span className="stat-meta">· {Math.round(i.grams)}g</span>
                           </span>
                           <span className="stat-meta">
@@ -380,14 +380,14 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
 
       {recentMeals.length > 0 && (
         <div>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "#cbd5e1", margin: "0 0 4px" }}>Quick add</h3>
-          <p style={{ fontSize: 13, color: "#94a3b8", margin: "0 0 12px" }}>Log a meal you have eaten before in one tap.</p>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 4px" }}>Quick add</h3>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>Log a meal you have eaten before in one tap.</p>
           <div className="grid-3">
             {recentMeals.map((m) => (
               <button key={m.id} className="card" onClick={() => repeatMeal(m)} style={{ textAlign: "left", cursor: "pointer" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>{m.name}</span>
-                  <Plus size={15} color="#38bdf8" />
+                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{m.name}</span>
+                  <Plus size={15} color="var(--accent)" />
                 </div>
                 <span className="stat-meta">{m.calories} kcal · {m.protein_g}g protein · {formatDate(m.meal_date)}</span>
               </button>
@@ -397,12 +397,12 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       )}
 
       <div className="card">
-        <h3 style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", margin: "0 0 16px" }}>This week's nutrition</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", margin: "0 0 16px" }}>This week's nutrition</h3>
         <div className="grid-4">
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "#f0f6fc" }}>{Math.round(weekTotals.calories / 7).toLocaleString()}</div><span className="stat-meta">avg calories per day</span></div>
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "#f0f6fc" }}>{Math.round(weekTotals.protein / 7)}g</div><span className="stat-meta">avg protein per day</span></div>
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "#f0f6fc" }}>{Math.round(weekTotals.carbs / 7)}g</div><span className="stat-meta">avg carbs per day</span></div>
-          <div><div style={{ fontSize: 22, fontWeight: 800, color: "#f0f6fc" }}>{fiberTotal}g</div><span className="stat-meta">fiber today</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.calories / 7).toLocaleString()}</div><span className="stat-meta">avg calories per day</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.protein / 7)}g</div><span className="stat-meta">avg protein per day</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{Math.round(weekTotals.carbs / 7)}g</div><span className="stat-meta">avg carbs per day</span></div>
+          <div><div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>{fiberTotal}g</div><span className="stat-meta">fiber today</span></div>
         </div>
       </div>
 
@@ -427,7 +427,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
             <div>
               <div className="stat-label" style={{ marginBottom: 8 }}>Foods in this meal</div>
               {drafts.length === 0 && (
-                <p style={{ fontSize: 13, color: "#64748b", margin: "0 0 10px" }}>
+                <p style={{ fontSize: 13, color: "var(--text-faint)", margin: "0 0 10px" }}>
                   Search the nutrition database to add foods.
                 </p>
               )}
@@ -445,7 +445,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                           </div>
                         </div>
                         <button className="icon-btn" onClick={() => setDrafts((prev) => prev.filter((_, i) => i !== idx))} aria-label="Remove item">
-                          <X size={15} color="#f87171" />
+                          <X size={15} color="var(--danger)" />
                         </button>
                       </div>
                       <div className="scan-item-controls">
@@ -489,9 +489,9 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
               <div className="picker-overlay">
                 <div className="picker">
                   <div className="picker-head">
-                    <span style={{ fontWeight: 700, color: "#f0f6fc" }}>{pickerTarget !== null ? "Change food" : "Add food"}</span>
+                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{pickerTarget !== null ? "Change food" : "Add food"}</span>
                     <button className="icon-btn" onClick={() => { setFoodPickerOpen(false); setPickerTarget(null); }} aria-label="Close">
-                      <X size={16} color="#94a3b8" />
+                      <X size={16} color="var(--text-muted)" />
                     </button>
                   </div>
                   <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -527,18 +527,18 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                     />
                   )}
                   <div style={{ position: "relative", marginBottom: 12 }}>
-                    <Search size={16} color="#64748b" style={{ position: "absolute", left: 12, top: 12 }} />
+                    <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
                     <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search the nutrition database" value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
                   </div>
                   <div className="picker-list">
                     {filteredFoods.map((f) => (
                       <button key={f.id} className="picker-item" onClick={() => addDraft(f)}>
-                        <span style={{ fontWeight: 600, color: "#f0f6fc" }}>{f.name}</span>
+                        <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{f.name}</span>
                         <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
                       </button>
                     ))}
                     {filteredFoods.length === 0 && (
-                      <p style={{ color: "#64748b", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food found.</p>
+                      <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food found.</p>
                     )}
                   </div>
                 </div>
@@ -548,7 +548,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
             {customOpen && (
               <Modal title="Create custom food" onClose={() => setCustomOpen(false)}>
                 <div className="flex-col" style={{ gap: 14 }}>
-                  <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
                     Your own food, saved to your personal list. Values are per 100 g — the same basis as the catalog. Barcode is optional.
                   </p>
                   {customError && <div className="form-error" role="alert"><span>{customError}</span></div>}
@@ -635,9 +635,9 @@ function MacroCard({
     <div className="card">
       <div className="stat-tile-top" style={{ marginBottom: 10 }}>
         <span className="stat-label">{label}</span>
-        <div className="stat-icon" style={{ background: `${color}22`, color }}>{icon}</div>
+        <div className="stat-icon" style={{ background: `color-mix(in srgb, ${color} 13%, transparent)`, color }}>{icon}</div>
       </div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: "#f0f6fc", marginBottom: 8 }}>
+      <div style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)", marginBottom: 8 }}>
         {Math.round(value).toLocaleString()} <span className="stat-unit">{unit}</span>
       </div>
       <div className="stat-bar" style={{ marginBottom: 6 }}>

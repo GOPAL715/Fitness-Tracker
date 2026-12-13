@@ -54,10 +54,10 @@ type Props = {
 };
 
 const kindIcon = {
-  win: <Trophy size={16} color="#fbbf24" />,
-  warning: <AlertTriangle size={16} color="#fb923c" />,
-  tip: <Lightbulb size={16} color="#38bdf8" />,
-  info: <Info size={16} color="#94a3b8" />,
+  win: <Trophy size={16} color="var(--amber)" />,
+  warning: <AlertTriangle size={16} color="var(--warning)" />,
+  tip: <Lightbulb size={16} color="var(--accent)" />,
+  info: <Info size={16} color="var(--text-muted)" />,
 };
 
 /** Every editable profile field, as the form holds it. */
@@ -581,8 +581,8 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       {/* Goals */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
-          <Target size={18} color="#38bdf8" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Goals and targets</span>
+          <Target size={18} color="var(--accent)" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Goals and targets</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -675,7 +675,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="profile-leaderboard">Weekly leaderboard</label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#cbd5e1" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-secondary)" }}>
                 <input
                   id="profile-leaderboard"
                   type="checkbox"
@@ -688,7 +688,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           </div>
 
           {saveError && (
-            <div role="alert" style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
+            <div role="alert" style={{ background: "color-mix(in srgb, var(--danger) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--danger) 30%, transparent)", color: "var(--danger-strong)", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
               {saveError}
             </div>
           )}
@@ -698,7 +698,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               <Save size={16} /> {saving ? "Saving…" : "Save changes"}
             </button>
             {saved && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#4ade80", fontSize: 13, fontWeight: 600 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--success)", fontSize: 13, fontWeight: 600 }}>
                 <CheckCircle2 size={15} /> Saved
               </span>
             )}
@@ -713,14 +713,14 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           cannot disagree about what is wrong. */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <Bell size={18} color="#4ade80" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Reminder notifications</span>
+          <Bell size={18} color="var(--success)" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Reminder notifications</span>
         </div>
-        <p style={{ fontSize: 13, color: "#94a3b8", margin: "0 0 14px", lineHeight: 1.55 }}>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 14px", lineHeight: 1.55 }}>
           {pushExplainText(pushState)}
         </p>
         {pushNotice && (
-          <p role="status" style={{ fontSize: 13, color: "#94a3b8", margin: "0 0 12px" }}>
+          <p role="status" style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>
             {pushNotice}
           </p>
         )}
@@ -768,13 +768,13 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       {/* Coaching */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <Bell size={18} color="#fbbf24" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Coach messages</span>
+          <Bell size={18} color="var(--amber)" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Coach messages</span>
           {unread > 0 && (
-            <span className="badge" style={{ background: "rgba(56,189,248,0.16)", color: "#38bdf8" }}>{unread} new</span>
+            <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 16%, transparent)", color: "var(--accent)" }}>{unread} new</span>
           )}
         </div>
-        <p style={{ fontSize: 13, color: "#94a3b8", margin: "0 0 18px", lineHeight: 1.55 }}>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 18px", lineHeight: 1.55 }}>
           Personalized notes generated from your recent activity, recovery, and nutrition patterns.
           Ask a question and get tailored guidance from the Coach tab.
         </p>
@@ -794,7 +794,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
         {notifications.length === 0 ? (
           <EmptyState
-            icon={<Bell size={28} color="#64748b" />}
+            icon={<Bell size={28} color="var(--text-faint)" />}
             title="No messages yet"
             message="Your coach messages will appear here as your training history builds up."
           />
@@ -811,8 +811,8 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
                   width: "100%",
                   padding: 16,
                   borderRadius: 14,
-                  background: n.is_read ? "rgba(30,41,59,0.3)" : "rgba(56,189,248,0.07)",
-                  border: `1px solid ${n.is_read ? "#1e293b" : "rgba(56,189,248,0.25)"}`,
+                  background: n.is_read ? "var(--surface)" : "color-mix(in srgb, var(--accent) 7%, transparent)",
+                  border: `1px solid ${n.is_read ? "var(--border)" : "color-mix(in srgb, var(--accent) 25%, transparent)"}`,
                   cursor: n.is_read ? "default" : "pointer",
                   transition: "all 0.2s ease",
                 }}
@@ -822,7 +822,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
                     width: 36,
                     height: 36,
                     borderRadius: 10,
-                    background: "rgba(148,163,184,0.1)",
+                    background: "color-mix(in srgb, var(--text-muted) 10%, transparent)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -832,8 +832,8 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
                   {kindIcon[n.kind as keyof typeof kindIcon] ?? kindIcon.info}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 4 }}>{n.title}</div>
-                  <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.55 }}>{n.message}</p>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 4 }}>{n.title}</div>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{n.message}</p>
                 </div>
               </button>
             ))}
@@ -843,13 +843,13 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
       {/* Account: email verification, data export, and account deletion */}
       <div className="card">
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Account</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Account</div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
           {avatarUrl ? (
             <img src={avatarUrl} alt="Your avatar" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }} />
           ) : (
-            <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#1e293b", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontWeight: 700 }}>
+            <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--border)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontWeight: 700 }}>
               {(authUser?.email?.[0] ?? "?").toUpperCase()}
             </div>
           )}
@@ -898,7 +898,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           </div>
         )}
 
-        <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
           Download everything AI FitTrack holds about you, or permanently delete your account and all of its data.
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
@@ -930,7 +930,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               }}
             />
           </label>
-          <p style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>
+          <p style={{ fontSize: 12, color: "var(--text-faint)", marginTop: 6 }}>
             Columns: metric_date, steps, sleep_hours, water_oz, calories_burned, resting_heart_rate, hrv, active_minutes
           </p>
         </div>
@@ -959,7 +959,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               className="btn btn-secondary btn-sm"
               onClick={() => void deleteMyAccount()}
               disabled={accountBusy !== null}
-              style={{ color: "#fca5a5", borderColor: "#fca5a5" }}
+              style={{ color: "var(--danger-strong)", borderColor: "var(--danger-strong)" }}
             >
               {accountBusy === "delete" ? "Deleting…" : "Delete my account"}
             </button>
@@ -969,7 +969,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
       {/* Security: password change, two-factor authentication, active sessions */}
       <div className="card">
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Security</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Security</div>
         {securityNotice && <div className="info-note" role="status">{securityNotice}</div>}
         {securityError && (
           <div className="form-error" role="alert">
@@ -1002,9 +1002,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           </div>
         </form>
 
-        <div style={{ borderTop: "1px solid rgba(148,163,184,0.15)", marginTop: 16, paddingTop: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 6 }}>Two-factor authentication</div>
-          <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+        <div style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)", marginTop: 16, paddingTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Two-factor authentication</div>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
             {totpEnabled
               ? "Two-factor authentication is on. Sign-in asks for a code from your authenticator app after your password."
               : "Add an authenticator-app code as a second sign-in step."}
@@ -1016,11 +1016,11 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           )}
           {totpSecret && (
             <div style={{ marginTop: 10 }}>
-              <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+              <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
                 Add this key to your authenticator app (or paste the setup link):
               </p>
-              <p style={{ fontFamily: "monospace", fontSize: 13, color: "#f0f6fc", wordBreak: "break-all" }}>{totpSecret}</p>
-              <p style={{ fontFamily: "monospace", fontSize: 11, color: "#64748b", wordBreak: "break-all" }}>{totpUrl}</p>
+              <p style={{ fontFamily: "monospace", fontSize: 13, color: "var(--text-primary)", wordBreak: "break-all" }}>{totpSecret}</p>
+              <p style={{ fontFamily: "monospace", fontSize: 11, color: "var(--text-faint)", wordBreak: "break-all" }}>{totpUrl}</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                 <input className="form-input" style={{ maxWidth: 180 }} aria-label="Authentication code"
                   inputMode="numeric" placeholder="123456" value={totpCode}
@@ -1044,19 +1044,19 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           )}
         </div>
 
-        <div style={{ borderTop: "1px solid rgba(148,163,184,0.15)", marginTop: 16, paddingTop: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 6 }}>Active sessions</div>
+        <div style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)", marginTop: 16, paddingTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Active sessions</div>
           {!sessionsLoaded ? (
             <button className="btn btn-secondary btn-sm" onClick={() => void loadSessions()}>
               Show active sessions
             </button>
           ) : sessions.length === 0 ? (
-            <p style={{ fontSize: 13, color: "#94a3b8" }}>No active sessions found.</p>
+            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No active sessions found.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {sessions.map((s) => (
                 <div key={s.familyId} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 13, color: "#e2e8f0" }}>
+                  <span style={{ fontSize: 13, color: "var(--text-body)" }}>
                     {s.userAgent || "Unknown device"}
                     {s.current ? " (this device)" : ""}
                     {s.lastUsedAt ? ` · last used ${s.lastUsedAt.slice(0, 16).replace("T", " ")}` : ""}
@@ -1077,9 +1077,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
 
       {billing?.enabled && (
         <div className="card">
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", marginBottom: 12 }}>Subscription</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 12 }}>Subscription</div>
           {billingNotice && <div className="info-note" role="status">{billingNotice}</div>}
-          <p style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.5 }}>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
             {billing.plan === "pro"
               ? `You are on the Pro plan${billing.currentPeriodEnd ? ` (current period ends ${billing.currentPeriodEnd.slice(0, 10)})` : ""}.`
               : "You are on the Free plan. Upgrade to Pro for advanced AI coaching, unlimited photo scans and priority support."}
@@ -1095,27 +1095,27 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       {/* Privacy */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <ShieldCheck size={18} color="#4ade80" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Privacy and your data</span>
+          <ShieldCheck size={18} color="var(--success)" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Privacy and your data</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <PrivacyRow
-            icon={<UserCog size={16} color="#38bdf8" />}
+            icon={<UserCog size={16} color="var(--accent)" />}
             title="Private health records"
             detail="Your workouts, body measurements, and daily metrics are stored securely and never shared."
           />
           <PrivacyRow
-            icon={<ShieldCheck size={16} color="#4ade80" />}
+            icon={<ShieldCheck size={16} color="var(--success)" />}
             title="Access controls enforced at the data layer"
             detail="Every record is tied to your account and enforced by the database itself, so no other account can read or change your data."
           />
           <PrivacyRow
-            icon={<Info size={16} color="#94a3b8" />}
+            icon={<Info size={16} color="var(--text-muted)" />}
             title="Clear data origin labels"
             detail="Imported device data and manually entered data are kept distinct so you always know the source."
           />
           <PrivacyRow
-            icon={<Info size={16} color="#38bdf8" />}
+            icon={<Info size={16} color="var(--accent)" />}
             title="AI features run on the server"
             detail="Photo scanning and weekly coaching are processed by secure server functions. Your image is only ever read through a short-lived private link, and no AI credentials are ever present in the app you are using."
           />
@@ -1133,7 +1133,7 @@ function PrivacyRow({ icon, title, detail }: { icon: React.ReactNode; title: str
           width: 32,
           height: 32,
           borderRadius: 9,
-          background: "rgba(148,163,184,0.1)",
+          background: "color-mix(in srgb, var(--text-muted) 10%, transparent)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -1143,8 +1143,8 @@ function PrivacyRow({ icon, title, detail }: { icon: React.ReactNode; title: str
         {icon}
       </div>
       <div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 2 }}>{title}</div>
-        <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.5 }}>{detail}</p>
+        <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{title}</div>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>{detail}</p>
       </div>
     </div>
   );

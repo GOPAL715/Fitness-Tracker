@@ -179,12 +179,12 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
         <ArrowLeft size={15} /> Back to AI FitTrack
       </button>
 
-      {state.kind === "loading" && <p style={{ color: "#94a3b8" }}>Loading reminder…</p>}
+      {state.kind === "loading" && <p style={{ color: "var(--text-muted)" }}>Loading reminder…</p>}
 
       {state.kind === "missing" && (
         <div role="status">
-          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "#f0f6fc" }}>Reminder not found</h2>
-          <p style={{ color: "#94a3b8", margin: 0, lineHeight: 1.55 }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--text-primary)" }}>Reminder not found</h2>
+          <p style={{ color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>
             This reminder no longer exists, or it belongs to another account.
           </p>
         </div>
@@ -192,15 +192,15 @@ export default function ReminderDetailView({ id, onBack, onEdit }: Props) {
 
       {state.kind === "unauthenticated" && (
         <div role="status">
-          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "#f0f6fc" }}>Sign in again</h2>
-          <p style={{ color: "#94a3b8", margin: 0, lineHeight: 1.55 }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--text-primary)" }}>Sign in again</h2>
+          <p style={{ color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>
             Your session has expired. Sign in and open this reminder again.
           </p>
         </div>
       )}
 
       {state.kind === "error" && (
-        <p role="alert" style={{ color: "#f87171", margin: 0 }}>{state.message}</p>
+        <p role="alert" style={{ color: "var(--danger)", margin: 0 }}>{state.message}</p>
       )}
 
       {state.kind === "ready" && (
@@ -241,15 +241,15 @@ function Detail({
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-        <Bell size={18} color={reminder.enabled ? "#4ade80" : "#94a3b8"} />
-        <h2 style={{ margin: 0, fontSize: 17, color: "#f0f6fc" }}>{reminder.title || "Reminder"}</h2>
+        <Bell size={18} color={reminder.enabled ? "var(--success)" : "var(--text-muted)"} />
+        <h2 style={{ margin: 0, fontSize: 17, color: "var(--text-primary)" }}>{reminder.title || "Reminder"}</h2>
       </div>
-      <p style={{ color: "#94a3b8", margin: "0 0 4px", fontSize: 13 }}>
+      <p style={{ color: "var(--text-muted)", margin: "0 0 4px", fontSize: 13 }}>
         {reminder.enabled ? "Active" : "Paused"}
         {reminder.type ? ` · ${reminder.type}` : ""}
       </p>
       {reminder.message && (
-        <p style={{ color: "#cbd5e1", margin: "0 0 16px", lineHeight: 1.55 }}>{reminder.message}</p>
+        <p style={{ color: "var(--text-secondary)", margin: "0 0 16px", lineHeight: 1.55 }}>{reminder.message}</p>
       )}
 
       <dl style={{ display: "grid", gap: 12, margin: 0 }}>
@@ -263,7 +263,7 @@ function Detail({
       <DeliveryHistoryPanel history={history} onLoadMore={onLoadMore} />
 
       {actionError && (
-        <p role="alert" style={{ color: "#f87171", fontSize: 13, margin: "14px 0 0" }}>{actionError}</p>
+        <p role="alert" style={{ color: "var(--danger)", fontSize: 13, margin: "14px 0 0" }}>{actionError}</p>
       )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
@@ -297,22 +297,22 @@ function DeliveryHistoryPanel({ history, onLoadMore }: {
 }) {
   return (
     <section aria-labelledby="delivery-history-heading" style={{ marginTop: 22 }}>
-      <h3 id="delivery-history-heading" style={{ margin: "0 0 8px", fontSize: 14, color: "#f0f6fc" }}>
+      <h3 id="delivery-history-heading" style={{ margin: "0 0 8px", fontSize: 14, color: "var(--text-primary)" }}>
         Delivery history
       </h3>
 
       {history.kind === "loading" && (
-        <p style={{ color: "#94a3b8", fontSize: 13, margin: 0 }}>Loading delivery history…</p>
+        <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Loading delivery history…</p>
       )}
 
       {history.kind === "error" && (
-        <p role="status" style={{ color: "#94a3b8", fontSize: 13, margin: 0 }}>
+        <p role="status" style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
           Delivery history could not be loaded.
         </p>
       )}
 
       {history.kind === "ready" && history.history.attempts.length === 0 && (
-        <p style={{ color: "#94a3b8", fontSize: 13, margin: 0 }}>
+        <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
           This reminder has not been due yet, so there is nothing to show.
         </p>
       )}
@@ -324,14 +324,14 @@ function DeliveryHistoryPanel({ history, onLoadMore }: {
               <li
                 key={`${attempt.occurrenceAt}-${attempt.state}`}
                 style={{
-                  borderLeft: `2px solid ${attempt.state === "delivered" ? "#4ade80" : "#f87171"}`,
+                  borderLeft: `2px solid ${attempt.state === "delivered" ? "var(--success)" : "var(--danger)"}`,
                   paddingLeft: 10,
                 }}
               >
-                <div style={{ color: "#e2e8f0", fontSize: 13 }}>
+                <div style={{ color: "var(--text-body)", fontSize: 13 }}>
                   {formatInstant(attempt.occurrenceAt) || "Unknown time"}
                 </div>
-                <div style={{ color: "#94a3b8", fontSize: 12 }}>
+                <div style={{ color: "var(--text-muted)", fontSize: 12 }}>
                   {describeAttempt(attempt)}
                   {attempt.attempts > 1 ? ` (${attempt.attempts} tries)` : ""}
                 </div>
@@ -357,9 +357,9 @@ function DeliveryHistoryPanel({ history, onLoadMore }: {
 function Row({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <span style={{ color: "#4ade80", display: "inline-flex" }}>{icon}</span>
-      <span style={{ color: "#94a3b8", fontSize: 13, minWidth: 120 }}>{label}</span>
-      <span style={{ color: "#e2e8f0", fontSize: 13 }}>{value}</span>
+      <span style={{ color: "var(--success)", display: "inline-flex" }}>{icon}</span>
+      <span style={{ color: "var(--text-muted)", fontSize: 13, minWidth: 120 }}>{label}</span>
+      <span style={{ color: "var(--text-body)", fontSize: 13 }}>{value}</span>
     </div>
   );
 }

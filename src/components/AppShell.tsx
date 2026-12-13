@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, AlertTriangle, Check, CloudOff, LogOut, Menu, RefreshCw, X } from "lucide-react";
+import { Activity, AlertTriangle, Check, CloudOff, LogOut, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
 import { TABS, type Tab } from "../features/navigation/tabs";
 import { label as syncLabel, type SyncStatus } from "../lib/offline/syncStatus";
 
@@ -37,10 +37,10 @@ export function ErrorScreen({ message, onRetry }: { message: string; onRetry: ()
   return (
     <div className="app">
       <div className="loading-wrap" style={{ minHeight: "100vh" }}>
-        <div className="empty-icon" style={{ background: "rgba(239,68,68,0.12)" }}>
-          <AlertTriangle size={28} color="#f87171" />
+        <div className="empty-icon" style={{ background: "color-mix(in srgb, var(--danger) 12%, transparent)" }}>
+          <AlertTriangle size={28} color="var(--danger)" />
         </div>
-        <p style={{ color: "#fca5a5", fontSize: 15, maxWidth: 340, textAlign: "center", lineHeight: 1.6 }}>
+        <p style={{ color: "var(--danger-strong)", fontSize: 15, maxWidth: 340, textAlign: "center", lineHeight: 1.6 }}>
           {message}
         </p>
         <button className="btn" onClick={onRetry}>
@@ -77,11 +77,40 @@ function SyncIndicator({ status }: { status: SyncStatus }) {
       aria-live="polite"
       title={'Sync status: ' + status.state}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12,
-        color: offline ? '#fca5a5' : status.state === 'online' ? '#94a3b8' : '#fbbf24' }}
+        color: offline ? 'var(--danger-strong)' : status.state === 'online' ? 'var(--text-muted)' : 'var(--amber)' }}
     >
       {offline && <CloudOff size={13} aria-hidden="true" />}
       <span>{syncLabel(status)}</span>
     </span>
+  );
+}
+
+/**
+ * Light/dark toggle. The initial value comes from <html data-theme>, which the inline
+ * script in index.html sets before first paint (stored choice, else OS preference), so
+ * this button only flips state from there and persists the choice.
+ */
+function ThemeToggle() {
+  const [theme, setTheme] = useState<string>(() =>
+    typeof document !== "undefined" ? (document.documentElement.dataset.theme ?? "dark") : "dark"
+  );
+  const toggle = () => {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("fittrack-theme", next); } catch { /* private mode: theme still applies this session */ }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "light" ? "#f8fafc" : "#0b1120");
+  };
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      onClick={toggle}
+      aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+      title={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+    >
+      {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+    </button>
   );
 }
 
@@ -103,10 +132,10 @@ export function AppShell({
       <header className="header">
         <div className="brand">
           <div className="logo">
-            <Activity size={22} color="#38bdf8" />
+            <Activity size={22} color="var(--accent)" />
           </div>
           <span className="brand-name">
-            AI <span style={{ color: "#38bdf8" }}>FitTrack</span>
+            AI <span style={{ color: "var(--accent)" }}>FitTrack</span>
           </span>
         </div>
 
@@ -126,6 +155,7 @@ export function AppShell({
 
         <div className="header-actions">
           {syncStatus && <SyncIndicator status={syncStatus} />}
+          <ThemeToggle />
           <button
             className="menu-btn"
             onClick={onToggleMenu}
@@ -135,7 +165,7 @@ export function AppShell({
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           <button className="icon-btn" onClick={onSignOut} title="Sign out" aria-label="Sign out">
-            <LogOut size={17} color="#94a3b8" />
+            <LogOut size={17} color="var(--text-muted)" />
           </button>
         </div>
       </header>

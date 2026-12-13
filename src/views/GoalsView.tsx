@@ -204,9 +204,9 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       {summary && (
         <div className="card">
           <div className="ring-wrap" style={{ gap: 24, flexWrap: "wrap" }}>
-            <ProgressRing value={summary.avg} max={100} size={110} stroke={11} color="#38bdf8" sublabel="AVG PROGRESS" />
+            <ProgressRing value={summary.avg} max={100} size={110} stroke={11} color="var(--accent)" sublabel="AVG PROGRESS" />
             <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc" }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
                 {summary.onTrack} of {active.length} goal{active.length === 1 ? "" : "s"} at or past halfway
               </div>
               <span className="stat-meta">Keep updating each goal as you make progress</span>
@@ -218,7 +218,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       {goals.length === 0 ? (
         <div className="card">
           <EmptyState
-            icon={<Target size={28} color="#64748b" />}
+            icon={<Target size={28} color="var(--text-faint)" />}
             title="No goals yet"
             message="Set a goal like reaching a target weight, a strength number or a weekly step target."
             action={
@@ -237,20 +237,20 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                 <div className="card" key={g.id}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: "#f0f6fc" }}>{g.title}</div>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{g.title}</div>
                       <div className="stat-meta" style={{ marginTop: 4 }}>{g.goal_type}</div>
                     </div>
-                    <span className="badge" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}>{p.trend}</span>
+                    <span className="badge" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}>{p.trend}</span>
                   </div>
 
                   {g.description && (
-                    <p style={{ fontSize: 13, color: "#94a3b8", margin: "10px 0 0", lineHeight: 1.5 }}>{g.description}</p>
+                    <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "10px 0 0", lineHeight: 1.5 }}>{g.description}</p>
                   )}
 
                   <div style={{ display: "flex", alignItems: "center", gap: 18, margin: "16px 0" }}>
-                    <ProgressRing value={p.pct} max={100} size={92} stroke={9} color="#38bdf8" label={`${p.pct}%`} />
+                    <ProgressRing value={p.pct} max={100} size={92} stroke={9} color="var(--accent)" label={`${p.pct}%`} />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 22, fontWeight: 800, color: "#f0f6fc" }}>
+                      <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary)" }}>
                         {g.current_value} <span className="stat-unit">/ {g.target_value} {g.unit}</span>
                       </div>
                       <span className="stat-meta">{p.remaining} {g.unit} to go</span>
@@ -273,7 +273,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                       <Check size={14} /> Mark achieved
                     </button>
                     <button className="btn btn-secondary btn-sm" disabled={busyId === g.id} onClick={() => setConfirmDelete(g)} aria-label="Delete goal">
-                      <Trash2 size={14} color="#f87171" />
+                      <Trash2 size={14} color="var(--danger)" />
                     </button>
                     {g.target_date && <span className="stat-meta">Target date {g.target_date}</span>}
                   </div>
@@ -291,15 +291,15 @@ export default function GoalsView({ goals, onRefresh }: Props) {
 
           {achieved.length > 0 && (
             <div>
-              <h3 style={{ fontSize: 15, fontWeight: 700, color: "#cbd5e1", margin: "0 0 12px" }}>Achieved</h3>
+              <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>Achieved</h3>
               <div className="grid-3">
                 {achieved.map((g) => (
                   <div className="card" key={g.id}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                      <Check size={16} color="#4ade80" />
-                      <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>{g.title}</span>
+                      <Check size={16} color="var(--success)" />
+                      <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{g.title}</span>
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)" }}>
                       {g.current_value} <span className="stat-unit">{g.unit}</span>
                     </div>
                     <button className="btn btn-secondary btn-sm" style={{ marginTop: 12, marginRight: 8 }} disabled={busyId === g.id}
@@ -308,7 +308,7 @@ export default function GoalsView({ goals, onRefresh }: Props) {
                       <RotateCcw size={14} /> Reopen
                     </button>
                     <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} disabled={busyId === g.id} onClick={() => setConfirmDelete(g)}>
-                      <Trash2 size={14} color="#f87171" /> Remove
+                      <Trash2 size={14} color="var(--danger)" /> Remove
                     </button>
                   </div>
                 ))}
@@ -402,8 +402,8 @@ export default function GoalsView({ goals, onRefresh }: Props) {
       {confirmDelete && (
         <Modal title="Delete goal?" onClose={() => setConfirmDelete(null)}>
           <div style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 16 }}>
-            <AlertTriangle size={18} color="#fb923c" style={{ flexShrink: 0, marginTop: 2 }} />
-            <p style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.6, margin: 0 }}>
+            <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0, marginTop: 2 }} />
+            <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, margin: 0 }}>
               “{confirmDelete.title}” will be removed along with its progress history.
             </p>
           </div>

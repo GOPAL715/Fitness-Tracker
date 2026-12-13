@@ -84,10 +84,10 @@ export default function AuthScreen() {
       <div className="auth-card">
         <div className="auth-brand">
           <div className="logo">
-            <Activity size={22} color="#38bdf8" />
+            <Activity size={22} color="var(--accent)" />
           </div>
           <span className="brand-name">
-            AI <span style={{ color: "#38bdf8" }}>FitTrack</span>
+            AI <span style={{ color: "var(--accent)" }}>FitTrack</span>
           </span>
         </div>
 
@@ -115,7 +115,7 @@ export default function AuthScreen() {
             <div className="form-group">
               <label className="form-label" htmlFor="totp-code">Authentication code</label>
               <div className="input-with-icon">
-                <Lock size={16} color="#64748b" />
+                <Lock size={16} color="var(--text-faint)" />
                 <input
                   id="totp-code"
                   className="form-input"
@@ -132,7 +132,7 @@ export default function AuthScreen() {
           <div className="form-group">
             <label className="form-label" htmlFor="email">Email address</label>
             <div className="input-with-icon">
-              <Mail size={16} color="#64748b" />
+              <Mail size={16} color="var(--text-faint)" />
               <input
                 id="email"
                 className="form-input"
@@ -150,7 +150,7 @@ export default function AuthScreen() {
           <div className="form-group">
             <label className="form-label" htmlFor="password">Password</label>
             <div className="input-with-icon">
-              <Lock size={16} color="#64748b" />
+              <Lock size={16} color="var(--text-faint)" />
               <input
                 id="password"
                 className="form-input"
@@ -168,7 +168,7 @@ export default function AuthScreen() {
             <div className="form-group">
               <label className="form-label" htmlFor="confirm">Confirm password</label>
               <div className="input-with-icon">
-                <Lock size={16} color="#64748b" />
+                <Lock size={16} color="var(--text-faint)" />
                 <input
                   id="confirm"
                   className="form-input"
@@ -236,9 +236,9 @@ export default function AuthScreen() {
 
       <p className="auth-footnote">
         Your health data is protected and only visible to your account.{" "}
-        <a href="/privacy" style={{ color: "#38bdf8" }}>Privacy Policy</a>
+        <a href="/privacy" style={{ color: "var(--accent)" }}>Privacy Policy</a>
         {" · "}
-        <a href="/terms" style={{ color: "#38bdf8" }}>Terms of Service</a>
+        <a href="/terms" style={{ color: "var(--accent)" }}>Terms of Service</a>
       </p>
     </div>
   );

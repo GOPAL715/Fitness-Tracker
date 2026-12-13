@@ -113,7 +113,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
   });
 
   const chartUnit = chartKind === "steps" ? "00" : chartKind === "sleep" ? "h" : "";
-  const chartColor = chartKind === "sleep" ? "#a78bfa" : chartKind === "steps" ? "#4ade80" : chartKind === "hrv" ? "#22d3ee" : "#38bdf8";
+  const chartColor = chartKind === "sleep" ? "var(--violet)" : chartKind === "steps" ? "var(--success)" : chartKind === "hrv" ? "var(--cyan)" : "var(--accent)";
 
   const latest = chrono[chrono.length - 1];
   const first = chrono[0];
@@ -189,7 +189,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Readiness today</span>
-            <div className="stat-icon" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8" }}><Activity size={18} /></div>
+            <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)" }}><Activity size={18} /></div>
           </div>
           <div className="stat-value">{latest?.readiness ?? 0}</div>
           <span className="stat-meta">{first ? `Started at ${num(first.readiness)}` : "No baseline yet"}</span>
@@ -197,7 +197,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Avg sleep</span>
-            <div className="stat-icon" style={{ background: "rgba(167,139,250,0.14)", color: "#a78bfa" }}><Moon size={18} /></div>
+            <div className="stat-icon" style={{ background: "rgba(167,139,250,0.14)", color: "var(--violet)" }}><Moon size={18} /></div>
           </div>
           <div className="stat-value">
             {chrono.length ? round(chrono.reduce((s, m) => s + num(m.sleep_hours), 0) / chrono.length, 1) : 0}
@@ -207,7 +207,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Avg steps</span>
-            <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "#4ade80" }}><Footprints size={18} /></div>
+            <div className="stat-icon" style={{ background: "rgba(74,222,128,0.14)", color: "var(--success)" }}><Footprints size={18} /></div>
           </div>
           <div className="stat-value">
             {chrono.length ? Math.round(chrono.reduce((s, m) => s + num(m.steps), 0) / chrono.length).toLocaleString() : 0}
@@ -217,7 +217,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <div className="card">
           <div className="stat-tile-top" style={{ marginBottom: 8 }}>
             <span className="stat-label">Avg effort</span>
-            <div className="stat-icon" style={{ background: "rgba(251,146,60,0.14)", color: "#fb923c" }}><HeartPulse size={18} /></div>
+            <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--warning) 14%, transparent)", color: "var(--warning)" }}><HeartPulse size={18} /></div>
           </div>
           <div className="stat-value">{avgEffort}</div>
           <span className="stat-meta">RPE across sessions</span>
@@ -227,7 +227,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {/* Server-side trends: day, week or month */}
       <AnalyticsPanel
         title="Trends"
-        icon={<TrendingUp size={18} color="#38bdf8" />}
+        icon={<TrendingUp size={18} color="var(--accent)" />}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 8 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Trend bucket">
@@ -259,8 +259,8 @@ export default function ProgressView({ metrics, workouts, records, body, session
           />
         ) : (
           <>
-            <BarChart data={trendBars} color="#38bdf8" unit=" steps" />
-            <p style={{ fontSize: 12, color: "#64748b", margin: "8px 0 0", lineHeight: 1.5 }}>
+            <BarChart data={trendBars} color="var(--accent)" unit=" steps" />
+            <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "8px 0 0", lineHeight: 1.5 }}>
               {trends.data?.buckets.length ?? 0} {bucket}
               {(trends.data?.buckets.length ?? 0) === 1 ? "" : "s"} with recorded activity over the last 90
               days. Buckets with no data are omitted rather than shown as zero.
@@ -273,8 +273,8 @@ export default function ProgressView({ metrics, workouts, records, body, session
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <TrendingUp size={18} color="#38bdf8" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>14 day trend</span>
+            <TrendingUp size={18} color="var(--accent)" />
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>14 day trend</span>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {([
@@ -296,14 +296,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
         </div>
         {chartData.length === 0 ? (
           <EmptyState
-            icon={<TrendingUp size={28} color="#64748b" />}
+            icon={<TrendingUp size={28} color="var(--text-faint)" />}
             title="No trend data yet"
             message="Once you have a few days of data, your trend line will appear here."
           />
         ) : (
           <>
             <BarChart data={chartData} color={chartColor} unit={chartUnit} />
-            <p style={{ fontSize: 12, color: "#64748b", margin: "8px 0 0" }}>
+            <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "8px 0 0" }}>
               {chartKind === "readiness" && "Daily readiness blends sleep, heart rate variability, resting heart rate, and stress."}
               {chartKind === "sleep" && "Nightly sleep duration in hours. Deep and consistent sleep drives adaptation."}
               {chartKind === "steps" && "Daily step count shown in hundreds. Movement outside training still counts."}
@@ -316,20 +316,20 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {/* Training volume */}
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-          <TrendingUp size={18} color="#4ade80" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Weekly training volume</span>
+          <TrendingUp size={18} color="var(--success)" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Weekly training volume</span>
         </div>
-        <p style={{ fontSize: 12, color: "#64748b", margin: "0 0 4px" }}>
+        <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "0 0 4px" }}>
           Total weight lifted each week, from weight multiplied by reps across every logged set.
         </p>
         {volumeSeries.every((v) => v.value === 0) ? (
           <EmptyState
-            icon={<TrendingUp size={28} color="#64748b" />}
+            icon={<TrendingUp size={28} color="var(--text-faint)" />}
             title="No volume recorded yet"
             message="Log a workout with sets and weights to see your weekly volume build up."
           />
         ) : (
-          <BarChart data={volumeSeries} color="#4ade80" unit={` ${weightUnit(units)}`} />
+          <BarChart data={volumeSeries} color="var(--success)" unit={` ${weightUnit(units)}`} />
         )}
       </div>
 
@@ -337,18 +337,18 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {distribution.length > 0 && (
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <Activity size={18} color="#38bdf8" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Muscle group balance</span>
+            <Activity size={18} color="var(--accent)" />
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Muscle group balance</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {distribution.map((d) => (
               <div key={d.muscle}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-                  <span style={{ fontSize: 13, color: "#cbd5e1", fontWeight: 600 }}>{d.muscle}</span>
+                  <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 600 }}>{d.muscle}</span>
                   <span className="stat-meta">{d.sets} sets · {d.share}%</span>
                 </div>
                 <div className="stat-bar">
-                  <div className="stat-bar-fill" style={{ width: `${d.share}%`, background: d.share > 30 ? "#fb923c" : "#38bdf8" }} />
+                  <div className="stat-bar-fill" style={{ width: `${d.share}%`, background: d.share > 30 ? "var(--warning)" : "var(--accent)" }} />
                 </div>
               </div>
             ))}
@@ -366,8 +366,8 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {activeGoals.length > 0 && (
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <Target size={18} color="#38bdf8" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Goal progress</span>
+            <Target size={18} color="var(--accent)" />
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Goal progress</span>
           </div>
           <div className="flex-col" style={{ gap: 14 }}>
             {activeGoals.map((g) => {
@@ -375,11 +375,11 @@ export default function ProgressView({ metrics, workouts, records, body, session
               return (
                 <div key={g.id}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5, gap: 10 }}>
-                    <span style={{ fontSize: 13, color: "#cbd5e1", fontWeight: 600 }}>{g.title}</span>
+                    <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 600 }}>{g.title}</span>
                     <span className="stat-meta">{g.current_value} / {g.target_value} {g.unit} · {p.pct}%</span>
                   </div>
                   <div className="stat-bar">
-                    <div className="stat-bar-fill" style={{ width: `${p.pct}%`, background: p.pct >= 100 ? "#4ade80" : "#38bdf8" }} />
+                    <div className="stat-bar-fill" style={{ width: `${p.pct}%`, background: p.pct >= 100 ? "var(--success)" : "var(--accent)" }} />
                   </div>
                 </div>
               );
@@ -393,10 +393,10 @@ export default function ProgressView({ metrics, workouts, records, body, session
       )}
 
       {/* Monthly review */}
-      <div className="card" style={{ background: "linear-gradient(135deg, rgba(14,165,233,0.08), rgba(15,23,42,0.4))" }}>
+      <div className="card" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent-solid) 8%, transparent), var(--surface-2))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-          <Sparkles size={18} color="#38bdf8" />
-          <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>AI FitTrack monthly review</span>
+          <Sparkles size={18} color="var(--accent)" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>AI FitTrack monthly review</span>
         </div>
         <div className="grid-2">
           <div className="flex-col" style={{ gap: 12 }}>
@@ -404,8 +404,8 @@ export default function ProgressView({ metrics, workouts, records, body, session
               <div key={r.label} style={{ display: "flex", gap: 12 }}>
                 <div style={{ width: 4, borderRadius: 2, background: r.color, flexShrink: 0 }} />
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", marginBottom: 2 }}>{r.label}</div>
-                  <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.55 }}>{r.detail}</p>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{r.label}</div>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{r.detail}</p>
                 </div>
               </div>
             ))}
@@ -416,7 +416,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
               max={100}
               size={120}
               stroke={11}
-              color="#4ade80"
+              color="var(--success)"
               sublabel="STEP GOAL"
             />
             <ProgressRing
@@ -424,7 +424,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
               max={100}
               size={120}
               stroke={11}
-              color="#a78bfa"
+              color="var(--violet)"
               sublabel="SLEEP GOAL"
             />
           </div>
@@ -434,13 +434,13 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {/* Personal records */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <Trophy size={18} color="#fbbf24" />
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "#cbd5e1", margin: 0 }}>Personal records</h3>
+          <Trophy size={18} color="var(--amber)" />
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Personal records</h3>
         </div>
         {records.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<Trophy size={28} color="#64748b" />}
+              icon={<Trophy size={28} color="var(--text-faint)" />}
               title="No records yet"
               message="Your best lifts and fastest times will be tracked here as you train."
             />
@@ -453,18 +453,18 @@ export default function ProgressView({ metrics, workouts, records, body, session
                 <div className="card" key={r.id}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                     <div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>{r.exercise}</div>
-                      <div style={{ fontSize: 12, color: "#64748b", marginTop: 3 }}>{formatDate(r.achieved_date)}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{r.exercise}</div>
+                      <div style={{ fontSize: 12, color: "var(--text-faint)", marginTop: 3 }}>{formatDate(r.achieved_date)}</div>
                     </div>
-                    <div className="stat-icon" style={{ background: "rgba(251,191,36,0.14)", color: "#fbbf24", width: 32, height: 32 }}>
+                    <div className="stat-icon" style={{ background: "rgba(251,191,36,0.14)", color: "var(--amber)", width: 32, height: 32 }}>
                       <Trophy size={15} />
                     </div>
                   </div>
                   <div style={{ marginTop: 12, display: "flex", alignItems: "baseline", gap: 6 }}>
-                    <span style={{ fontSize: 24, fontWeight: 800, color: "#f0f6fc" }}>{r.record_value}</span>
+                    <span style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)" }}>{r.record_value}</span>
                     <span className="stat-unit">{r.unit}</span>
                     {gain !== null && gain > 0 && (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 2, color: "#4ade80", fontSize: 12, fontWeight: 700, marginLeft: "auto" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 2, color: "var(--success)", fontSize: 12, fontWeight: 700, marginLeft: "auto" }}>
                         <ArrowUpRight size={13} /> +{gain}
                       </span>
                     )}
@@ -479,13 +479,13 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {/* Body measurements */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <Ruler size={18} color="#22d3ee" />
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "#cbd5e1", margin: 0 }}>Body measurements</h3>
+          <Ruler size={18} color="var(--cyan)" />
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>Body measurements</h3>
         </div>
         {!latestBody ? (
           <div className="card">
             <EmptyState
-              icon={<Scale size={28} color="#64748b" />}
+              icon={<Scale size={28} color="var(--text-faint)" />}
               title="No measurements yet"
               message="Add your first measurement to start tracking body composition changes."
               action={
@@ -499,7 +499,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
           <div className="card">
             <div className="grid-4" style={{ marginBottom: 16 }}>
               <div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
+                <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {formatWeight(latestBody.weight_lb, units)} <span className="stat-unit">{weightUnit(units)}</span>
                 </div>
                 <span className="stat-meta">
@@ -507,25 +507,25 @@ export default function ProgressView({ metrics, workouts, records, body, session
                 </span>
               </div>
               <div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
+                <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {latestBody.body_fat_pct} <span className="stat-unit">%</span>
                 </div>
                 <span className="stat-meta">Body fat</span>
               </div>
               <div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
+                <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {formatLength(latestBody.waist_in, units)} <span className="stat-unit">{lengthUnit(units)}</span>
                 </div>
                 <span className="stat-meta">Waist</span>
               </div>
               <div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: "#f0f6fc" }}>
+                <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text-primary)" }}>
                   {formatLength(latestBody.arm_in, units)} <span className="stat-unit">{lengthUnit(units)}</span>
                 </div>
                 <span className="stat-meta">Arm</span>
               </div>
             </div>
-            <p style={{ fontSize: 12, color: "#64748b", margin: 0 }}>
+            <p style={{ fontSize: 12, color: "var(--text-faint)", margin: 0 }}>
               Measured {formatDate(latestBody.metric_date)} · {bodyChrono.length} entries recorded
             </p>
           </div>
@@ -536,10 +536,10 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {totalDistance > 0 && (
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-            <Activity size={18} color="#4ade80" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Distance covered</span>
+            <Activity size={18} color="var(--success)" />
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Distance covered</span>
           </div>
-          <div style={{ fontSize: 28, fontWeight: 800, color: "#f0f6fc" }}>
+          <div style={{ fontSize: 28, fontWeight: 800, color: "var(--text-primary)" }}>
             {toDisplayDistance(totalDistance, units)} <span className="stat-unit">{distanceUnit(units)}</span>
           </div>
           <span className="stat-meta">Built up across {workouts.filter((w) => w.distance_miles).length} sessions</span>
@@ -549,14 +549,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
       {leaderboard.length > 0 && (
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-            <Trophy size={18} color="#fbbf24" />
-            <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>Weekly leaderboard</span>
+            <Trophy size={18} color="var(--amber)" />
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Weekly leaderboard</span>
           </div>
           <p className="stat-meta" style={{ margin: "0 0 10px" }}>Opt-in only — who chose to show this week’s training.</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {leaderboard.map((row, i) => (
               <div key={`${row.name}-${i}`} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                <span style={{ color: "#e2e8f0" }}>{i + 1}. {row.name}</span>
+                <span style={{ color: "var(--text-body)" }}>{i + 1}. {row.name}</span>
                 <span className="stat-meta">{row.sessions} sessions · {row.minutes} min</span>
               </div>
             ))}
@@ -568,7 +568,7 @@ export default function ProgressView({ metrics, workouts, records, body, session
         <Modal title="Add body measurement" onClose={() => setOpenBody(false)}>
           <div className="flex-col" style={{ gap: 16 }}>
             {error && (
-              <div style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
+              <div style={{ background: "color-mix(in srgb, var(--danger) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--danger) 30%, transparent)", color: "var(--danger-strong)", padding: "10px 14px", borderRadius: 10, fontSize: 13 }}>
                 {error}
               </div>
             )}
@@ -627,7 +627,7 @@ function buildMonthlyReview(
     reviews.push({
       label: `${completed.length} sessions completed`,
       detail: `You logged ${totalMin} training minutes. That consistency is what drives long-term change.`,
-      color: "#38bdf8",
+      color: "var(--accent)",
     });
   }
 
@@ -635,7 +635,7 @@ function buildMonthlyReview(
     reviews.push({
       label: `${records.length} personal records tracked`,
       detail: `Your standout is ${records[0].exercise} at ${records[0].record_value} ${records[0].unit}.`,
-      color: "#fbbf24",
+      color: "var(--amber)",
     });
   }
 
@@ -652,7 +652,7 @@ function buildMonthlyReview(
         diff >= 0
           ? "Recovery capacity is improving compared with the earlier part of this period."
           : "Recovery dipped recently. More sleep and fewer back to back hard days would help.",
-      color: diff >= 0 ? "#4ade80" : "#fb923c",
+      color: diff >= 0 ? "var(--success)" : "var(--warning)",
     });
   }
 
@@ -660,7 +660,7 @@ function buildMonthlyReview(
     reviews.push({
       label: `Weight ${weightChange > 0 ? "up" : "down"} ${Math.abs(weightChange)} lb`,
       detail: "Body composition changes slowly. Pair this with strength and measurement trends, not weight alone.",
-      color: "#22d3ee",
+      color: "var(--cyan)",
     });
   }
 
@@ -668,7 +668,7 @@ function buildMonthlyReview(
     reviews.push({
       label: "Building your baseline",
       detail: "Log a few sessions and daily metrics to unlock a personalized monthly review.",
-      color: "#94a3b8",
+      color: "var(--text-muted)",
     });
   }
 

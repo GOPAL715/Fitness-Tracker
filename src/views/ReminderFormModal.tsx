@@ -272,7 +272,7 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
           ))}
         </select>
         {draft.recurrence === "once" && (
-          <span style={{ fontSize: 12, color: "#94a3b8" }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
             A one-time reminder whose time has already passed today will run again tomorrow.
           </span>
         )}
@@ -293,7 +293,7 @@ export default function ReminderFormModal({ reminder, onClose, onSaved, onDelete
         )}
         {editing && confirmDelete && (
           <span style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 13, color: "#f87171" }}>Delete this reminder?</span>
+            <span style={{ fontSize: 13, color: "var(--danger)" }}>Delete this reminder?</span>
             <button className="btn btn-sm" onClick={remove} disabled={deleting}>Yes, delete</button>
             <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
           </span>

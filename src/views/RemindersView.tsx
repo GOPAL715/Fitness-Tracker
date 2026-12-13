@@ -76,7 +76,7 @@ export default function RemindersView({ onOpen }: Props) {
   if (state.kind === "loading") {
     return (
       <div className="card">
-        <p style={{ color: "#94a3b8", margin: 0 }}>Loading reminders…</p>
+        <p style={{ color: "var(--text-muted)", margin: 0 }}>Loading reminders…</p>
       </div>
     );
   }
@@ -84,7 +84,7 @@ export default function RemindersView({ onOpen }: Props) {
   if (state.kind === "error") {
     return (
       <div className="card">
-        <p role="alert" style={{ color: "#f87171", margin: 0 }}>{state.message}</p>
+        <p role="alert" style={{ color: "var(--danger)", margin: 0 }}>{state.message}</p>
         <button className="btn btn-secondary" onClick={() => void load()} style={{ marginTop: 12 }}>
           Try again
         </button>
@@ -120,7 +120,7 @@ export default function RemindersView({ onOpen }: Props) {
         reminders.map((reminder) => (
           <div className="card" key={reminder.id}>
             <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-              <span style={{ color: reminder.enabled ? "#4ade80" : "#64748b", marginTop: 2 }}>
+              <span style={{ color: reminder.enabled ? "var(--success)" : "var(--text-faint)", marginTop: 2 }}>
                 {reminder.enabled ? <Bell size={18} /> : <BellOff size={18} />}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -129,20 +129,20 @@ export default function RemindersView({ onOpen }: Props) {
                   onClick={() => onOpen(reminder.id)}
                   style={{
                     background: "none", border: "none", padding: 0, cursor: "pointer",
-                    color: "#f0f6fc", fontSize: 15, fontWeight: 700, textAlign: "left",
+                    color: "var(--text-primary)", fontSize: 15, fontWeight: 700, textAlign: "left",
                   }}
                 >
                   {reminder.title || "Untitled reminder"}
                 </button>
                 {reminder.message && (
-                  <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: 13 }}>{reminder.message}</p>
+                  <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: 13 }}>{reminder.message}</p>
                 )}
-                <p style={{ margin: "8px 0 0", color: "#94a3b8", fontSize: 13 }}>
+                <p style={{ margin: "8px 0 0", color: "var(--text-muted)", fontSize: 13 }}>
                   {reminder.enabled ? "Active" : "Paused"} · {formatDays(reminder.days_of_week, reminder.recurrence)}
                   {" · "}
                   {(reminder.scheduled_time ?? "").slice(0, 5)} {reminder.timezone ?? "UTC"}
                 </p>
-                <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>
+                <p style={{ margin: "4px 0 0", color: "var(--text-faint)", fontSize: 12 }}>
                   Next: {formatWhen(reminder.next_occurrence_at)}
                   {" · Last delivery: "}
                   {reminder.delivery_status ?? "pending"}

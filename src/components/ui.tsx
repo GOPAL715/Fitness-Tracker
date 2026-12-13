@@ -16,7 +16,7 @@ export function ProgressRing({
   max,
   size = 140,
   stroke = 12,
-  color = "#38bdf8",
+  color = "var(--accent)",
   label,
   sublabel,
 }: RingProps) {
@@ -43,7 +43,7 @@ export function ProgressRing({
           r={radius}
           fill="none"
           strokeWidth={stroke}
-          stroke={color}
+          style={{ stroke: color }}
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
@@ -60,11 +60,11 @@ export function ProgressRing({
           justifyContent: "center",
         }}
       >
-        <span style={{ fontSize: size * 0.22, fontWeight: 800, color: "#f0f6fc", letterSpacing: -1 }}>
+        <span style={{ fontSize: size * 0.22, fontWeight: 800, color: "var(--text-primary)", letterSpacing: -1 }}>
           {label ?? Math.round(value)}
         </span>
         {sublabel && (
-          <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600, marginTop: 2 }}>{sublabel}</span>
+          <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600, marginTop: 2 }}>{sublabel}</span>
         )}
       </div>
     </div>
@@ -77,7 +77,7 @@ type MiniBarProps = {
   color?: string;
 };
 
-export function MiniBar({ value, max, color = "#38bdf8" }: MiniBarProps) {
+export function MiniBar({ value, max, color = "var(--accent)" }: MiniBarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
     <div className="stat-bar">
@@ -93,7 +93,7 @@ type ChartProps = {
   height?: number;
 };
 
-export function BarChart({ data, color = "#38bdf8", unit = "", height = 150 }: ChartProps) {
+export function BarChart({ data, color = "var(--accent)", unit = "", height = 150 }: ChartProps) {
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
     <div className="chart-wrap" style={{ height }}>
@@ -104,7 +104,7 @@ export function BarChart({ data, color = "#38bdf8", unit = "", height = 150 }: C
             className="chart-bar"
             style={{
               height: `${Math.max(4, (d.value / max) * (height - 50))}px`,
-              background: `linear-gradient(180deg, ${color}, ${color}66)`,
+              background: `linear-gradient(180deg, ${color}, color-mix(in srgb, ${color} 40%, transparent))`,
             }}
           />
           <span className="chart-label">{d.label}</span>
@@ -169,7 +169,7 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
   return (
     <div className="empty-state">
       <div className="empty-icon">{icon}</div>
-      <h3 style={{ color: "#cbd5e1", fontSize: 16, fontWeight: 700, margin: "0 0 6px" }}>{title}</h3>
+      <h3 style={{ color: "var(--text-secondary)", fontSize: 16, fontWeight: 700, margin: "0 0 6px" }}>{title}</h3>
       <p style={{ fontSize: 14, margin: "0 0 16px", maxWidth: 320, marginLeft: "auto", marginRight: "auto", lineHeight: 1.5 }}>
         {message}
       </p>
@@ -210,7 +210,7 @@ export function StatTile({
     <div className="stat-tile">
       <div className="stat-tile-top">
         <span className="stat-label">{label}</span>
-        <div className="stat-icon" style={{ background: `${color}22`, color }}>
+        <div className="stat-icon" style={{ background: `color-mix(in srgb, ${color} 13%, transparent)`, color }}>
           {icon}
         </div>
       </div>

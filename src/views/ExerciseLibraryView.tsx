@@ -42,9 +42,9 @@ function prefersReducedMotion(): boolean {
 }
 
 const difficultyTone: Record<string, string> = {
-  Beginner: "#4ade80",
-  Intermediate: "#fb923c",
-  Advanced: "#f87171",
+  Beginner: "var(--success)",
+  Intermediate: "var(--warning)",
+  Advanced: "var(--danger)",
 };
 
 export function ExerciseLibraryView({ exercises, sessions, records, onLogExercise, templates, onAddToTemplate, onAddToPlan }: Props) {
@@ -140,7 +140,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div style={{ position: "relative", flex: 1, minWidth: 220 }}>
-          <Search size={16} color="#64748b" style={{ position: "absolute", left: 12, top: 12 }} />
+          <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
           <input
             className="form-input"
             style={{ paddingLeft: 36 }}
@@ -163,7 +163,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
       {filtered.length === 0 ? (
         <div className="card">
           <EmptyState
-            icon={<Search size={28} color="#64748b" />}
+            icon={<Search size={28} color="var(--text-faint)" />}
             title="No exercises match"
             message="Try a different search term or clear the filters."
           />
@@ -171,8 +171,8 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
       ) : (
         grouped.map(([muscle, list]) => (
           <div key={muscle}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, color: "#cbd5e1", margin: "0 0 12px" }}>
-              {muscle} <span style={{ color: "#475569", fontWeight: 600 }}>· {list.length}</span>
+            <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>
+              {muscle} <span style={{ color: "var(--text-faintest)", fontWeight: 600 }}>· {list.length}</span>
             </h3>
             <div className="grid-3">
               {list.map((e) => (
@@ -191,15 +191,15 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                     />
                   )}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>{e.name}</span>
-                    <div className="stat-icon" style={{ background: "rgba(56,189,248,0.14)", color: "#38bdf8", width: 30, height: 30 }}>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{e.name}</span>
+                    <div className="stat-icon" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)", width: 30, height: 30 }}>
                       <Dumbbell size={15} />
                     </div>
                   </div>
-                  <p style={{ fontSize: 13, color: "#94a3b8", margin: "8px 0 10px", lineHeight: 1.5 }}>{e.description}</p>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "8px 0 10px", lineHeight: 1.5 }}>{e.description}</p>
                   <div className="workout-meta">
                     <span>{e.equipment}</span>
-                    <span style={{ color: difficultyTone[e.difficulty] ?? "#94a3b8", fontWeight: 600 }}>{e.difficulty}</span>
+                    <span style={{ color: difficultyTone[e.difficulty] ?? "var(--text-muted)", fontWeight: 600 }}>{e.difficulty}</span>
                     {e.is_compound && <span>Compound</span>}
                   </div>
                 </button>
@@ -215,7 +215,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
             <div className="workout-meta">
               <span className="badge badge-moderate">{selected.muscle_group}</span>
               <span>{selected.equipment}</span>
-              <span style={{ color: difficultyTone[selected.difficulty] ?? "#94a3b8", fontWeight: 600 }}>{selected.difficulty}</span>
+              <span style={{ color: difficultyTone[selected.difficulty] ?? "var(--text-muted)", fontWeight: 600 }}>{selected.difficulty}</span>
               {selected.is_compound && <span className="badge badge-done">Compound</span>}
             </div>
 
@@ -265,15 +265,15 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <figure style={{ flex: 1, margin: 0 }}>
                       <img loading="lazy" src={localAnimationStills(selected.video_url)!.poster} alt={`${selected.name} start position`} style={{ width: "100%", borderRadius: 8, display: "block" }} />
-                      <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Start position</figcaption>
+                      <figcaption style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>Start position</figcaption>
                     </figure>
                     <figure style={{ flex: 1, margin: 0 }}>
                       <img loading="lazy" src={localAnimationStills(selected.video_url)!.end} alt={`${selected.name} end position`} style={{ width: "100%", borderRadius: 8, display: "block" }} />
-                      <figcaption style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>End position</figcaption>
+                      <figcaption style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>End position</figcaption>
                     </figure>
                   </div>
                 )}
-                <p style={{ fontSize: 11, color: "#64748b", margin: "6px 0 0", lineHeight: 1.5 }}>
+                <p style={{ fontSize: 11, color: "var(--text-faint)", margin: "6px 0 0", lineHeight: 1.5 }}>
                   Filmed demos via Wikimedia Commons contributors (CC BY / CC BY-SA); animated demos built from Free Exercise DB photos (public domain); Burpee animation from Taco fleur's Wikimedia Commons sequence (CC BY-SA 4.0).
                 </p>
               </div>
@@ -288,7 +288,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
               <div>
                 <div className="stat-label" style={{ marginBottom: 6 }}>Your history</div>
                 {history && history.count === 0 && !records?.some((r) => r.exercise === selected.name) ? (
-                  <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
                     Not logged yet — use “Log this exercise” to record your first session.
                   </p>
                 ) : history && history.count > 0 ? (
@@ -299,8 +299,8 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                   </div>
                 ) : null}
                 {records?.filter((r) => r.exercise === selected.name).map((pr) => (
-                  <p key={pr.id} style={{ fontSize: 13, color: "#cbd5e1", margin: "8px 0 0", lineHeight: 1.6 }}>
-                    Personal record: <strong style={{ color: "#f0f6fc" }}>{pr.record_value} {pr.unit}</strong>
+                  <p key={pr.id} style={{ fontSize: 13, color: "var(--text-secondary)", margin: "8px 0 0", lineHeight: 1.6 }}>
+                    Personal record: <strong style={{ color: "var(--text-primary)" }}>{pr.record_value} {pr.unit}</strong>
                     {pr.achieved_date ? ` · ${formatDate(pr.achieved_date)}` : ""}
                   </p>
                 ))}
@@ -309,7 +309,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
 
             <div>
               <div className="stat-label" style={{ marginBottom: 6 }}>How to perform it</div>
-              <p style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.6, margin: 0 }}>
+              <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, margin: 0 }}>
                 {selected.instructions || "No instructions recorded for this exercise yet."}
               </p>
             </div>
@@ -325,8 +325,8 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
 
             {selected.description && (
               <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                <Info size={15} color="#64748b" style={{ marginTop: 2, flexShrink: 0 }} />
-                <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.55 }}>{selected.description}</p>
+                <Info size={15} color="var(--text-faint)" style={{ marginTop: 2, flexShrink: 0 }} />
+                <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.55 }}>{selected.description}</p>
               </div>
             )}
 
@@ -335,7 +335,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
                 <div className="stat-label" style={{ marginBottom: 6 }}>Add to template</div>
                 {addTemplateError && <div className="form-error" role="alert"><span>{addTemplateError}</span></div>}
                 {addedToTemplate ? (
-                  <p style={{ fontSize: 13, color: "#4ade80", margin: 0 }}>Added to {addedToTemplate}.</p>
+                  <p style={{ fontSize: 13, color: "var(--success)", margin: 0 }}>Added to {addedToTemplate}.</p>
                 ) : addingToTemplate ? (
                   <div className="flex-col" style={{ gap: 8 }}>
                     {templates.map((t) => (

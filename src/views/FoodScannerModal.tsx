@@ -228,7 +228,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
 
         {stage === "choose" && (
           <div className="scanner-choose">
-            <p style={{ fontSize: 14, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
+            <p style={{ fontSize: 14, color: "var(--text-muted)", margin: 0, lineHeight: 1.6 }}>
               Photograph your meal and AI FitTrack will identify each food and estimate the portion. You can correct
               anything before saving.
             </p>
@@ -266,7 +266,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
             <div className="scan-steps">
               {analysisSteps.map((s, i) => (
                 <div key={s} className={`scan-step ${i <= progressStep ? "scan-step-done" : ""}`}>
-                  {i < progressStep ? <Check size={14} color="#4ade80" /> : <span className="scan-dot" />}
+                  {i < progressStep ? <Check size={14} color="var(--success)" /> : <span className="scan-dot" />}
                   <span>{s}</span>
                 </div>
               ))}
@@ -308,7 +308,7 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
                       </div>
                       <button className="icon-btn" onClick={() => void removeItem(item.key)}
                               disabled={saving} aria-label={`Remove ${item.food_name}`}>
-                        <Trash2 size={15} color="#f87171" />
+                        <Trash2 size={15} color="var(--danger)" />
                       </button>
                     </div>
 
@@ -370,26 +370,26 @@ export default function FoodScannerModal({ foods, onClose, onSaved }: Props) {
           <div className="picker-overlay">
             <div className="picker">
               <div className="picker-head">
-                <span style={{ fontWeight: 700, color: "#f0f6fc" }}>Change food</span>
+                <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Change food</span>
                 <button className="icon-btn picker-close" type="button"
                         onClick={() => { setEditingKey(null); setFoodSearch(""); }}
                         aria-label="Close food picker">
-                  <X size={16} color="#94a3b8" />
+                  <X size={16} color="var(--text-muted)" />
                 </button>
               </div>
               <div style={{ position: "relative", marginBottom: 12 }}>
-                <Search size={16} color="#64748b" style={{ position: "absolute", left: 12, top: 12 }} />
+                <Search size={16} color="var(--text-faint)" style={{ position: "absolute", left: 12, top: 12 }} />
                 <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search the nutrition database" value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} autoFocus />
               </div>
               <div className="picker-list">
                 {filteredFoods.map((f) => (
                   <button key={f.id} className="picker-item" onClick={() => changeFood(editingKey, f)}>
-                    <span style={{ fontWeight: 600, color: "#f0f6fc" }}>{f.name}</span>
+                    <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{f.name}</span>
                     <span className="stat-meta">{f.calories} kcal · {f.protein_g}g protein per 100g</span>
                   </button>
                 ))}
                 {filteredFoods.length === 0 && (
-                  <p style={{ color: "#64748b", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food in the database.</p>
+                  <p style={{ color: "var(--text-faint)", fontSize: 14, textAlign: "center", padding: 20 }}>No matching food in the database.</p>
                 )}
               </div>
             </div>
