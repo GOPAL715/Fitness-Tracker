@@ -36,6 +36,7 @@ import { createCheckout } from "../lib/api/billingApi";
 import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
 import { useLocale } from "../lib/i18n";
 import { translate, type TranslationKey } from "../lib/locales";
+import { appleHealthToCsv } from "../lib/appleHealth";
 
 type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
@@ -222,6 +223,22 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setAccountError(t("profile.avatarRemoveError"));
     } finally {
       setAccountBusy(null);
+    }
+  }
+
+  async function importAppleHealth(file: File) {
+    setAccountBusy("import");
+    setAccountError(null);
+    setAccountNotice(null);
+    try {
+      const { csv, days } = appleHealthToCsv(await file.text());
+      if (days === 0) throw new Error("empty");
+      const converted = new File([csv], "apple-health-daily.csv", { type: "text/csv" });
+      setAccountBusy(null);
+      await importMetricsCsv(converted);
+    } catch {
+      setAccountBusy(null);
+      setAccountError(t("profile.appleHealthError"));
     }
   }
 
@@ -959,6 +976,23 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           </label>
           <p style={{ fontSize: 12, color: "var(--text-faint)", marginTop: 6 }}>
             {t("profile.importColumns")}
+          </p>
+          <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer", marginTop: 10 }}>
+            {accountBusy === "import" ? t("profile.importing") : t("profile.importAppleHealth")}
+            <input
+              type="file"
+              accept=".xml,text/xml"
+              aria-label={t("profile.importAppleHealth")}
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void importAppleHealth(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <p style={{ fontSize: 12, color: "var(--text-faint)", marginTop: 6 }}>
+            {t("profile.appleHealthHint")}
           </p>
         </div>
 
