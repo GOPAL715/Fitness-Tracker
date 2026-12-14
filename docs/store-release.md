@@ -38,6 +38,36 @@ purchases; with no purchase mechanism presented, the apps pass those rules
 while the server-side plan still applies when the same account signs in on the
 web. Implementing native IAP is a separate product project.
 
+**Native features wired in the shells**
+
+- **Push:** `@capacitor/push-notifications` registration + `POST /api/v1/push/devices`
+  token storage (V39) and an env-gated FCM delivery provider on the server.
+  To make it actually deliver: create a Firebase project, download
+  `google-services.json` into `native/android/app/` (compile-time optional,
+  runtime-required), add the Push Notifications capability + APNs key on iOS,
+  and set `FCM_PROJECT_ID` + `FCM_SERVICE_ACCOUNT_JSON` on the backend. Without
+  them the app simply never registers — same graceful degradation as web push.
+- **Biometric lock:** opt-in in Profile (native shells only); OS prompt via
+  capacitor-native-biometric, no biometric data touches the app or server.
+- **Deep links:** verified https links for `/reminders/*` (assetlinks.json
+  shipped with the upload-cert SHA-256 — **add Google Play's signing SHA-256
+  from Play Console → App integrity after enrolment**, Play re-signs with its
+  own key) and `fittrack://` scheme links (shortcuts/widget). iOS AASA is
+  served at `/.well-known/apple-app-site-association` with a placeholder
+  `YOURTEAMID` — replace with your Apple Team ID before submitting.
+- **Shortcuts:** Android static shortcuts (Log workout / Open Coach) and iOS
+  App Intents shortcuts open the app.
+- **Widget:** Android home-screen widget (steps today, active days, workout
+  logged) fed by `FitTrackWidgetPlugin`. iOS WidgetKit extension deliberately
+  deferred — creating the extension target is an Xcode GUI step on the Mac.
+- **CI:** `.github/workflows/android-build.yml` builds a signed bundle when
+  keystore secrets are present (unsigned compile-check otherwise);
+  `keep-warm.yml` pings the backend every 10 minutes to avoid free-tier
+  cold starts.
+- **Listing assets:** screenshots captured from the real app in
+  `native/store-assets/android/` (1080-wide) and `ios/` (1290-wide), feature
+  graphic + 1024 icon master in `native/store-assets/`.
+
 **Public URLs the consoles ask for** (live today):
 Privacy: `https://fitness-tracker-sepia-nine.vercel.app/privacy` ·
 Terms: `…/terms` · Account deletion: `…/delete-account`

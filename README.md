@@ -351,8 +351,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-708 frontend tests (Vitest + Testing Library, 61 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 978 backend tests cover the API
+711 frontend tests (Vitest + Testing Library, 63 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 983 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -463,10 +463,11 @@ is a browser-side path that needs no native app: export from the Health app, unz
 resting HR, HRV, active energy, workout minutes). Garmin's API is partner-approved only. GPS
 outdoor recording (run/walk/cycle/hike) runs in the browser via geolocation with the server
 recomputing distance from the track points; there is still no watch app or native passive sync.
-A Capacitor shell configuration (bundled web build, safe-area support) lives in `native/` as
-reviewable source — the generated Android/iOS projects are built with `cap add` on a machine
-with the SDKs, and the watch-lite boundary is documented there rather than shipped half-built.
-See `docs/account-and-integrations.md` and `native/README.md`.
+The Capacitor store shells live in `native/` with generated Android/iOS projects checked in:
+signed Android bundle builds verified (targetSdk 35), and the shells include native push
+registration (FCM delivery env-gated like web push), opt-in biometric app lock, verified deep
+links, home-screen shortcuts, and an Android widget fed by the app's aggregates. See
+`docs/store-release.md` for both stores' submission checklists and `native/README.md`.
 
 **Offline: shell cached, mutations queued, data online.** The service worker caches the app shell so
 AI FitTrack opens without a connection, and deliberately never caches private health data. Workout

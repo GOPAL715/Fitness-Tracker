@@ -23,7 +23,42 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Verified App Links for the deployed web origin: reminder and tab links
+                 open the app once the domain's assetlinks.json is verified (see
+                 public/.well-known/assetlinks.json). The fittrack:// scheme below is
+                 the always-available fallback used by shortcuts/widgets. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="fitness-tracker-sepia-nine.vercel.app"
+                    android:pathPrefix="/reminders/"
+                    android:scheme="https" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fittrack" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <receiver
+            android:name=".FitTrackWidgetProvider"
+            android:exported="false"
+            android:label="AI FitTrack">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_fittrack_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

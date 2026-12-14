@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.fittrack.mobile",
+      "sha256_cert_fingerprints": [
+        "4D:32:25:CA:01:AC:2C:B3:45:DD:F3:48:23:13:FF:99:45:99:02:9E:E9:44:F9:F6:03:9E:99:5B:F7:67:43:BC"
+      ]
+    }
+  }
+]

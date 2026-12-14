@@ -4,4 +4,7 @@
     <string name="title_activity_main">AI FitTrack</string>
     <string name="package_name">app.fittrack.mobile</string>
     <string name="custom_url_scheme">app.fittrack.mobile</string>
+    <string name="widget_description">Today\'s steps, active days this week, and whether you have logged a workout today.</string>
+    <string name="shortcut_log_workout">Log workout</string>
+    <string name="shortcut_open_coach">Open Coach</string>
 </resources>

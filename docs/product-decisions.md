@@ -74,6 +74,18 @@ Garmin's Connect API is partner-approved only; there is no self-serve registrati
 for an arbitrary deployment. The integrations catalogue keeps describing it honestly
 as needing server credentials. No code can close this from inside the repo.
 
+## Addendum (2026-12-14, mobile completeness pass)
+
+Implemented after store-readiness review, all pushed: native FCM push
+(registration + env-gated delivery), biometric app lock (opt-in, native only),
+verified deep links + `fittrack://` scheme, static shortcuts (Android) and App
+Intents shortcuts (iOS), Android home-screen widget, on-device diagnostics
+export, localized generic API errors, Android CI build + keep-warm workflows,
+and captured store screenshots/feature graphic. Remaining operator items:
+Firebase/APNs configuration for actual push delivery, Google signing SHA-256
+in assetlinks after Play enrolment, Apple Team ID in the AASA file, iOS
+WidgetKit extension target (Xcode GUI step), and a physical-device smoke pass.
+
 ## Still operator-owned (not code decisions)
 
 - **Activation env vars on Render:** Brevo `MAIL_*`, AI provider key/model, VAPID +

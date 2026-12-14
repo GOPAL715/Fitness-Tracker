@@ -1,0 +1,19 @@
+name: Keep backend warm
+
+# Render's free tier spins the backend down after ~15 idle minutes; the first
+# visitor then pays a 30-60s cold start. This scheduled ping keeps the instance
+# awake during waking hours. Best-effort: GitHub cron can be delayed or dropped
+# under load, and a missed ping only costs one slow first hit.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend health
+        run: |
+          curl -fsS -m 120 "https://fittrack-backend-5lz2.onrender.com/actuator/health" || \
+          curl -fsS -m 120 "https://fittrack-backend-5lz2.onrender.com/actuator/health" || true
