@@ -78,6 +78,20 @@ app:
   access-ttl: PT15M
   refresh-ttl: P30D
   storage-path: ${STORAGE_PATH:./private-storage}
+  # Private object storage backend: "local" (default, STORAGE_PATH on disk) or "s3"
+  # (any S3-compatible store: AWS S3, Cloudflare R2, MinIO) for durable, multi-instance
+  # storage of scanner uploads and avatars. DB keys ("userId/uuid") are identical across
+  # backends, so existing objects stay addressable when switching. Objects are always
+  # private; reads go through the owner-scoped API either way.
+  storage:
+    backend: ${STORAGE_BACKEND:local}
+    s3:
+      bucket: ${STORAGE_S3_BUCKET:}
+      prefix: ${STORAGE_S3_PREFIX:}
+      endpoint: ${STORAGE_S3_ENDPOINT:}
+      region: ${STORAGE_S3_REGION:}
+      access-key-id: ${STORAGE_S3_ACCESS_KEY_ID:}
+      secret-access-key: ${STORAGE_S3_SECRET_ACCESS_KEY:}
   ai-base-url: ${AI_BASE_URL:https://api.openai.com/v1}
   # Gemini has its own REST root. It is selected independently of ai-base-url, so switching
   # AI_PROVIDER to gemini never sends a Google-shaped request to the OpenAI URL.

@@ -47,8 +47,11 @@ not arbitrary PostgREST query support.
 
 The backend provides an `AiProvider` abstraction for scanner analysis and coach operations. Scanner
 uploads are persisted as scan rows and private owner-scoped files; correction, confirmation, deletion,
-and cleanup are implemented. Provider-specific production timeouts, redaction, quotas, cost controls,
-and durable managed object storage remain future work.
+and cleanup are implemented. Provider timeouts, redaction, quotas and cost controls are implemented (Phase 14/22).
+Durable object storage is opt-in: `STORAGE_BACKEND=s3` selects an S3-compatible
+backend (AWS S3, R2, MinIO) behind the same `PrivateObjectStorage` contract and
+bare `userId/uuid` keys as the default local-disk backend, so scanner uploads and
+avatars survive ephemeral filesystems and multi-instance deployments.
 
 The Coach (`POST /api/v1/coach/insights`) is a single request, single response endpoint that
 persists nothing. Its context is assembled by a dedicated owner-scoped
