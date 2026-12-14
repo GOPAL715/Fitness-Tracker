@@ -93,7 +93,7 @@ function SyncIndicator({ status }: { status: SyncStatus }) {
         color: offline ? 'var(--danger-strong)' : status.state === 'online' ? 'var(--text-muted)' : 'var(--amber)' }}
     >
       {offline && <CloudOff size={13} aria-hidden="true" />}
-      <span>{labelText}</span>
+      <span className="sync-label">{labelText}</span>
     </span>
   );
 }

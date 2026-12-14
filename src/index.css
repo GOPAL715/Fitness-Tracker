@@ -651,6 +651,9 @@ button, .btn, .icon-btn, .chip, .habit-day, .cal-cell, .portion-btn { touch-acti
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Header is crowded at phone widths: keep the sync dot/icon (and its title text for
+     screen readers via aria-live), drop the visible word so the brand stays readable. */
+  .sync-label { display: none; }
   .header-actions { margin-left: auto; }
   .main { padding: 14px 12px 28px; }
   .card, .stat-tile { padding: 14px; border-radius: 14px; }
