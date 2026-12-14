@@ -7,6 +7,10 @@ dist/
 # Java/Maven build output
 **/target/
 
+# Gradle build output (native shells, wear/watch projects)
+**/build/
+.gradle/
+
 # Generator output (regenerate with scripts/food-catalog/generator.cjs)
 scripts/food-catalog/out/
 
