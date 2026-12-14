@@ -1,0 +1,37 @@
+name: E2E smoke
+
+on:
+  schedule:
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Base URL to smoke-test"
+        required: false
+        default: "https://fitness-tracker-sepia-nine.vercel.app"
+
+jobs:
+  smoke:
+    name: Browser smoke (public pages + optional demo login)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright-core install chromium
+
+      - name: Run smoke checks
+        env:
+          E2E_BASE_URL: ${{ inputs.base_url || 'https://fitness-tracker-sepia-nine.vercel.app' }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: node tests/e2e/smoke.mjs
