@@ -184,7 +184,7 @@ export default function ProfileView({ profile, devices, notifications, onRefresh
 const [pushBusy, setPushBusy] = useState(false);
 /** Phase 18: the outcome of the last push action, in plain words, success or failure. */
 const [pushNotice, setPushNotice] = useState<string | null>(null);
-  const { session, user: authUser, signOut } = useAuth();
+  const { session, user: authUser, signOut, signOutEverywhere } = useAuth();
   const [accountBusy, setAccountBusy] = useState<"export" | "delete" | "verify" | "avatar" | "import" | "csv" | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -428,6 +428,7 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   }
 
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
   async function loadSessions() {
     try {
       const rows = await listSessions();
@@ -534,6 +535,19 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
       setSecurityError(t("profile.sessionRevokeError"));
     } finally {
       setSecurityBusy(null);
+    }
+  }
+
+  async function signOutEverywhereSubmit() {
+    setSecurityBusy("signout-all");
+    setSecurityError(null);
+    try {
+      await signOutEverywhere?.();
+    } catch {
+      setSecurityError(t("profile.sessionRevokeError"));
+    } finally {
+      setSecurityBusy(null);
+      setConfirmSignOutAll(false);
     }
   }
 
@@ -1218,6 +1232,23 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               ))}
             </div>
           )}
+          <div style={{ marginTop: 14 }}>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>{t("profile.signOutEverywhereBody")}</p>
+            {!confirmSignOutAll ? (
+              <button className="btn btn-secondary btn-sm" onClick={() => setConfirmSignOutAll(true)} disabled={securityBusy !== null} style={{ marginTop: 8 }}>
+                {t("profile.signOutEverywhere")}
+              </button>
+            ) : (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 8 }} role="alert">
+                <button className="btn btn-secondary btn-sm" onClick={() => void signOutEverywhereSubmit()} disabled={securityBusy !== null}>
+                  {securityBusy === "signout-all" ? t("profile.signingOutEverywhere") : t("profile.signOutEverywhere")}
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setConfirmSignOutAll(false)} disabled={securityBusy !== null}>
+                  {t("common.cancel")}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

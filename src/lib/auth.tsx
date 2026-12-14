@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authError, login as apiLogin, loginTotp as apiLoginTotp, loginWithGoogle as apiGoogleLogin, logout as apiLogout, me, register as apiRegister, type AuthSession, type AuthUser } from "./api/auth";
+import { authError, login as apiLogin, loginTotp as apiLoginTotp, loginWithGoogle as apiGoogleLogin, logout as apiLogout, me, register as apiRegister, revokeAllSessions as apiRevokeAllSessions, type AuthSession, type AuthUser } from "./api/auth";
 import { getAccessToken, setUnauthorizedHandler } from "./api/client";
-type AuthState = { session: AuthSession | null; user: AuthUser | null; loading: boolean; totpPending: boolean; signIn: (email: string, password: string) => Promise<{ error: string | null; requiresTotp?: boolean }>; signUp: (email: string, password: string) => Promise<{ error: string | null }>; signInWithGoogleCode: (code: string, redirectUri: string) => Promise<{ error: string | null }>; signInWithTotp: (code: string) => Promise<{ error: string | null }>; cancelTotp: () => void; signOut: () => Promise<void> };
+type AuthState = { session: AuthSession | null; user: AuthUser | null; loading: boolean; totpPending: boolean; signIn: (email: string, password: string) => Promise<{ error: string | null; requiresTotp?: boolean }>; signUp: (email: string, password: string) => Promise<{ error: string | null }>; signInWithGoogleCode: (code: string, redirectUri: string) => Promise<{ error: string | null }>; signInWithTotp: (code: string) => Promise<{ error: string | null }>; cancelTotp: () => void; signOut: () => Promise<void>; signOutEverywhere: () => Promise<void> };
 const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
  const [session,setSession]=useState<AuthSession|null>(null); const [loading,setLoading]=useState(true); const [totpTempToken,setTotpTempToken]=useState<string|null>(null);
@@ -30,7 +30,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    catch{return{error:"That authentication code is not correct. Try again."}}
  }
  function cancelTotp(){setTotpTempToken(null)}
- async function signOut(){setTotpTempToken(null);await apiLogout();setSession(null)} return <AuthContext.Provider value={{session,user:session?.user??null,loading,totpPending:totpTempToken!=null,signIn,signUp,signInWithGoogleCode,signInWithTotp,cancelTotp,signOut}}>{children}</AuthContext.Provider>;
+ async function signOut(){setTotpTempToken(null);await apiLogout();setSession(null)}
+  async function signOutEverywhere(){
+    setTotpTempToken(null);
+    try{await apiRevokeAllSessions()}catch{/* The server may already consider this session dead; local sign-out below is what matters. */}
+    try{await apiLogout()}catch{/* logout() clears stored tokens in its finally even when the call fails */}
+    setSession(null);
+  }
+  return <AuthContext.Provider value={{session,user:session?.user??null,loading,totpPending:totpTempToken!=null,signIn,signUp,signInWithGoogleCode,signInWithTotp,cancelTotp,signOut,signOutEverywhere}}>{children}</AuthContext.Provider>;
 }
 export function useAuth():AuthState{const ctx=useContext(AuthContext);if(!ctx)throw new Error("useAuth must be used inside AuthProvider");return ctx}
 

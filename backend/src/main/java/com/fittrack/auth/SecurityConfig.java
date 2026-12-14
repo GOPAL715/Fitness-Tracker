@@ -73,7 +73,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, JwtService jwt, com.fittrack.security.SecurityHeadersRateLimitFilter headers,
+    SecurityFilterChain chain(HttpSecurity http, JwtService jwt, UserRepository users, com.fittrack.security.SecurityHeadersRateLimitFilter headers,
             @org.springframework.beans.factory.annotation.Qualifier("fittrackCorsSource") CorsConfigurationSource corsSource) throws Exception {
         // sendError would produce an empty body under this configuration, so authentication
         // failures are written directly in the same stable JSON contract as every other error,
@@ -97,7 +97,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 // Order is load-bearing: JWT first so the limiter can key by user identity,
                 // then the Phase 16 headers/rate-limit filter, which needs that identity.
-                .addFilterBefore(new JwtAuthenticationFilter(jwt), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(headers, JwtAuthenticationFilter.class)
                 .build();
     }

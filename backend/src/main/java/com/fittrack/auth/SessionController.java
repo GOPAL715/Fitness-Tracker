@@ -6,6 +6,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -80,6 +81,20 @@ public class SessionController {
         jdbc.update("update refresh_tokens set revoked=true where user_id=CAST(? AS uuid) and family_id=CAST(? AS uuid)",
                 userId.toString(), family.toString());
         return Map.of("revoked", true);
+    }
+
+    /**
+     * Sign out everywhere: bumps the user's token version (killing every live access
+     * token, including this session's, at the filter on its next use) and revokes all
+     * refresh tokens in bulk. The caller must sign in again on every device.
+     */
+    @PostMapping("/sessions/revoke-all")
+    public Map<String, Object> revokeAll(@AuthenticationPrincipal String principal) {
+        UUID userId = requireUser(principal);
+        jdbc.update("update app_users set token_version = token_version + 1 where id=CAST(? AS uuid)", userId.toString());
+        int revoked = jdbc.update("update refresh_tokens set revoked=true "
+                + "where user_id=CAST(? AS uuid) and not revoked", userId.toString());
+        return Map.of("revokedAll", true, "refreshTokensRevoked", revoked);
     }
 
     private static String instant(Timestamp timestamp) {

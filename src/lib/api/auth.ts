@@ -44,6 +44,10 @@ export async function listSessions() {
 export async function revokeSession(familyId: string) {
   return apiClient<{ revoked: boolean }>(`/auth/sessions/${familyId}`, { method: "DELETE" });
 }
+/** Global sign-out: kills every session (this one included) server-side. Caller clears local state. */
+export async function revokeAllSessions() {
+  return apiClient<{ revokedAll: boolean; refreshTokensRevoked: number }>("/auth/sessions/revoke-all", { method: "POST", ...json({}) });
+}
 export async function refresh(refreshToken: string) { return apiClient<AuthResponse>("/auth/refresh", { method: "POST", ...json({ refreshToken }) }); }
 export async function me(): Promise<AuthUser> { return apiClient<AuthUser>("/auth/me"); }
 export async function logout() { const currentRefreshToken = getRefreshToken(); try { await apiClient<void>("/auth/logout", { method: "POST", ...json({ refreshToken: currentRefreshToken }) }); } finally { setAuthTokens(null, null); } }

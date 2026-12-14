@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Profile } from "../src/lib/domain";
 
-const authMocks = vi.hoisted(() => ({ signOut: vi.fn() }));
+const authMocks = vi.hoisted(() => ({ signOut: vi.fn(), signOutEverywhere: vi.fn() }));
 vi.mock("../src/lib/auth", () => ({
   useAuth: () => ({
     session: { user: { id: "u1", email: "sam@example.test", emailVerified: false } },
     user: { id: "u1", email: "sam@example.test", emailVerified: false },
     signOut: authMocks.signOut,
+    signOutEverywhere: authMocks.signOutEverywhere,
   }),
 }));
 vi.mock("../src/components/HealthIntegrationsPanel", () => ({
@@ -92,6 +93,7 @@ beforeEach(() => {
   calls = [];
   richCalls = [];
   authMocks.signOut.mockReset();
+  authMocks.signOutEverywhere.mockReset();
   setAuthTokens("test-access-token");
   (globalThis as any).URL.createObjectURL = vi.fn(() => "blob:export");
   (globalThis as any).URL.revokeObjectURL = vi.fn();
@@ -218,6 +220,15 @@ describe("ProfileView security", () => {
 
     await waitFor(() => expect(screen.queryByText(/PhoneAgent/)).toBeNull());
     expect(richCalls.some((c) => c.method === "DELETE" && c.url.includes("/auth/sessions/f2"))).toBe(true);
+  });
+
+  it("signs out everywhere only after confirmation", async () => {
+    stubFetch();
+    renderProfile();
+    fireEvent.click(screen.getByRole("button", { name: /sign out everywhere/i }));
+    expect(authMocks.signOutEverywhere).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /sign out everywhere/i }));
+    await vi.waitFor(() => expect(authMocks.signOutEverywhere).toHaveBeenCalledTimes(1));
   });
 
   it("enrols in two-factor authentication through setup and confirm", async () => {

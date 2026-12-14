@@ -51,6 +51,7 @@ public class JwtService {
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("roles", roles)
+                .claim("ver", user.getTokenVersion())
                 .issuedAt(Date.from(Instant.now()))
                 .expiration(Date.from(Instant.now().plus(access)));
         if (familyId != null) {
@@ -62,6 +63,21 @@ public class JwtService {
     /** The subject (user id) carried by a valid, unexpired, correctly signed token. */
     public String subject(String token) {
         return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject();
+    }
+
+    /**
+     * The user's token version at issuance (the {@code ver} claim), or 0 when the token
+     * carries none (minted before V41). The authentication filter compares this against
+     * the user's current {@code token_version} so sign-out-everywhere kills live access
+     * tokens immediately instead of at their short TTL.
+     */
+    public int tokenVersion(String token) {
+        try {
+            Object ver = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().get("ver");
+            return ver instanceof Number n ? n.intValue() : 0;
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     /** The refresh-token family id carried by a valid token, or null when the token has none. */

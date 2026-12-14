@@ -22,9 +22,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwt;
+    private final UserRepository users;
 
-    public JwtAuthenticationFilter(JwtService jwt) {
+    public JwtAuthenticationFilter(JwtService jwt, UserRepository users) {
         this.jwt = jwt;
+        this.users = users;
     }
 
     @Override
@@ -33,7 +35,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             try {
-                String subject = jwt.subject(header.substring(7));
+                String token = header.substring(7);
+                String subject = jwt.subject(token);
+                // Global sign-out (V41): a token minted before the user's token_version
+                // was bumped is dead even though its signature and expiry still hold.
+                // Tokens from before V41 carry no ver claim and read as version 0.
+                User user = users.findById(java.util.UUID.fromString(subject)).orElse(null);
+                if (user == null || user.getTokenVersion() != jwt.tokenVersion(token)) {
+                    throw new IllegalArgumentException("stale token");
+                }
                 var authentication = new UsernamePasswordAuthenticationToken(subject, null, List.of());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (Exception ignored) {
