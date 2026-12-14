@@ -43,6 +43,9 @@ function TabLoadingFallback() {
 }
 import { FitbitCallbackScreen, GoogleCallbackScreen, PasswordResetScreen, VerifyEmailScreen } from "./views/AuthTokenScreens";
 import { LegalView } from "./views/LegalView";
+import BiometricLockView from "./views/BiometricLockView";
+import { isBiometricLockEnabled } from "./lib/biometricLock";
+import { registerDeepLinks, registerNativePush } from "./lib/nativePush";
 import { getAdminAccess } from "./lib/api/adminApi";
 import { getBillingConfig, getMyPlan, type MyPlan } from "./lib/api/billingApi";
 import type { Reminder } from "./lib/api/reminderApi";
@@ -84,6 +87,7 @@ export default function App() {
       : DEFAULT_TAB
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [biometricUnlocked, setBiometricUnlocked] = useState(false);
   const [scanFoodRequests, setScanFoodRequests] = useState(0);
   const launchHandledRef = useRef(false);
 
@@ -120,6 +124,12 @@ export default function App() {
       .then(() => { if (active) setIsAdmin(true); })
       .catch(() => { if (active) setIsAdmin(false); });
     return () => { active = false; };
+  }, [user]);
+
+  // Native push + deep links: register this device's token once signed in (no-ops on web).
+  useEffect(() => {
+    void registerDeepLinks();
+    if (user) void registerNativePush();
   }, [user]);
 
   // Billing is config-gated like admin: probe once per sign-in, hide the card when disabled.
@@ -228,6 +238,12 @@ export default function App() {
 
   if (authLoading) return <LoadingScreen message={t("shell.starting")} />;
   if (!user) return <AuthScreen />;
+
+  // Biometric app lock (native shells only, opt-in in Profile): until unlocked, nothing
+  // signed-in renders. Session-scoped state — a cold app start locks again.
+  if (isBiometricLockEnabled() && !biometricUnlocked) {
+    return <BiometricLockView onUnlocked={() => setBiometricUnlocked(true)} />;
+  }
 
   // A reminder deep link takes precedence over the tab content, and is rendered inside the same
   // shell so the user keeps the header and sign-out. It is placed after the auth gate deliberately:

@@ -1,4 +1,5 @@
 import { enqueue, newOpId } from "../offline/mutationQueue";
+import { translate, isLocale, LOCALE_STORAGE_KEY, type TranslationKey } from "../locales/en";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "http://localhost:8080/api/v1";
 
@@ -43,6 +44,41 @@ function unwrap<T>(value: any): T {
   return (value?.data ?? value?.result ?? value) as T;
 }
 
+/** Stable server error codes that have a localized generic message (see locales/en.ts). */
+const LOCALIZED_ERROR_CODES: Record<string, TranslationKey> = {
+  not_found: "error.code.notFound",
+  validation_failed: "error.code.validationFailed",
+  malformed_body: "error.code.malformedBody",
+  invalid_request: "error.code.invalidRequest",
+  invalid_parameter: "error.code.invalidParameter",
+  rate_limited: "error.code.rateLimited",
+  conflict: "error.code.conflict",
+  forbidden: "error.code.forbidden",
+  timezone_required: "error.code.timezoneRequired",
+  ai_quota_exceeded: "error.code.aiQuotaExceeded",
+  internal_error: "error.code.internalError",
+  request_failed: "error.code.requestFailed",
+};
+
+/**
+ * Localizes generic server errors for non-English locales when that dictionary is
+ * already loaded; English and unmapped codes keep the server's own message verbatim
+ * (specific messages with field detail stay server-authored, as before).
+ */
+function localizedErrorMessage(code: unknown, fallback: string): string {
+  if (typeof code !== "string") return fallback;
+  const key = LOCALIZED_ERROR_CODES[code];
+  if (!key) return fallback;
+  try {
+    const locale = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (!isLocale(locale) || locale === "en") return fallback;
+    const translated = translate(locale, key);
+    return translated !== key ? translated : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function apiClient<T = unknown>(path: string, options: RequestInit & { retry?: boolean } = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData) && options.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -61,7 +97,10 @@ export async function apiClient<T = unknown>(path: string, options: RequestInit 
   if (response.status === 401 && options.retry !== false && await refreshSession()) return apiClient<T>(path, { ...options, retry: false });
   if (response.status === 401) { setAuthTokens(null, null); onUnauthorized?.(); }
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, payload?.message ?? payload?.error ?? "The request failed.", payload?.code, payload);
+  if (!response.ok) {
+    const serverMessage = payload?.message ?? payload?.error ?? "The request failed.";
+    throw new ApiError(response.status, localizedErrorMessage(payload?.code, serverMessage), payload?.code, payload);
+  }
   return unwrap<T>(payload);
 }
 

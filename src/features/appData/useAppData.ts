@@ -3,6 +3,7 @@ import { useAuth } from "../../lib/auth";
 import { todayISO } from "../../lib/utils";
 import type { DailyMetric } from "../../lib/domain";
 import { addWater, fetchAppData, needsOnboarding, EMPTY_APP_DATA, type AppData } from "./appData";
+import { publishWidgetData } from "../../lib/widgetBridge";
 
 export type UseAppData = AppData & {
   loading: boolean;
@@ -48,6 +49,14 @@ export function useAppData(): UseAppData {
       const next = await fetchAppData(user.id);
       setData(next);
       setHasOnboarded(!needsOnboarding(next.profile));
+      // Refresh the Android home-screen widget (no-op outside the native shell).
+      const today = todayISO();
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      void publishWidgetData({
+        stepsToday: next.metrics.find((m) => m.metric_date === today)?.steps ?? 0,
+        activeDaysThisWeek: next.metrics.filter((m) => m.metric_date >= weekAgo && (m.steps ?? 0) > 0).length,
+        workoutToday: next.sessions.some((s) => s.completed && ((s as { session_date?: string }).session_date?.slice(0, 10) === today)),
+      }).catch(() => {});
     } catch {
       setError("AI FitTrack could not load your data. Check your connection and try again.");
     } finally {

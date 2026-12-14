@@ -34,6 +34,8 @@ import {
 } from "../lib/api/auth";
 import { createCheckout } from "../lib/api/billingApi";
 import { isRunningInNativeShell } from "../lib/nativeShell";
+import { biometricAvailable, isBiometricLockEnabled, setBiometricLockEnabled } from "../lib/biometricLock";
+import { diagnosticsExport } from "../lib/diagnostics";
 import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
 import { useLocale } from "../lib/i18n";
 import { translate, type TranslationKey } from "../lib/locales/en";
@@ -373,7 +375,27 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [disablePassword, setDisablePassword] = useState("");
   const [disableCode, setDisableCode] = useState("");
   const [sessions, setSessions] = useState<AuthSessionInfo[]>([]);
+  const [biometricOn, setBiometricOn] = useState(() => isBiometricLockEnabled());
   const totpEnabled = totpEnabledOverride ?? authUser?.totpEnabled ?? false;
+
+  async function toggleBiometricLock(next: boolean) {
+    if (next && !(await biometricAvailable())) {
+      setSecurityError(t("biometric.lockFailed"));
+      return;
+    }
+    setBiometricLockEnabled(next);
+    setBiometricOn(next);
+  }
+
+  function downloadDiagnostics() {
+    const blob = new Blob([diagnosticsExport()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "fittrack-diagnostics.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   async function loadSessions() {
@@ -953,6 +975,9 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
           <button className="btn btn-secondary btn-sm" onClick={() => void exportMetricsCsv()} disabled={accountBusy !== null}>
             {accountBusy === "csv" ? t("profile.preparing") : t("profile.exportCsv")}
           </button>
+          <button className="btn btn-secondary btn-sm" onClick={downloadDiagnostics}>
+            {t("profile.diagnosticsDownload")}
+          </button>
           {!showDeleteConfirm && (
             <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteConfirm(true)} disabled={accountBusy !== null}>
               {t("profile.deleteAccount")}
@@ -1103,6 +1128,23 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
             </div>
           )}
         </div>
+
+        {isRunningInNativeShell() && (
+          <div style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)", marginTop: 16, paddingTop: 16 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{t("profile.biometricLock")}</div>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
+              {t("profile.biometricLockHint")}
+            </p>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 13, color: "var(--text-body)" }}>
+              <input
+                type="checkbox"
+                checked={biometricOn}
+                onChange={(e) => void toggleBiometricLock(e.target.checked)}
+              />
+              {t("profile.biometricLock")}
+            </label>
+          </div>
+        )}
 
         <div style={{ borderTop: "1px solid color-mix(in srgb, var(--text-muted) 15%, transparent)", marginTop: 16, paddingTop: 16 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{t("profile.sessionsTitle")}</div>
