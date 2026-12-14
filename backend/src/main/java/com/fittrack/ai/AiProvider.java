@@ -17,6 +17,19 @@ public interface AiProvider {
         return new CoachAnalysis(null, analyzeCoach(messages.isEmpty() ? "" : messages.get(0).content()), null);
     }
 
+    /**
+     * Streaming variant: deltas are pushed to {@code onDelta} as they arrive and the
+     * complete analysis is returned once the stream ends (the caller still validates
+     * the whole text). The default implementation emits the whole text once, which is
+     * behaviour-identical for non-streaming providers (Gemini path, test fakes);
+     * OpenAiProvider overrides it with real SSE token streaming.
+     */
+    default CoachAnalysis streamCoachMessages(List<CoachMessage> messages, java.util.function.Consumer<String> onDelta) {
+        CoachAnalysis result = analyzeCoachMessages(messages);
+        if (result.text() != null && !result.text().isBlank()) onDelta.accept(result.text());
+        return result;
+    }
+
     record FoodItem(String name, double grams, double confidence) {}
     /** One provider message for the Coach, so instructions and untrusted data stay separate. */
     record CoachMessage(String role, String content) {}

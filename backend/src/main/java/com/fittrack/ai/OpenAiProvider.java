@@ -199,6 +199,80 @@ public class OpenAiProvider implements AiProvider {
     }
 
     /**
+     * Streaming Coach call (OpenAI SSE): parses `data:` lines as they arrive, pushes
+     * each content delta to the consumer, and returns the assembled text with usage
+     * from the final chunk when the provider sends it. Error categorisation matches
+     * the non-streaming path exactly.
+     */
+    @Override
+    public CoachAnalysis streamCoachMessages(List<CoachMessage> messages, java.util.function.Consumer<String> onDelta) {
+        if (key.isBlank()) throw new AiProviderException(AiErrorCategory.NOT_CONFIGURED);
+        try {
+            List<Map<String, Object>> payload = new ArrayList<>();
+            for (CoachMessage m : messages) {
+                payload.add(Map.of("role", m.role(), "content", m.content()));
+            }
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("model", textModel);
+            body.put("temperature", 0);
+            body.put("max_tokens", MAX_COACH_OUTPUT_TOKENS);
+            body.put("response_format", Map.of("type", "json_object"));
+            body.put("stream", true);
+            body.put("stream_options", Map.of("include_usage", true));
+            body.put("messages", payload);
+
+            return coachClient.post().uri("/chat/completions")
+                    .header("Authorization", "Bearer " + key)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .exchange((request, response) -> {
+                        if (response.getStatusCode().isError()) {
+                            // Body is deliberately not propagated (may carry provider detail).
+                            try (var in = response.getBody()) { if (in != null) in.readAllBytes(); } catch (Exception ignored) {}
+                            throw new AiProviderException("provider rejected the streaming request",
+                                    categoryForStatus(response.getStatusCode().value()));
+                        }
+                        StringBuilder full = new StringBuilder();
+                        ProviderUsage[] usage = new ProviderUsage[1];
+                        try (var reader = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(response.getBody(), java.nio.charset.StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                if (!line.startsWith("data:")) continue;
+                                String data = line.substring(5).trim();
+                                if (data.equals("[DONE]")) break;
+                                JsonNode node = mapper.readTree(data);
+                                String delta = node.at("/choices/0/delta/content").asText("");
+                                if (!delta.isEmpty()) {
+                                    full.append(delta);
+                                    onDelta.accept(delta);
+                                }
+                                if (node.hasNonNull("usage")) {
+                                    usage[0] = providerUsage(node, "openai-compatible", textModel);
+                                }
+                            }
+                        }
+                        if (full.toString().isBlank()) {
+                            throw new AiProviderException("provider response contained no content", "malformed");
+                        }
+                        return new CoachAnalysis(textModel, full.toString(),
+                                usage[0] != null ? usage[0] : new ProviderUsage("openai-compatible", textModel, null, null));
+                    });
+        } catch (AiProviderException e) {
+            throw e;
+        } catch (Exception e) {
+            throw categorise(e);
+        }
+    }
+
+    private static String categoryForStatus(int status) {
+        if (status == 401 || status == 403) return "configuration";
+        if (status == 429) return "provider_rate_limited";
+        if (status >= 500) return "provider";
+        return "provider_request";
+    }
+
+    /**
      * Maps a transport failure onto a stable category.
      *
      * <p>The provider status code is the useful signal and is kept in the category, so a bad key is
@@ -209,18 +283,17 @@ public class OpenAiProvider implements AiProvider {
         if (isTimeout(e)) return new AiProviderException("provider request timed out", "timeout");
         if (e instanceof RestClientResponseException http) {
             int status = http.getStatusCode().value();
-            if (status == 401 || status == 403) {
-                return new AiProviderException("provider rejected the configured credentials", "configuration");
+            String category = categoryForStatus(status);
+            if ("configuration".equals(category)) {
+                return new AiProviderException("provider rejected the configured credentials", category);
             }
-            if (status == 429) {
-                return new AiProviderException("provider rate limit reached", "provider_rate_limited");
+            if ("provider_rate_limited".equals(category)) {
+                return new AiProviderException("provider rate limit reached", category);
             }
-            if (status >= 500) {
-                return new AiProviderException("provider returned a server error", "provider");
+            if ("provider".equals(category)) {
+                return new AiProviderException("provider returned a server error", category);
             }
-            if (status >= 400) {
-                return new AiProviderException("provider rejected the request", "provider_request");
-            }
+            return new AiProviderException("provider rejected the request", category);
         }
         return new AiUnavailableException("Coach AI provider is unavailable");
     }

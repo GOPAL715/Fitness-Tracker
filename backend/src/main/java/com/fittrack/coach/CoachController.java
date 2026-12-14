@@ -42,7 +42,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Phase 9 AI Coach.
@@ -109,7 +110,7 @@ public class CoachController {
             @AuthenticationPrincipal String principal) {
         UUID user = owner(principal);
         CoachInsightRequest body = request == null ? new CoachInsightRequest(null, null) : request;
-        return runInsights(principal, user, body, key);
+        return runInsights(principal, user, body, key, null);
     }
 
     /**
@@ -126,10 +127,18 @@ public class CoachController {
             @AuthenticationPrincipal String principal) {
         UUID user = owner(principal);
         CoachInsightRequest body = request == null ? new CoachInsightRequest(null, null) : request;
-        return streaming(() -> runInsights(principal, user, body, key));
+        return streaming(delta -> runInsights(principal, user, body, key, delta));
     }
 
-    private CoachInsightResponse runInsights(String principal, UUID user, CoachInsightRequest body, String key) {
+    /** Classic endpoints pass a null sink (whole-response call); stream endpoints stream deltas. */
+    private AiProvider.CoachAnalysis callCoach(List<AiProvider.CoachMessage> messages, Consumer<String> deltaSink) {
+        return deltaSink == null
+                ? provider.analyzeCoachMessages(messages)
+                : provider.streamCoachMessages(messages, deltaSink);
+    }
+
+    private CoachInsightResponse runInsights(String principal, UUID user, CoachInsightRequest body, String key,
+                                             Consumer<String> deltaSink) {
 
         // A blank-but-present question is a client error, not an empty question. Silently treating
         // it as "no question" would hide a frontend bug.
@@ -173,7 +182,7 @@ public class CoachController {
         }
 
         try {
-            AiProvider.CoachAnalysis result = provider.analyzeCoachMessages(messages);
+            AiProvider.CoachAnalysis result = callCoach(messages, deltaSink);
             CoachInsightPayload payload = CoachOutputSafety.enforce(parser.parse(result.text()));
             usage.success(attempt, result.usage(), result.model());
             return CoachInsightResponse.from(payload, result.model(), requestId());
@@ -257,7 +266,7 @@ public class CoachController {
                                            @Valid @RequestBody SendMessageRequest body,
                                            @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                            @AuthenticationPrincipal String principal) {
-        return runChatTurn(owner(principal), principal, id, body, key);
+        return runChatTurn(owner(principal), principal, id, body, key, null);
     }
 
     /**
@@ -274,11 +283,11 @@ public class CoachController {
                                         @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                         @AuthenticationPrincipal String principal) {
         UUID user = owner(principal);
-        return streaming(() -> runChatTurn(user, principal, id, body, key));
+        return streaming(delta -> runChatTurn(user, principal, id, body, key, delta));
     }
 
     private Map<String, Object> runChatTurn(UUID user, String principal, UUID id,
-                                            SendMessageRequest body, String key) {
+                                            SendMessageRequest body, String key, Consumer<String> deltaSink) {
         int window = body.window();
         if (!CoachDtos.ALLOWED_WINDOW_DAYS.contains(window)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "window_days must be 7, 30 or 90");
@@ -311,7 +320,7 @@ public class CoachController {
         }
 
         try {
-            AiProvider.CoachAnalysis result = provider.analyzeCoachMessages(messages);
+            AiProvider.CoachAnalysis result = callCoach(messages, deltaSink);
             CoachInsightPayload payload = CoachOutputSafety.enforce(parser.parse(result.text()));
             usage.success(attempt, result.usage(), result.model());
             Map<String, Object> insight = new LinkedHashMap<>();
@@ -355,37 +364,114 @@ public class CoachController {
     }
 
     /**
+     * Safety hold-back for streamed tokens. Raw provider deltas must never reach the
+     * client before the output-safety check has passed on the complete text — a
+     * diagnosis/dosage phrase streamed verbatim would defeat the withholding the
+     * classic path guarantees. Deltas are therefore buffered and released only up to
+     * a 200-char hold-back window (every lexicon pattern is bounded well under that),
+     * and only while the accumulated text is still violation-free; a violation
+     * suppresses all further tokens, and the final result event carries the safe
+     * replacement payload as usual. {@link #flush()} releases the tail after the
+     * complete text has been returned by the work (the caller still runs the full
+     * parser+safety enforcement on it before the result event).
+     */
+    private final class TokenHoldbackSink implements Consumer<String> {
+        private static final int HOLD_BACK = 200;
+
+        private final SseEmitter emitter;
+        private final Object sendLock;
+        private final AtomicBoolean done;
+        private final StringBuilder accumulated = new StringBuilder();
+        private int emitted = 0;
+        private boolean suppressed = false;
+
+        TokenHoldbackSink(SseEmitter emitter, Object sendLock, AtomicBoolean done) {
+            this.emitter = emitter;
+            this.sendLock = sendLock;
+            this.done = done;
+        }
+
+        @Override
+        public void accept(String delta) {
+            if (suppressed || delta == null || delta.isEmpty() || done.get()) return;
+            accumulated.append(delta);
+            String soFar = accumulated.toString();
+            if (CoachOutputSafety.violationCategory(soFar).isPresent()) {
+                suppressed = true;
+                return;
+            }
+            int safeUpto = Math.max(emitted, soFar.length() - HOLD_BACK);
+            emitRange(emitted, safeUpto);
+            emitted = safeUpto;
+        }
+
+        void flush() {
+            if (suppressed || emitted >= accumulated.length()) return;
+            String soFar = accumulated.toString();
+            if (CoachOutputSafety.violationCategory(soFar).isPresent()) {
+                suppressed = true;
+                return;
+            }
+            emitRange(emitted, soFar.length());
+            emitted = soFar.length();
+        }
+
+        private void emitRange(int from, int to) {
+            if (to <= from) return;
+            synchronized (sendLock) {
+                try {
+                    emitter.send(SseEmitter.event().name("token")
+                            .data(mapper.writeValueAsString(Map.of("delta", accumulated.substring(from, to)))));
+                } catch (Exception e) {
+                    done.set(true);
+                }
+            }
+        }
+    }
+
+    /**
      * Runs {@code work} on a virtual thread and streams its outcome as SSE:
-     * {@code started}, periodic {@code working} heartbeats, then exactly one of
+     * {@code started}, periodic {@code working} heartbeats, {@code token} events as the
+     * provider streams (the delta sink passed to {@code work}), then exactly one of
      * {@code result} (the same JSON the classic endpoint returns) or {@code error}
      * ({@code {status, message}} mirroring the classic error contract). The emitter
      * completes normally after an error event so clients can read the failure body
-     * instead of a dropped connection.
+     * instead of a dropped connection. All sends are serialized on one lock: the
+     * heartbeat, token and terminal sends race on different threads.
      */
-    private SseEmitter streaming(Supplier<Object> work) {
+    private SseEmitter streaming(Function<Consumer<String>, Object> work) {
         SseEmitter emitter = new SseEmitter(180_000L);
         AtomicBoolean done = new AtomicBoolean(false);
+        Object sendLock = new Object();
         ScheduledFuture<?> heartbeat = streamScheduler.scheduleAtFixedRate(() -> {
             if (done.get()) return;
-            try {
-                emitter.send(SseEmitter.event().name("working").data(Map.of("status", "working")));
-            } catch (Exception e) {
-                done.set(true);
+            synchronized (sendLock) {
+                try {
+                    emitter.send(SseEmitter.event().name("working").data(Map.of("status", "working")));
+                } catch (Exception e) {
+                    done.set(true);
+                }
             }
         }, 10, 10, TimeUnit.SECONDS);
         emitter.onCompletion(() -> done.set(true));
         emitter.onTimeout(() -> done.set(true));
+        Consumer<String> deltaSink = new TokenHoldbackSink(emitter, sendLock, done);
         streamExecutor.execute(() -> {
-            try {
-                emitter.send(SseEmitter.event().name("started").data(Map.of("status", "started")));
-            } catch (Exception ignored) {
-                done.set(true);
+            synchronized (sendLock) {
+                try {
+                    emitter.send(SseEmitter.event().name("started").data(Map.of("status", "started")));
+                } catch (Exception ignored) {
+                    done.set(true);
+                }
             }
             try {
-                Object result = work.get();
+                Object result = work.apply(deltaSink);
+                ((TokenHoldbackSink) deltaSink).flush();
                 done.set(true);
                 heartbeat.cancel(false);
-                emitter.send(SseEmitter.event().name("result").data(mapper.writeValueAsString(result)));
+                synchronized (sendLock) {
+                    emitter.send(SseEmitter.event().name("result").data(mapper.writeValueAsString(result)));
+                }
                 emitter.complete();
             } catch (Exception e) {
                 done.set(true);
@@ -404,8 +490,10 @@ public class CoachController {
                     message = "AI request limit exceeded";
                 }
                 try {
-                    emitter.send(SseEmitter.event().name("error")
-                            .data(mapper.writeValueAsString(Map.of("status", status, "message", message))));
+                    synchronized (sendLock) {
+                        emitter.send(SseEmitter.event().name("error")
+                                .data(mapper.writeValueAsString(Map.of("status", status, "message", message))));
+                    }
                 } catch (Exception ignored) {
                     // Client already gone; completing below is harmless.
                 }

@@ -61,7 +61,7 @@ class CoachStreamingAcceptanceTest extends AbstractAcceptanceTest {
         ai.use(FakeAiProvider.Mode.SUCCESS);
 
         String body = dispatchStream(user, "/api/v1/coach/insights/stream", "{\"window_days\":7}");
-        assertThat(body).contains("event:started").contains("event:result");
+        assertThat(body).contains("event:started").contains("event:result").contains("event:token");
         assertThat(body).contains("trained consistently this week");
     }
 
@@ -95,7 +95,7 @@ class CoachStreamingAcceptanceTest extends AbstractAcceptanceTest {
         String body = dispatchStream(user,
                 "/api/v1/coach/conversations/" + conversationId + "/messages/stream",
                 "{\"content\":\"How did I train this week?\",\"window_days\":7}");
-        assertThat(body).contains("event:result").contains("assistant_message");
+        assertThat(body).contains("event:result").contains("event:token").contains("assistant_message");
         assertThat(body).contains("trained consistently this week");
     }
 }

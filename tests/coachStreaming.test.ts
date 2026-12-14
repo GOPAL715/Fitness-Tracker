@@ -67,6 +67,21 @@ describe("streamConversationMessage", () => {
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer token-1");
   });
 
+  it("accumulates token events into onToken calls", async () => {
+    setAuthTokens("token-1");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      sseResponse(
+        'event:token\ndata:{"delta":"Hel"}\n\n'
+        + 'event:token\ndata:{"delta":"lo"}\n\n'
+        + `event:result\ndata:${RESULT_PAYLOAD}\n\n`,
+      ),
+    );
+    const seen: string[] = [];
+    const result = await streamConversationMessage("c1", "hi?", 7, undefined, undefined, (acc) => seen.push(acc));
+    expect(result.assistant_message.content).toBe("summary text");
+    expect(seen).toEqual(["Hel", "Hello"]);
+  });
+
   it("throws ApiError with the server status on an error event", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       sseResponse('event:error\ndata:{"status":502,"message":"AI provider unavailable"}\n\n'),

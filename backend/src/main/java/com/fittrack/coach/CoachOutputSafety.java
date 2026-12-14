@@ -64,7 +64,11 @@ public final class CoachOutputSafety {
 
     /** @return the violated category, if any text field of the payload trips a rule. */
     public static Optional<String> violationCategory(CoachDtos.CoachInsightPayload payload) {
-        String text = allText(payload);
+        return violationCategory(allText(payload));
+    }
+
+    /** @return the violated category for arbitrary accumulated stream text, if any. */
+    public static Optional<String> violationCategory(String text) {
         for (Rule rule : RULES) {
             if (rule.pattern().matcher(text).find()) {
                 return Optional.of(rule.category());

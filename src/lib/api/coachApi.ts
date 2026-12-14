@@ -302,6 +302,7 @@ export async function streamConversationMessage(
   windowDays: WindowDays = DEFAULT_WINDOW_DAYS,
   idempotencyKey?: string,
   onStatus?: (status: "started" | "working") => void,
+  onToken?: (accumulated: string) => void,
 ): Promise<SendConversationResult> {
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
   const token = getAccessToken();
@@ -326,6 +327,7 @@ export async function streamConversationMessage(
 
   const decoder = new TextDecoder();
   let buffer = "";
+  let accumulated = "";
   for (;;) {
     let chunk: ReadableStreamReadResult<Uint8Array>;
     try {
@@ -342,6 +344,16 @@ export async function streamConversationMessage(
       const event = parseSseEvent(rawEvent);
       if (event.name === "started" || event.name === "working") {
         onStatus?.(event.name);
+      } else if (event.name === "token" && event.data) {
+        try {
+          const parsed = JSON.parse(event.data) as { delta?: string };
+          if (parsed.delta) {
+            accumulated += parsed.delta;
+            onToken?.(accumulated);
+          }
+        } catch {
+          // Malformed token frame: ignore it — the result event stays authoritative.
+        }
       } else if (event.name === "result" && event.data) {
         return normaliseSendResult(JSON.parse(event.data) as SendConversationRaw);
       } else if (event.name === "error" && event.data) {

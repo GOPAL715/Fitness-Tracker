@@ -21,6 +21,21 @@ type Props = {
 };
 
 /**
+ * Extracts the in-progress `summary` string from a partially streamed Coach JSON
+ * payload for the live preview bubble. Returns null until the summary field has
+ * started arriving; escape sequences are decoded best-effort.
+ */
+function summaryFragment(text: string): string | null {
+  const m = text.match(/"summary"\s*:\s*"((?:[^"\\]|\\.)*)/);
+  if (!m) return null;
+  try {
+    return JSON.parse(`"${m[1]}"`) as string;
+  } catch {
+    return m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"');
+  }
+}
+
+/**
  * The AI Coach surface: persisted conversations (V28) over the single-turn machinery.
  *
  * <p>Each send is a real provider turn with server-assembled context (training facts, the
@@ -42,6 +57,7 @@ export default function CoachView({ fallbackInput }: Props) {
   const [memoryDraft, setMemoryDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [streamWorking, setStreamWorking] = useState(false);
+  const [streamingText, setStreamingText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [memoryError, setMemoryError] = useState<string | null>(null);
@@ -154,7 +170,7 @@ export default function CoachView({ fallbackInput }: Props) {
       try {
         result = await streamConversationMessage(conversationId, content, windowDays, streamKey, (s) => {
           setStreamWorking(s === "working");
-        });
+        }, (accumulated) => setStreamingText(accumulated));
       } catch (err) {
         // Transport failure only: the server persists the user turn before calling the
         // provider, so retrying the classic endpoint with the same key replays safely.
@@ -163,6 +179,7 @@ export default function CoachView({ fallbackInput }: Props) {
         result = await sendConversationMessage(conversationId, content, windowDays, streamKey);
       } finally {
         setStreamWorking(false);
+        setStreamingText("");
       }
       if (result.replay) {
         const detail = await getConversation(conversationId);
@@ -372,7 +389,7 @@ export default function CoachView({ fallbackInput }: Props) {
   return (
     <div className="flex-col">
       <div>
-        <h2 className="section-title">{t("coach.title")}</h2>
+        <h1 className="section-title">{t("coach.title")}</h1>
         <p className="section-sub">{t("coach.subtitle")}</p>
       </div>
 
@@ -556,6 +573,12 @@ export default function CoachView({ fallbackInput }: Props) {
             <p className="reco-text" style={{ margin: 0 }}>{m.content}</p>
           </div>
         ),
+      )}
+
+      {streamingText && summaryFragment(streamingText) && (
+        <div className="card form-group" style={{ margin: 0 }} aria-live="polite">
+          <p className="reco-text" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{summaryFragment(streamingText)}…</p>
+        </div>
       )}
 
       {showFallback && fallbackInsight && (
