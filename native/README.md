@@ -38,6 +38,9 @@ Signed artifacts need the operator's upload key
 ```bash
 cd native
 npm install
+# REQUIRED: embed the production API URL in the bundle (else it falls back to localhost:8080)
+# PowerShell: $env:VITE_API_BASE_URL="https://fittrack-backend-5lz2.onrender.com/api/v1"
+export VITE_API_BASE_URL=https://fittrack-backend-5lz2.onrender.com/api/v1
 npm run sync        # builds ../dist and copies it into android/ + ios/
 # Android signed release bundle (Play upload):
 cd android && gradlew bundleRelease   # -> app/build/outputs/bundle/release/app-release.aab

@@ -57,6 +57,9 @@ not-configured), so reviewers can exercise everything that matters.
 ```bash
 cd native
 npm install
+# REQUIRED: the bundle embeds VITE_API_BASE_URL at build time. Without it the app
+# falls back to http://localhost:8080/api/v1 and cannot reach the production API.
+export VITE_API_BASE_URL=https://fittrack-backend-5lz2.onrender.com/api/v1   # PowerShell: $env:VITE_API_BASE_URL="…"
 npm run sync            # builds ../dist and copies it into android/ (and ios/)
 cd android
 # optional, once: generate the upload key from the repo root
