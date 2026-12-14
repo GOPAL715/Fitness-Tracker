@@ -7,6 +7,11 @@ import SwiftUI
 /// the refresh token IS the credential — treat the app like a signed-in session.
 @main
 struct FitTrackCompanionApp: App {
+    init() {
+        // Must run before launch completes; registers the periodic refresh handler.
+        BackgroundSync.registerBackgroundTask()
+    }
+
     var body: some Scene {
         WindowGroup { ContentView() }
     }
@@ -20,7 +25,7 @@ struct ContentView: View {
     @State private var status = "Not synced yet"
     @State private var busy = false
 
-    private let sync = HealthKitSync()
+    private let sync = HealthKitSync.shared
 
     var body: some View {
         Form {
@@ -30,7 +35,15 @@ struct ContentView: View {
                 SecureField("Refresh token", text: $refreshToken)
             }
             Section("Sync") {
-                Button("Grant HealthKit permission") { run { try await sync.requestPermission() } }
+                Button("Grant HealthKit permission") {
+                    run {
+                        try await sync.requestPermission()
+                        // Wake up on new samples from now on (observer + background delivery).
+                        try await sync.startObserving {
+                            Task { _ = await BackgroundSync.perform() }
+                        }
+                    }
+                }
                 Button("Save, set timezone & register device") { run { _ = try await register() } }
                 Button("Sync now") { run { try await syncNow() } }
                     .disabled(busy || deviceID.isEmpty)
@@ -53,20 +66,12 @@ struct ContentView: View {
     }
 
     private func syncNow() async throws {
-        let records = try await sync.readAll()
-        var sent = 0
-        for chunk in records.chunked(into: 450) {
-            do {
-                try await api().postBatch(token: accessToken, deviceID: deviceID,
-                                          records: chunk, timezone: TimeZone.current.identifier)
-            } catch let error as FitTrackAPI.APIError where error.status == 401 {
-                accessToken = ""
-                try await api().postBatch(token: try await currentToken(), deviceID: deviceID,
-                                          records: chunk, timezone: TimeZone.current.identifier)
-            }
-            sent += chunk.count
+        switch await BackgroundSync.perform() {
+        case .synced(let records, let deleted):
+            status = "Synced \(records) record(s), \(deleted) deletion(s)"
+        case .failed(let message):
+            throw FitTrackAPI.APIError(status: -1, message: message)
         }
-        status = "Synced \(sent) record(s)"
     }
 
     private func currentToken() async throws -> String {
@@ -87,11 +92,5 @@ struct ContentView: View {
             }
             busy = false
         }
-    }
-}
-
-extension Array {
-    func chunked(into size: Int) -> [[Element]] {
-        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
     }
 }

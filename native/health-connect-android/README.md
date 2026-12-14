@@ -21,7 +21,9 @@ has no Android SDK. Everything needed to build in Android Studio is here
 (Gradle project, manifest, Kotlin sources); the first compile happens on a machine
 with the SDK. Known integration points to verify at first build:
 
-- connect-client version API surface (`1.1.0-alpha06` pinned in `app/build.gradle.kts`)
+- The connect-client version API surface (`1.1.0-alpha06` pinned in `app/build.gradle.kts`),
+  including the changes-API types used for delta sync (`ChangeTokenRequest`,
+  `getChanges`, `UpsertedRecord`/`DeletedRecord`)
 - the permission-rationale activity wiring against that version
 
 ## Build
@@ -57,12 +59,24 @@ stored only in this app's private preferences on the phone. Treat the companion
 like a signed-in session; uninstalling it does not revoke the token — sign out
 everywhere in FitTrack to revoke.
 
+## Sync design
+
+- **Delta first:** when a changes token from the previous sync is stored, the
+  companion reads only what changed via the Health Connect changes API — upserts
+  plus deleted record ids, which are sent as `deleted_record_ids` so the server
+  reconciles corrections/deletions. The next token is stored only after every
+  batch lands.
+- **Fallback:** with no token (first sync) or a rejected one, it reads the trailing
+  30-day window (the server's accepted window) and mints a fresh token. Server
+  upsert by record id makes the full read idempotent.
+- **Background:** "Enable background sync" enqueues a WorkManager periodic worker
+  (every 6 hours, network-connected, exponential backoff) running the same engine
+  as the manual button. Android may defer runs under battery savers; the next run
+  catches up exactly via the delta read.
+
 ## Limitations of this v1
 
-- Reads a trailing 30-day window each sync (the server's accepted window) instead
-  of the Health Connect changes API; deletions made in Health Connect are not yet
-  reconciled server-side (`deleted_record_ids` is sent empty).
-- Manual sync only (button). Background/periodic sync via WorkManager is a
-  follow-up once the manual path is proven on a real device.
+- Manual sync button plus periodic WorkManager sync; actual background timing is
+  at the OS's discretion (see above).
 - No sleep, exercise sessions, distance or heart-rate types: the server ingest
   contract deliberately accepts only the four types above.

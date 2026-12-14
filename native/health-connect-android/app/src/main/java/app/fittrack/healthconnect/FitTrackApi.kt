@@ -67,10 +67,11 @@ class FitTrackApi(private val baseUrl: String) {
         deviceId: String,
         records: JSONArray,
         timezone: String,
+        deletedIds: JSONArray = JSONArray(),
     ): String {
         val body = JSONObject()
             .put("records", records)
-            .put("deleted_record_ids", JSONArray())
+            .put("deleted_record_ids", deletedIds)
             .put("permission_status", "granted")
             .put("timezone", timezone)
             .toString()

@@ -5,7 +5,7 @@ evidence for each claim. Every number below comes from a run recorded in this re
 nothing is carried over from an earlier assumption.
 
 **Superseded counts:** that audit ran against 816 backend / 527 frontend tests. The current
-tree (V37, adaptive coach + guided programs) records **967 backend / 698 frontend** tests —
+tree (V37, adaptive coach + guided programs) records **978 backend / 703 frontend** tests —
 see README §13 for the current numbers. The findings below are the historical record of that
 run and are kept as-is.
 

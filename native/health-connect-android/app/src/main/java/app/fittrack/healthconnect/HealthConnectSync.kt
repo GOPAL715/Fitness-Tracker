@@ -1,11 +1,15 @@
 package app.fittrack.healthconnect
 
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.changes.DeletedRecord
+import androidx.health.connect.client.changes.UpsertedRecord
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.BodyFatPercentageRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.ChangeTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import org.json.JSONArray
@@ -19,10 +23,15 @@ import java.time.temporal.ChronoUnit
  * native units exactly as read — the server converts once:
  * steps=count, active_calories=kcal, weight=kg, body_fat=percent.
  *
- * This v1 sync uses a trailing time-range read (30 days, the server's accepted
- * window) and relies on server-side upsert by record id for idempotency, so
- * re-running it is safe. It does not yet use the Health Connect changes API for
- * deletions; deleted-record reconciliation is a follow-up (see README).
+ * Two read strategies:
+ *  - [readAll]: trailing 30-day window (the server's accepted window); first sync
+ *    or recovery when no changes token is stored. Server upsert by record id makes
+ *    it idempotent.
+ *  - [readChanges]: the Health Connect changes API. Given the token stored from the
+ *    previous sync it returns only upserts plus the ids Health Connect reports as
+ *    deleted, which ride along in `deleted_record_ids` so the server reconciles
+ *    corrections/deletions instead of drifting. If the token is rejected, callers
+ *    fall back to [readAll] and mint a fresh token.
  */
 object HealthConnectSync {
 
@@ -54,6 +63,57 @@ object HealthConnectSync {
             all.put(record(r.metadata.id, "body_fat", r.time, r.time, r.percentage.value, "percent"))
         }
         return all
+    }
+
+    /** One changes-API page: upserts to send, deleted ids to reconcile, and the next token. */
+    data class ChangesResult(
+        val records: JSONArray,
+        val deletedIds: JSONArray,
+        val nextToken: String,
+    )
+
+    private val RECORD_TYPES: Set<kotlin.reflect.KClass<out Record>> = setOf(
+        StepsRecord::class,
+        ActiveCaloriesBurnedRecord::class,
+        WeightRecord::class,
+        BodyFatPercentageRecord::class,
+    )
+
+    /**
+     * Reads everything changed since [storedToken] (minting a fresh token over the
+     * trailing window when null). Throws if Health Connect rejects the token; the
+     * caller then falls back to [readAll] and stores the fresh token from a retry here.
+     */
+    suspend fun readChanges(client: HealthConnectClient, storedToken: String?): ChangesResult {
+        val range = TimeRangeFilter.after(Instant.now().minus(30, ChronoUnit.DAYS))
+        val token = storedToken ?: client.getChangesToken(ChangeTokenRequest(RECORD_TYPES, range))
+        val response = client.getChanges(token)
+        val records = JSONArray()
+        val deleted = JSONArray()
+        for (change in response.changes) {
+            when (change) {
+                is UpsertedRecord -> toContractRecord(change.record)?.let { records.put(it) }
+                is DeletedRecord -> deleted.put(change.recordId)
+            }
+        }
+        return ChangesResult(records, deleted, response.nextChangesToken)
+    }
+
+    private fun toContractRecord(record: Record): JSONObject? = when (record) {
+        is StepsRecord -> record(
+            record.metadata.id, "steps", record.startTime, record.endTime, record.count.toDouble(), "count",
+        )
+        is ActiveCaloriesBurnedRecord -> record(
+            record.metadata.id, "active_calories", record.startTime, record.endTime,
+            record.energy.inKilocalories, "kcal",
+        )
+        is WeightRecord -> record(
+            record.metadata.id, "weight", record.time, record.time, record.weight.inKilograms, "kg",
+        )
+        is BodyFatPercentageRecord -> record(
+            record.metadata.id, "body_fat", record.time, record.time, record.percentage.value, "percent",
+        )
+        else -> null
     }
 
     /** Splits a full read into ingest-sized batches (server limit: 500 per request). */

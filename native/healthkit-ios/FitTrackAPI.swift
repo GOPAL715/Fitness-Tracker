@@ -53,10 +53,11 @@ final class FitTrackAPI: Sendable {
         return id
     }
 
-    func postBatch(token: String, deviceID: String, records: [[String: Any]], timezone: String) async throws {
+    func postBatch(token: String, deviceID: String, records: [[String: Any]], timezone: String,
+                   deletedRecordIDs: [String] = []) async throws {
         let payload: [String: Any] = [
             "records": records,
-            "deleted_record_ids": [String](),
+            "deleted_record_ids": deletedRecordIDs,
             "permission_status": "granted",
             "timezone": timezone,
         ]

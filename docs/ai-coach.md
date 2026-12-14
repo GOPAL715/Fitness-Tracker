@@ -225,19 +225,25 @@ guarantee. See [adaptive-coach.md](adaptive-coach.md).
 
 ## Deferred and legacy
 
-The following were identified during the Phase 22 audit and are deliberately **not** changed here.
+Decisions on the Phase 22 audit's deferred list were taken and implemented on
+2026-12-14 — see [product-decisions.md](product-decisions.md) for the full record.
+In short:
 
-- **Output safety classification.** The Coach's medical boundary is enforced by system
-  instruction, structural response validation and a visible UI disclaimer - there is no
-  classifier that inspects generated text. Adding one needs a product and policy decision,
-  because a classifier that false-positives on ordinary training pain degrades the product and
-  one that misses a real crisis is worse than none. Explicitly deferred.
-- **Conversation, chat history and streaming.** The Coach remains a single-request,
-  single-response endpoint. Deferred.
-- **A `coach_notifications` producer for weekly reviews.** Goal-achieved and personal-record
-  notifications are written today (`OwnedResourceService` / `CompositeService` insert rows the
-  Profile view renders), but nothing produces the weekly Coach review summary the table was
-  originally sketched for. No producer was added for that. Deferred.
+- **Output safety classification — implemented (deterministic lexicon).**
+  `CoachOutputSafety` withholds payloads matching high-confidence dangerous patterns
+  (diagnosis, mg/mcg/ml dosage, emergency negation, cure claims) and substitutes a
+  generic safe response. Ordinary training advice (gram-based protein targets,
+  "see a physio if pain persists") is explicitly pinned as safe by tests. It is not
+  a general medical classifier and does not pretend to be one.
+- **Streaming — implemented (SSE lifecycle).** Both `/coach/insights` and the
+  conversation message endpoint have `/stream` twins emitting
+  `started`/`working`/`result`/`error`; the UI streams the chat turn with progress
+  and falls back to the classic endpoint (same idempotency key) on transport failure.
+  Token-by-token streaming remains out of scope: the provider contract returns a
+  validated whole.
+- **A `coach_notifications` producer for weekly reviews — implemented.**
+  `WeeklyReviewService` writes one deduped (V38) in-app review per active user per
+  ISO week from their own logged aggregates. Goal/PR producers predate it.
 - **Supabase Edge Functions.** `supabase/functions/analyze-food-photo` and `supabase/functions/weekly-coach`
   remain in the repository as reference only. **Spring Boot is the active runtime**; those
   functions are legacy, are not executed, and are not maintained. They are not a second AI

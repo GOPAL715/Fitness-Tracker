@@ -156,6 +156,7 @@ docs/
   food-scanner.md            scanner flow, validation, cost control
   adaptive-coach.md         closed-loop target review: rules, guards, API, gaps
   guided-programs.md        guided program catalog, enrollment copies, challenge visibility
+  product-decisions.md      2026-12-14 decisions: safety lexicon, SSE streaming, Pro gates, weekly reviews
   database.md                tables, indexes, migrations
   PRODUCTION.md              production posture: env, security, backup, rollback
   DEPLOYMENT_VERCEL_RENDER.md  step-by-step Vercel + Render deployment
@@ -350,8 +351,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-698 frontend tests (Vitest + Testing Library, 60 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 967 backend tests cover the API
+703 frontend tests (Vitest + Testing Library, 61 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 978 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -452,7 +453,9 @@ troubleshooting, incident response and rollback.
 Fitbit OAuth connect + 7-day activity/sleep sync is implemented and activates with
 `FITBIT_CLIENT_ID/SECRET`. Android Health Connect's server ingest (steps, active calories, weight,
 body fat) is ready, and the phone-side companion apps now exist as source
-(`native/health-connect-android/`, `native/healthkit-ios/`) implementing that contract —
+(`native/health-connect-android/`, `native/healthkit-ios/`) implementing that contract
+with delta sync, deletion reconciliation and background wakes (WorkManager /
+HKObserverQuery + BGAppRefreshTask) —
 uncompiled here (no Android SDK/Xcode on this machine), so passive sync still needs a
 first build on a machine with those toolchains. For Apple Health there
 is a browser-side path that needs no native app: export from the Health app, unzip, and import
@@ -484,7 +487,11 @@ scanner returns a clear not-configured message and the Coach shows its labelled 
 (transient: never persisted into the thread as if AI had said it). Coach conversations and memory
 notes persist either way — a failed send keeps your message, and retrying with the same key
 resumes the exchange once a provider answers. Memory notes are always user-authored (injury,
-equipment, schedule, goal, preference, fact); nothing is auto-extracted from chat. Everything
+equipment, schedule, goal, preference, fact); nothing is auto-extracted from chat. Every
+provider response also passes a deterministic safety check (`CoachOutputSafety`): payloads
+matching diagnosis/dosage/emergency-negation/cure-claim patterns are withheld and replaced
+with a generic safe response before anything is persisted. Chat turns stream as SSE
+lifecycle events with progress and safe classic-endpoint fallback. Everything
 else works.
 
 **Localization is complete for the UI:** nine locales (English, Hindi, Spanish, French, German,
@@ -497,8 +504,9 @@ carries locale descriptors next to its English strings, so non-English locales r
 templated sentences while English callers keep the original wording. Two honest exceptions:
 server-sent API error messages (`ApiError`) are still English, and the Privacy/Terms legal body
 text remains the English authoritative version (the pages note this in other locales). Also not implemented: an in-app database restore (operational scripts only, by design), and undo beyond
-the 10-second window on list deletions. Free-plan AI ceilings (scans/coach insights per day) are
-enforced server-side; other Pro features are not differentiated yet. The social layer is
+the 10-second window on list deletions. Free-plan ceilings are enforced server-side (daily
+food scans and Coach insights, plus one active guided program at a time); Pro lifts those
+three. Manual logging and reads are never gated. The social layer is
 deliberately small: exact-email friend search (no directory browsing), friend-only challenge
 invites, an activity feed of friends' completed workouts (commentable by the owner and their
 friends only), and leaderboards that read only each participant's own tracked totals.

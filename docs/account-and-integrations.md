@@ -78,10 +78,13 @@ delivery also needs HTTPS and browser notification permission.
 
 Android Health Connect and Apple HealthKit companions now exist as **source** in
 this repo (`native/health-connect-android/`, `native/healthkit-ios/`), implementing
-the ingest contract below. They are **not compiled here** — this environment has no
+the ingest contract below — including delta sync (Health Connect changes API /
+HKAnchoredObjectQuery with deletion reconciliation) and background wakes
+(WorkManager periodic worker / HKObserverQuery + BGAppRefreshTask). They are
+**not compiled here** — this environment has no
 Android SDK/Xcode and no Apple Developer account — so the first build happens on a
 machine with those toolchains (see each README for the exact steps and the honest
-limitations of the v1 manual-sync design):
+limitations of the design):
 
 - The server halves were already done and contract-tested: device registration, record ingest
   (`POST /health/devices/{id}/records`: steps, active calories, weight, body fat for Health

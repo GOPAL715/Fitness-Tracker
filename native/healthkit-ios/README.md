@@ -35,7 +35,10 @@ the Xcode project shell is step 1 below.
 4. Add a HealthKit usage description string for the Info plist
    (`NSHealthShareUsageDescription`) explaining that samples are uploaded to the
    user's own FitTrack server.
-5. Run on a physical iPhone (the simulator has no HealthKit data).
+5. Add background modes (`fetch`, `processing`) and
+   `BGTaskSchedulerPermittedIdentifiers = [app.fittrack.healthkit.sync]` to the
+   Info plist for the periodic refresh task.
+6. Run on a physical iPhone (the simulator has no HealthKit data).
 
 ## Use
 
@@ -45,10 +48,20 @@ HealthKit read permission, register the device, then sync. The refresh token is 
 full credential (30-day rotating) stored only in this app's UserDefaults on the
 phone — treat the companion like a signed-in session.
 
+## Sync design
+
+- **Delta first:** `HKAnchoredObjectQuery` per type. With the anchor stored from
+  the last sync it returns only new samples plus HealthKit's deleted objects
+  (sent as `deleted_record_ids`); the new anchor is persisted only after every
+  batch lands. First sync (no anchor) reads the trailing 30 days.
+- **Background wakes:** observer queries with immediate background delivery start
+  when permission is granted, and a `BGAppRefreshTask` (identifier
+  `app.fittrack.healthkit.sync`, ~6h, iOS-discretionary timing) runs the same
+  sync engine as the button. All paths share `BackgroundSync.perform()`.
+
 ## Limitations of this v1
 
-- Reads a trailing 30-day window on demand (the server's accepted window) instead
-  of HKObserverQuery background delivery or deletions; `deleted_record_ids` is
-  sent empty.
+- Background timing is at iOS's discretion (power/budget); observer callbacks
+  usually fire promptly, BGTask refreshes are best-effort.
 - No sleep, workouts, distance or heart-rate types: the server ingest contract
   deliberately accepts only the four types above.

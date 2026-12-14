@@ -72,6 +72,13 @@ class MainActivity : Activity() {
             text = "Sync now"
             setOnClickListener { syncNow() }
         })
+        root.addView(Button(this).apply {
+            text = "Enable background sync (every 6h)"
+            setOnClickListener {
+                SyncWorker.enqueuePeriodic(this@MainActivity)
+                setStatus("background sync enabled — WorkManager may defer runs to save battery")
+            }
+        })
         root.addView(statusView)
         setContentView(root)
 
@@ -143,38 +150,16 @@ class MainActivity : Activity() {
 
     private fun syncNow() {
         saveSettings()
-        if (!::client.isInitialized) return setStatus("Health Connect unavailable on this device.")
-        val deviceId = prefs.getString("device_id", null)
-            ?: return setStatus("register the device first")
-        val api = FitTrackApi(baseUrlField.text.toString().trim())
         scope.launch {
-            try {
-                val granted = client.permissionController.getGrantedPermissions()
-                val missing = HealthConnectSync.PERMISSIONS - granted
-                if (missing.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        setStatus("grant all Health Connect permissions first (${missing.size} missing)")
-                    }
-                    return@launch
+            val outcome = SyncEngine.sync(this@MainActivity)
+            withContext(Dispatchers.Main) {
+                when (outcome) {
+                    is SyncEngine.Outcome.Synced -> setStatus(
+                        "synced ${outcome.records} record(s), ${outcome.deleted} deletion(s)" +
+                            if (outcome.viaChanges) "" else " (full-window read)",
+                    )
+                    is SyncEngine.Outcome.Failed -> setStatus("sync failed: ${outcome.message}")
                 }
-                var token = accessToken(api)
-                val all = HealthConnectSync.readAll(client)
-                var sent = 0
-                for (chunk in HealthConnectSync.chunked(all)) {
-                    try {
-                        api.postBatch(token, deviceId, chunk, ZoneId.systemDefault().id)
-                    } catch (e: FitTrackApi.ApiException) {
-                        if (e.status != 401) throw e
-                        // Access token expired: drop it, mint a fresh one, retry this chunk once.
-                        prefs.edit().remove("access_token").apply()
-                        token = accessToken(api)
-                        api.postBatch(token, deviceId, chunk, ZoneId.systemDefault().id)
-                    }
-                    sent += chunk.length()
-                }
-                withContext(Dispatchers.Main) { setStatus("synced $sent record(s)") }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { setStatus("sync failed: ${e.message}") }
             }
         }
     }
