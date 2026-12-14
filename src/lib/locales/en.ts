@@ -1292,6 +1292,11 @@ export const en = {
   "profile.priv4Detail": "Photo scanning and weekly coaching are processed by secure server functions. Your image is only ever read through a short-lived private link, and no AI credentials are ever present in the app you are using.",
 
   "health.title": "Health integrations",
+  "health.nativeSyncTitle": "Sync from this phone",
+  "health.nativeSyncBody": "Read steps, active calories, weight and body fat from Health Connect / Apple Health on this device and upload them to your account.",
+  "health.nativeSyncButton": "Sync phone health data",
+  "health.nativeSyncDone": "Synced from this phone.",
+  "health.nativeSyncUnavailable": "Health data is not available on this device.",
   "health.subtitle": "Where each health platform stands, and what you have connected.",
   "health.checking": "Checking what is connected…",
   "health.loadError": "Could not load your health integrations. Nothing has been changed.",

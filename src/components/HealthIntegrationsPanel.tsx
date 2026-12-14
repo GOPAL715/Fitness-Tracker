@@ -16,6 +16,8 @@ import {
   type IntegrationConnection,
 } from "../lib/api/healthIntegrationsApi";
 import { useLocale } from "../lib/i18n";
+import { isRunningInNativeShell } from "../lib/nativeShell";
+import { syncHealthConnect } from "../lib/healthConnect";
 import type { TranslationKey } from "../lib/locales";
 
 /**
@@ -60,6 +62,22 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
   const { t } = useLocale();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [busy, setBusy] = useState<Busy>(null);
+  const [nativeSyncNotice, setNativeSyncNotice] = useState<string | null>(null);
+  const [nativeSyncing, setNativeSyncing] = useState(false);
+
+  async function runNativeSync() {
+    setNativeSyncing(true);
+    setNativeSyncNotice(null);
+    try {
+      const result = await syncHealthConnect();
+      setNativeSyncNotice(result.unavailable ? t("health.nativeSyncUnavailable") : t("health.nativeSyncDone"));
+      if (!result.unavailable) onRefresh?.();
+    } catch {
+      setNativeSyncNotice(t("health.nativeSyncUnavailable"));
+    } finally {
+      setNativeSyncing(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -126,6 +144,16 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
         title={t("health.title")}
         subtitle={t("health.subtitle")}
       />
+      {isRunningInNativeShell() && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{t("health.nativeSyncTitle")}</div>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>{t("health.nativeSyncBody")}</p>
+          {nativeSyncNotice && <p className="stat-meta" role="status" style={{ margin: "6px 0 0" }}>{nativeSyncNotice}</p>}
+          <button className="btn btn-secondary btn-sm" onClick={() => void runNativeSync()} disabled={nativeSyncing} style={{ marginTop: 8 }}>
+            <RefreshCw size={14} /> {nativeSyncing ? t("health.syncingBtn") : t("health.nativeSyncButton")}
+          </button>
+        </div>
+      )}
       {status.error && (
         <div className="form-error" role="alert" style={{ marginBottom: 16 }}>
           <AlertTriangle size={16} />

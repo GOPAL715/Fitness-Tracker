@@ -1,15 +1,15 @@
 package app.fittrack.healthconnect
 
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.changes.DeletedRecord
-import androidx.health.connect.client.changes.UpsertedRecord
+import androidx.health.connect.client.changes.DeletionChange
+import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
-import androidx.health.connect.client.records.BodyFatPercentageRecord
+import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
-import androidx.health.connect.client.request.ChangeTokenRequest
+import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import org.json.JSONArray
@@ -39,7 +39,7 @@ object HealthConnectSync {
         HealthPermission.getReadPermission(StepsRecord::class),
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
-        HealthPermission.getReadPermission(BodyFatPercentageRecord::class),
+        HealthPermission.getReadPermission(BodyFatRecord::class),
     )
 
     private const val MAX_PER_BATCH = 450
@@ -59,7 +59,7 @@ object HealthConnectSync {
         client.readRecords(ReadRecordsRequest(WeightRecord::class, range)).records.forEach { r ->
             all.put(record(r.metadata.id, "weight", r.time, r.time, r.weight.inKilograms, "kg"))
         }
-        client.readRecords(ReadRecordsRequest(BodyFatPercentageRecord::class, range)).records.forEach { r ->
+        client.readRecords(ReadRecordsRequest(BodyFatRecord::class, range)).records.forEach { r ->
             all.put(record(r.metadata.id, "body_fat", r.time, r.time, r.percentage.value, "percent"))
         }
         return all
@@ -76,7 +76,7 @@ object HealthConnectSync {
         StepsRecord::class,
         ActiveCaloriesBurnedRecord::class,
         WeightRecord::class,
-        BodyFatPercentageRecord::class,
+        BodyFatRecord::class,
     )
 
     /**
@@ -85,15 +85,14 @@ object HealthConnectSync {
      * caller then falls back to [readAll] and stores the fresh token from a retry here.
      */
     suspend fun readChanges(client: HealthConnectClient, storedToken: String?): ChangesResult {
-        val range = TimeRangeFilter.after(Instant.now().minus(30, ChronoUnit.DAYS))
-        val token = storedToken ?: client.getChangesToken(ChangeTokenRequest(RECORD_TYPES, range))
+        val token = storedToken ?: client.getChangesToken(ChangesTokenRequest(RECORD_TYPES, emptySet()))
         val response = client.getChanges(token)
         val records = JSONArray()
         val deleted = JSONArray()
         for (change in response.changes) {
             when (change) {
-                is UpsertedRecord -> toContractRecord(change.record)?.let { records.put(it) }
-                is DeletedRecord -> deleted.put(change.recordId)
+                is UpsertionChange -> toContractRecord(change.record)?.let { records.put(it) }
+                is DeletionChange -> deleted.put(change.recordId)
             }
         }
         return ChangesResult(records, deleted, response.nextChangesToken)
@@ -110,7 +109,7 @@ object HealthConnectSync {
         is WeightRecord -> record(
             record.metadata.id, "weight", record.time, record.time, record.weight.inKilograms, "kg",
         )
-        is BodyFatPercentageRecord -> record(
+        is BodyFatRecord -> record(
             record.metadata.id, "body_fat", record.time, record.time, record.percentage.value, "percent",
         )
         else -> null

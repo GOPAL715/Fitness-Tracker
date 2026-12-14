@@ -1,13 +1,5 @@
 apply plugin: 'com.android.application'
-
-// Firebase (push). The google-services plugin is applied ONLY when the operator's
-// google-services.json (from their Firebase console, Android app
-// app.fittrack.mobile) is present at android/app/google-services.json — see
-// docs/store-release.md "Firebase setup". Without it the app compiles and runs
-// exactly as before; push registration simply reports unavailable at runtime.
-if (file('google-services.json').exists()) {
-    apply plugin: 'com.google.gms.google-services'
-}
+apply plugin: 'org.jetbrains.kotlin.android'
 
 // Release signing from native/signing/key.properties (gitignored; generate once with
 // scripts/generate-upload-keystore.ps1). Without it the release bundle is unsigned —
@@ -53,6 +45,13 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '21'
+    }
 }
 
 repositories {
@@ -71,6 +70,9 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // In-shell Health Connect sync (FitTrackHealthPlugin): same client the companion app uses.
+    implementation "androidx.health.connect:connect-client:1.1.0-alpha06"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
 }
 
 apply from: 'capacitor.build.gradle'

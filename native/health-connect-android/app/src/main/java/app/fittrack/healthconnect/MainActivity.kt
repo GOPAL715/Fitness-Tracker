@@ -1,15 +1,15 @@
 package app.fittrack.healthconnect
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,18 +27,28 @@ import java.time.ZoneId
  * Never guards health data behind anything else — the refresh token IS the credential,
  * so treat this app like a signed-in session.
  */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var baseUrlField: EditText
     private lateinit var refreshField: EditText
     private lateinit var statusView: TextView
     private lateinit var client: HealthConnectClient
+    private lateinit var permissionLauncher: androidx.activity.result.ActivityResultLauncher<Set<String>>
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        permissionLauncher = registerForActivityResult(
+            PermissionController.createRequestPermissionResultContract(),
+        ) { granted ->
+            val missing = HealthConnectSync.PERMISSIONS - granted
+            setStatus(
+                if (missing.isEmpty()) "permissions granted"
+                else "${missing.size} permission(s) not granted — sync will miss those types",
+            )
+        }
         prefs = getSharedPreferences("fittrack_sync", Context.MODE_PRIVATE)
 
         val root = LinearLayout(this).apply {
@@ -110,26 +120,7 @@ class MainActivity : Activity() {
 
     private fun requestPermissions() {
         if (!::client.isInitialized) return setStatus("Health Connect unavailable on this device.")
-        val intent = client.permissionController.createRequestPermissionIntent(HealthConnectSync.PERMISSIONS)
-        @Suppress("DEPRECATION")
-        startActivityForResult(intent, REQUEST_PERMISSIONS)
-    }
-
-    @Deprecated("Classic result API kept so the companion needs no ActivityX dependency.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_PERMISSIONS) {
-            scope.launch {
-                val granted = client.permissionController.getGrantedPermissions()
-                val missing = HealthConnectSync.PERMISSIONS - granted
-                withContext(Dispatchers.Main) {
-                    setStatus(
-                        if (missing.isEmpty()) "permissions granted"
-                        else "${missing.size} permission(s) not granted — sync will miss those types",
-                    )
-                }
-            }
-        }
+        permissionLauncher.launch(HealthConnectSync.PERMISSIONS)
     }
 
     private fun registerDevice() {
