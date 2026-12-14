@@ -612,6 +612,23 @@ input, select, textarea { font-family: inherit; }
 }
 
 
+/* ===== Capacitor shell safe areas ===== */
+/* The web build sets viewport-fit=cover and nativeShell.ts marks <html data-shell>. These rules
+   keep the sticky header below the status bar/notch and the content clear of the home indicator.
+   They never match on the web, where data-shell="web". */
+html[data-shell="android"] .header,
+html[data-shell="ios"] .header {
+  padding-top: calc(16px + env(safe-area-inset-top));
+}
+html[data-shell="android"] .main,
+html[data-shell="ios"] .main {
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+html[data-shell="android"] .mobile-nav,
+html[data-shell="ios"] .mobile-nav {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
 /* ===== Mobile usability hardening ===== */
 html, body, #root { max-width: 100%; overflow-x: hidden; }
 button, input, select, textarea { max-width: 100%; }
