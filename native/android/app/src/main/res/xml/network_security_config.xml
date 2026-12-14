@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Store build: HTTPS only. The Capacitor origin is served as https://localhost
+     (androidScheme) and the API is HTTPS in production, so cleartext is denied
+     outright — no exceptions, no user-added domains. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

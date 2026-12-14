@@ -34,3 +34,13 @@ export function installNativeShell(): NativePlatform {
   document.documentElement.dataset.shell = platform;
   return platform;
 }
+
+/**
+ * True inside the store-distributed shells (Play/App Store builds). Store rules require
+ * digital purchases to go through Google Play Billing / Apple IAP, so purchase entry
+ * points are hidden in native shells and Pro is managed from the web account instead
+ * (the server-side plan applies identically once signed in). See docs/store-release.md.
+ */
+export function isRunningInNativeShell(): boolean {
+  return isNativeShell((globalThis as { Capacitor?: CapacitorLike }).Capacitor);
+}

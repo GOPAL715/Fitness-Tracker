@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectNativePlatform, installNativeShell, isNativeShell } from "../src/lib/nativeShell";
+import { detectNativePlatform, installNativeShell, isNativeShell, isRunningInNativeShell } from "../src/lib/nativeShell";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,6 +24,15 @@ describe("native shell detection", () => {
     expect(detectNativePlatform({ getPlatform: () => "web" })).toBe("web");
     expect(detectNativePlatform({ getPlatform: () => "electron" })).toBe("web");
     expect(detectNativePlatform({})).toBe("web");
+  });
+
+  it("reports store-shell state from the injected bridge (purchase CTAs hide there)", () => {
+    vi.stubGlobal("Capacitor", { getPlatform: () => "ios" });
+    expect(isRunningInNativeShell()).toBe(true);
+    vi.stubGlobal("Capacitor", { getPlatform: () => "android" });
+    expect(isRunningInNativeShell()).toBe(true);
+    vi.stubGlobal("Capacitor", undefined);
+    expect(isRunningInNativeShell()).toBe(false);
   });
 
   it("marks the document for safe-area CSS and never crashes on the web", () => {

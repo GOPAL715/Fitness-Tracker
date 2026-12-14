@@ -136,14 +136,43 @@ const TERMS_SECTIONS: Section[] = [
   },
 ];
 
-export function LegalView({ page }: { page: "privacy" | "terms" }) {
+const DELETE_ACCOUNT_SECTIONS: Section[] = [
+  {
+    title: "Delete your account in the app",
+    body: [
+      "Sign in to AI FitTrack, open Profile → Account, and choose “Delete account”. You will be asked to re-enter your password to confirm. Deletion is permanent and completes immediately for your live data.",
+      "Before deleting, you can download everything we hold about you from the same screen (Profile → Account → Export my data), including a JSON export and CSVs of your metrics.",
+    ],
+  },
+  {
+    title: "If you cannot sign in",
+    body: [
+      `Email ${CONTACT} from the email address on your account with the subject “Account deletion”. We will verify ownership of the account and complete the deletion.`,
+    ],
+  },
+  {
+    title: "What is deleted",
+    body: [
+      "Your account, profile, workouts, sets, templates, meals, food scans and their stored images, body and daily health metrics, habits, goals, reminders, device connections, sessions and tokens, and your participation and comments in friends’ challenges are permanently removed.",
+      "Data may remain in encrypted backups until they are purged on their normal rotation; backups are never used to restore deleted accounts. Information that must be kept by law (for example limited billing records held by our payment processor) is retained only as required.",
+    ],
+  },
+  {
+    title: "What deletion does not do",
+    body: [
+      "Deleting your account does not cancel a paid subscription billed through Apple, Google or Stripe — cancel it in that store first if you have one. Friends’ copies of shared challenge history that does not identify you may remain in anonymised form.",
+    ],
+  },
+];
+
+export function LegalView({ page }: { page: "privacy" | "terms" | "deleteAccount" }) {
   const { t, locale } = useLocale();
   const isPrivacy = page === "privacy";
-  const sections = isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
+  const sections = page === "deleteAccount" ? DELETE_ACCOUNT_SECTIONS : isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
   return (
     <div className="auth-page" style={{ alignItems: "flex-start" }}>
       <div className="auth-card" style={{ maxWidth: 760, textAlign: "left" }}>
-        <h1 className="auth-title">{isPrivacy ? t("legal.privacyTitle") : t("legal.termsTitle")}</h1>
+        <h1 className="auth-title">{page === "deleteAccount" ? t("legal.deleteAccountTitle") : isPrivacy ? t("legal.privacyTitle") : t("legal.termsTitle")}</h1>
         <p className="auth-sub">{t("legal.effective", { date: EFFECTIVE, operator: OPERATOR })}</p>
         {locale !== "en" && (
           <p className="auth-sub" style={{ fontSize: 12 }}>{t("legal.bodyNote")}</p>
@@ -164,6 +193,8 @@ export function LegalView({ page }: { page: "privacy" | "terms" }) {
           {isPrivacy
             ? <a href="/terms" style={{ color: "var(--accent)" }}>{t("legal.termsTitle")}</a>
             : <a href="/privacy" style={{ color: "var(--accent)" }}>{t("legal.privacyTitle")}</a>}
+          {" · "}
+          <a href="/delete-account" style={{ color: "var(--accent)" }}>{t("legal.deleteAccountTitle")}</a>
         </p>
       </div>
     </div>

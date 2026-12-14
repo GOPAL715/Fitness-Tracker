@@ -1,0 +1,175 @@
+# Store release guide — Google Play & Apple App Store
+
+Everything needed to upload AI FitTrack, and exactly what is already configured
+so the store review has nothing to bounce on. Identifiers are fixed:
+**Android/iOS bundle id `app.fittrack.mobile`**, version **1.0 (1)**.
+
+## What is already configured in the projects
+
+Both native projects are generated and checked in (`native/android/`,
+`native/ios/`). The web build is bundled (no remote URL). **Verified
+2026-12-14:** signed Android `.aab` built (`native/android/app/build/outputs/bundle/release/app-release.aab`,
+build output, gitignored — rebuild with `gradlew bundleRelease`) and APK
+badging checked. The iOS project cannot be compiled on Windows; archive it
+on a Mac with Xcode 16+.
+
+**Android** (`native/android/`): targetSdk/compileSdk **35** (Play's current
+minimum for new apps), minSdk 23, `allowBackup=false`, cleartext traffic denied
+(`network_security_config.xml`), permissions limited to `INTERNET` +
+foreground `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` (outdoor GPS
+recording only — no background location, no camera/media permissions: photo
+scan uses the system picker/file input). Branded adaptive + legacy icons and
+dark splash generated from `public/icon-*.webp`. Release signing reads
+`native/signing/key.properties` if present (generated once by
+`scripts/generate-upload-keystore.ps1`, gitignored — **back it up**).
+
+**iOS** (`native/ios/`): deployment target iOS 15, bundle id
+`app.fittrack.mobile`, usage descriptions for camera, photo library, location
+(when-in-use), microphone and speech recognition (only the features the app
+actually uses), `ITSAppUsesNonExemptEncryption=false`, and a
+`PrivacyInfo.xcprivacy` in the Resources build phase (no tracking, UserDefaults
+reason CA92.1, data types below). No HealthKit in the shell app (the HealthKit
+companion is a separate app, below).
+
+**Both shells:** the Pro upgrade/checkout button is hidden in native builds
+(`isRunningInNativeShell()`), replaced by “managed from your web account”.
+Store rules require Google Play Billing / Apple IAP for in-app digital
+purchases; with no purchase mechanism presented, the apps pass those rules
+while the server-side plan still applies when the same account signs in on the
+web. Implementing native IAP is a separate product project.
+
+**Public URLs the consoles ask for** (live today):
+Privacy: `https://fitness-tracker-sepia-nine.vercel.app/privacy` ·
+Terms: `…/terms` · Account deletion: `…/delete-account`
+(in-app deletion also exists in Profile → Account).
+
+**Reviewer demo account:** created on the live backend
+(`review-demo@fittrack.app`, credentials in `native/signing/review-demo.txt`
+on the operator machine — gitignored). Paste into App Review / Play “App
+access” instructions. Rotate or delete it after approval. Core features work
+without any AI provider configured (Coach falls back locally, scanner reports
+not-configured), so reviewers can exercise everything that matters.
+
+## Build
+
+### Android (Windows/Linux/macOS with JDK 21 + Android SDK 35)
+
+```bash
+cd native
+npm install
+npm run sync            # builds ../dist and copies it into android/ (and ios/)
+cd android
+# optional, once: generate the upload key from the repo root
+#   powershell -File ..\..\scripts\generate-upload-keystore.ps1     (Windows)
+#   (or the keytool one-liner the script wraps)
+gradlew bundleRelease   # -> app/build/outputs/bundle/release/app-release.aab
+```
+
+Validate 16 KB page-size alignment before uploading (required for target 35):
+run `bundletool validate -bundle=app-release.aab` (bundletool from Google's
+releases). If it flags `.so` alignment, the fix belongs in
+`android/app/build.gradle` packaging options — this shell ships almost no
+native libraries, so a failure is unexpected; treat it as a stop-and-check.
+
+### iOS (macOS with Xcode 16+ only — cannot be built or archived on Windows)
+
+```bash
+cd native
+npm install && npm run sync        # syncs ios/ assets (Pods via CocoaPods)
+open ios/App/App.xcworkspace
+# Signing & Capabilities: select your Apple team (automatic signing),
+# Archive -> Distribute App -> App Store Connect.
+```
+
+## Google Play Console checklist
+
+1. **Create app**, upload the signed `.aab` (Play App Signing enrols your
+   upload key — keep `native/signing/` backed up; losing it means a Google
+   reset request).
+2. **Store listing:** title “AI FitTrack — Fitness Tracker”, short/full
+   descriptions from the README overview, icon (512 px,
+   `public/icon-512.webp`), feature graphic
+   (`native/store-assets/feature-graphic-1024x500.png`), phone screenshots
+   (min. 2, 16:9 or 9:16, 320–3840 px — capture from the installed app on an
+   emulator/device).
+3. **App access:** demo account above; note that AI features degrade
+   gracefully when the deployment has no AI provider configured.
+4. **Privacy policy:** URL above. **Account deletion:** URL above (also
+   in-app in Profile → Account).
+5. **Data safety** — declare exactly this:
+   - *Collected, linked to user, purpose App functionality:* Email address;
+     Name (optional display name); User IDs; Health & fitness info (workouts,
+     metrics, meals you log); Precise location (foreground GPS tracks you
+     record, stored server-side); Photos (food photos you choose to scan).
+   - *Shared:* Photos **shared** with the deployment's AI provider only when
+     you scan (purpose App functionality).
+   - *Not collected:* financial info (payments happen on the web via Stripe,
+     no purchase mechanism in the Android app), advertising ID, contacts,
+     messages. **No ads. No data sold.** Data encrypted in transit; users can
+     request deletion (in-app + URL above).
+6. **Permissions declarations:** Location — check the foreground-location
+   declaration (precise location for the outdoor recorder; in-app rationale
+   exists in the recorder UI). No other sensitive permissions are requested.
+7. **Content rating (IARC):** answer as a health/fitness tracker with user
+   accounts and user-generated content (workout titles/notes, challenge
+   comments); expect a low rating (Everyone/PEGI 3 class) with
+   “users can interact” / digital purchases answers matching your form — the
+   app has no chat with strangers, no ads, no gambling.
+8. **Target audience:** 16+ (not Designed for Families; Terms require 16+).
+9. **Health declaration:** complete the health-features declaration truthfully:
+   fitness tracking and general wellness guidance with disclaimers; not a
+   medical device; no diagnosis/treatment.
+10. **News, ads, governmental:** none. **App access** instructions as in (3).
+
+## App Store Connect checklist
+
+1. **Build:** archive from Xcode (above), upload via Organizer. Bundle id
+   `app.fittrack.mobile`, version 1.0 (1); bump both version fields together
+   for later releases.
+2. **App Privacy (“nutrition labels”)** — mirror `PrivacyInfo.xcprivacy`:
+   Email, Name, User ID, Health & Fitness, Precise Location, Photos — all
+   *Linked to You*, *Not Used for Tracking*, purpose App Functionality.
+   Purchases: none collected by the app (no purchase mechanism presented).
+3. **Age rating:** fitness/health-information questionnaire; expect
+   12+/17+ borderline depending on “medical advice” answers — answer
+   truthfully (general wellness guidance with professional-consultation
+   disclaimers; no diagnosis, enforced by the output safety check).
+4. **Review notes (paste-ready essentials):**
+   - Demo account credentials (above).
+   - The app is the full FitTrack product in a native shell: native features
+     used are camera/photo picking (food scanner), foreground GPS (outdoor
+     recorder), voice search, and offline shell caching. There is no
+     purchase mechanism; Pro is managed from the web account (Guideline 3.1.1).
+   - Account deletion: Profile → Account → Delete account, or the public
+     deletion URL (Guideline 5.1.2). No login is required merely to browse
+     the privacy/terms/deletion pages.
+   - Guideline 4.2 note: reviewers sometimes flag WebView shells. The
+     counters are the native integrations above plus the complete
+     account/data functionality (this is not a bookmark wrapper — all data
+     flows through the app's own authenticated API). If flagged, reply with
+     a short screen recording exercising GPS recording + photo scan.
+5. **Export compliance:** pre-filled `ITSAppUsesNonExemptEncryption=false`.
+6. **Screenshots:** 6.7" and 6.5" iPhone sets (1242×2688 / 1242×2208 class)
+   from a real device or simulator running the archived build.
+
+## The companion apps (separate listings, later)
+
+`native/health-connect-android/` and `native/healthkit-ios/` are standalone
+utility apps with their own store obligations when published:
+
+- **Play:** Health Connect permissions declaration + prominent-disclosure
+  screenshot/text (the companion shows its rationale screen before the system
+  prompt), Health & fitness data-safety answers mirroring above
+  (steps/calories/weight/body-fat collected from Health Connect, sent to the
+  user's own FitTrack server over HTTPS — purpose App functionality, not
+  shared, not sold).
+- **App Store:** HealthKit entitlement review — HealthKit data is used only
+  to sync to the user's own account, never for advertising or data mining;
+  include that sentence in review notes verbatim.
+
+## Version bumps
+
+Android: `versionCode` (integer, +1 every upload) and `versionName` in
+`native/android/app/build.gradle`. iOS: `MARKETING_VERSION` +
+`CURRENT_PROJECT_VERSION` in `project.pbxproj`. Always re-run `npm run sync`
+after a web build so the shells ship the current bundle.

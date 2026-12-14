@@ -33,6 +33,7 @@ import {
   revokeSession, setupTotp, type AuthSessionInfo,
 } from "../lib/api/auth";
 import { createCheckout } from "../lib/api/billingApi";
+import { isRunningInNativeShell } from "../lib/nativeShell";
 import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
 import { useLocale } from "../lib/i18n";
 import { translate, type TranslationKey } from "../lib/locales/en";
@@ -1145,10 +1146,13 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
                 : t("profile.proActiveNoDate")
               : t("profile.freePlan")}
           </p>
-          {billing.plan !== "pro" && (
+          {billing.plan !== "pro" && !isRunningInNativeShell() && (
             <button className="btn btn-secondary btn-sm" onClick={() => void upgradeToPro()} disabled={billingBusy} style={{ marginTop: 10 }}>
               {billingBusy ? t("profile.openingCheckout") : t("profile.upgradePro")}
             </button>
+          )}
+          {billing.plan !== "pro" && isRunningInNativeShell() && (
+            <p className="stat-meta" style={{ marginTop: 10 }}>{t("profile.proManagedOnWeb")}</p>
           )}
         </div>
       )}

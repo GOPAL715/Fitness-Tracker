@@ -224,6 +224,7 @@ export default function App() {
   }
   if (path.startsWith("/privacy")) return <LegalView page="privacy" />;
   if (path.startsWith("/terms")) return <LegalView page="terms" />;
+  if (path.startsWith("/delete-account")) return <LegalView page="deleteAccount" />;
 
   if (authLoading) return <LoadingScreen message={t("shell.starting")} />;
   if (!user) return <AuthScreen />;
