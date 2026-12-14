@@ -47,6 +47,26 @@ web. Implementing native IAP is a separate product project.
   runtime-required), add the Push Notifications capability + APNs key on iOS,
   and set `FCM_PROJECT_ID` + `FCM_SERVICE_ACCOUNT_JSON` on the backend. Without
   them the app simply never registers — same graceful degradation as web push.
+
+### Firebase setup (operator, one-time ~15 min)
+
+1. console.firebase.google.com → Create project (any name; disable Analytics if
+   you prefer — the app uses Firebase **only** for push transport).
+2. Add app → Android, package name **`app.fittrack.mobile`** → download
+   `google-services.json` → place at `native/android/app/google-services.json`.
+   The Gradle build applies the google-services plugin **only when the file is
+   present** (see `android/app/build.gradle`); verify with
+   `powershell -File scripts/verify-firebase-config.ps1` from the repo root.
+3. Project settings → Service accounts → **Generate new private key** (JSON) →
+   set on Render: `FCM_PROJECT_ID=<project_id from google-services.json>` and
+   `FCM_SERVICE_ACCOUNT_JSON=<file contents, server-side only>`.
+4. Add app → iOS, bundle id **`app.fittrack.mobile`** → download
+   `GoogleService-Info.plist` → add to the Xcode project (App folder), upload
+   an APNs Auth Key (.p8) in Firebase console (Cloud Messaging tab) so FCM can
+   reach iOS devices, and add the Push Notifications + Background Modes
+   (remote notifications) capabilities in Xcode.
+5. Rebuild (`npm run sync` + `gradlew bundleRelease` / Xcode archive) and
+   confirm a test reminder arrives on a real device.
 - **Biometric lock:** opt-in in Profile (native shells only); OS prompt via
   capacitor-native-biometric, no biometric data touches the app or server.
 - **Deep links:** verified https links for `/reminders/*` (assetlinks.json

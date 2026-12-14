@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Firebase (push). The google-services plugin is applied ONLY when the operator's
+// google-services.json (from their Firebase console, Android app
+// app.fittrack.mobile) is present at android/app/google-services.json — see
+// docs/store-release.md "Firebase setup". Without it the app compiles and runs
+// exactly as before; push registration simply reports unavailable at runtime.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
 // Release signing from native/signing/key.properties (gitignored; generate once with
 // scripts/generate-upload-keystore.ps1). Without it the release bundle is unsigned —
 // useful for CI compile checks, rejected by Play Console. Never commit the keystore.
