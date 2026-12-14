@@ -1,80 +1,98 @@
 # Deployment Readiness
 
 How ready the product is for production, based on the QA evidence in this repository.
+Last verified 2026-12-15 (full isolated suite runs; see "Verified commands").
 
 ## Current status
 
 | Area | Status |
 |---|---|
-| Backend build and tests | Green — `mvn test`, 816 passed, 0 failed, 0 errors |
-| Frontend build and tests | Green — `vitest run`, 527 passed across 34 files |
-| Type check | Green — `tsc --noEmit` |
-| Live API smoke | Green — 73/73 with a corrected assertion harness |
-| Profile lifecycle E2E | Green — 18/18 |
-| Health + notification lifecycle | Green — 25/26; the one failure is the category code on a not-yet-rebuilt image |
-| Test harness generality | Green — self-test proves failures are reported |
-| Database schema and migrations | Verified — 1..16 chain, deterministic, idempotent seeds/replays |
-| Secrets and external configuration | **Not ready** — defaults are only for local development |
-| Production deployment | **NO-GO** — see below |
+| Backend build and tests | Green — `mvn test` (JDK 21), 996 passed, 0 failed, 0 errors, 0 skipped |
+| Frontend build and tests | Green — `npm test`, 728 passed across 69 files |
+| Type check | Green — `npm run type-check` |
+| Browser smoke (production) | Green — `tests/e2e/smoke.mjs` 6/6 locally (public pages + demo login); scheduled weekly in CI (`.github/workflows/e2e-smoke.yml`) |
+| Database schema and migrations | Verified — Flyway chain 1..41, additive only, deterministic seeds |
+| Android builds | Green — signed release APK/AAB (`bundleRelease`/`assembleRelease`), Health Connect companion, Wear OS app all compile on this machine |
+| iOS / watchOS builds | **Not compiled** — sources complete (shell, HealthKit bridge, WidgetKit, watch app) but no Mac/Xcode here; one GUI target-creation step each is documented |
+| Secrets and external configuration | **Not ready (operator)** — defaults are local-development only; production validator refuses boot on default secrets |
+| Store submission | **Not submitted (operator)** — Play/App Store accounts and listing steps remain (see `store-release.md`) |
 
 ## What is ready
 
-1. **Code paths are verified.** Profile load/save/refresh/persistence, freshness, partial
-   merge, server-side validation, ownership isolation, token rotation, missing-profile
-   recovery, workout/session/template/CRUD, nutrition, goals, habits, reminders, water,
-   body metrics, notifications, quiet hours, and push subscriptions all behave correctly
-   against real PostgreSQL and Redis.
-2. **Migrations are safe.** The 1..16 chain applies cleanly, every new migration is
-   backward-compatible (V15 `WHERE NOT EXISTS`, V16 `ON CONFLICT DO NOTHING`), migrations
-   are BOM-free, and V16 is idempotent — a production upgrade to this commit is safe once
-   the bundle image is rebuilt with the committed source.
-3. **Auth and security boundaries hold.** Registration/login/refresh, wrong-password
-   rejection, unauthenticated 401, cross-user 404, scanner upload validation, rate-limit
-   behaviour, and a hardcoded default JWT secret that must be rotated in production.
+1. **Code paths are verified.** Auth (register/login/refresh rotation with replay
+   detection, TOTP, per-session revocation, global sign-out via `token_version`),
+   profile lifecycle, workout/session/template CRUD, outdoor GPS tracks (server-computed
+   distance), nutrition with the 3,165-food USDA catalog and micronutrients, food scanner,
+   AI Coach (validated output, safety lexicon, SSE streaming, adaptive targets), guided
+   programs and challenges, Health Connect ingest + in-shell bridges + companions,
+   reminders with quiet hours, ICS calendar feeds, notifications (weekly reviews,
+   goal/PR), billing webhooks + entitlements, admin, CSV import/export, backup/restore —
+   all exercised by the suites above against real PostgreSQL (Testcontainers).
+2. **Migrations are safe.** The 1..41 chain applies cleanly on a fresh database (pinned by
+   `BackupRestoreAcceptanceTest`, which also restores into a clean database by replaying
+   the real scripts). Every migration is additive or backfill-only
+   (`DEFAULT 0`, `WHERE NOT EXISTS`, `ON CONFLICT DO NOTHING`), so an upgrade of an
+   existing database is a normal Flyway step.
+3. **Integrations degrade honestly.** Mail, AI, Web Push/FCM, Fitbit, Stripe, and S3
+   storage are all implemented and env-gated: unconfigured deployments boot cleanly and
+   report the boundary (502 categories, permanent-failure delivery close-out, logged
+   mail links) instead of inventing data. Storage defaults to local disk;
+   `STORAGE_BACKEND=s3` selects any S3-compatible store with identical DB keys.
+4. **Mobile shells are buildable.** Android shell (incl. the in-shell Health Connect
+   plugin), companion, and Wear OS compile and sign here; release artifacts are
+   badging/signature-verified. The web app is installable as a PWA today.
 
-## What is NOT ready
+## What is NOT ready (all operator-owned, none are code gaps)
 
-1. **Secrets.** The stack ships empty VAPID keys and a hardcoded, publicly documented JWT
-   secret. Web Push cannot be configured without `FITTRACK_VAPID_SUBJECT`,
-   `FITTRACK_VAPID_PUBLIC_KEY`, and `FITTRACK_VAPID_PRIVATE_KEY`. Production requires a
-   real `JWT_SECRET` (32+ random bytes), a real `OPENAI_API_KEY`, and real AI model
-   configuration.
-2. **Push delivery is unconfigured.** With VAPID unset, the endpoint still registers and
-   stores a subscription, but delivery is only available if the operator provides the
-   keys. The smoke suite reports the deployment's push configuration explicitly so this is
-   visible in CI.
-3. **Health sync is a stub by default.** No connector is configured in this deployment, so
-   a sync returns a clean, categorised 502 (`health_provider_request_failed` on the old
-   image, or the configured category on the rebuilt image). A real sync requires a
-   configured `health-connect` connector with credentials stored outside this repository.
-4. **A rebuilt backend image is required.** The local compose stack currently has an image
-   with migrations 1..15 and the old controller. Rebuild with
-   `docker compose build backend` and restart `backend` so V16 and the categorised sync
-   path are present.
+1. **Secrets.** Production needs a real `JWT_SECRET` (32+ random bytes — the startup
+   validator refuses the dev default), `TOKEN_ENCRYPTION_SECRET`, database credentials,
+   and explicit CORS origins. Activation env vars on the host: Brevo `MAIL_*` +
+   `MAIL_ENABLED=true` (password-reset/verification mail actually sends), AI provider
+   key/model (`OPENAI_API_KEY`/`AI_MODEL` or Gemini equivalents), VAPID keys +
+   `FITTRACK_PUSH_ENABLED=true` (Web Push), `FCM_PROJECT_ID` +
+   `FCM_SERVICE_ACCOUNT_JSON` (native push). Optional: Google OAuth, Fitbit OAuth,
+   Stripe keys/prices. See `.env.example` and `docs/PRODUCTION.md`.
+2. **Firebase/APNs project files.** `google-services.json` and
+   `GoogleService-Info.plist` are absent by design (builds degrade without them);
+   drop them in per `docs/store-release.md` for real native push delivery.
+3. **iOS/watchOS compile.** Needs a Mac with Xcode 16+: archive the iOS shell, create
+   the WidgetKit extension target and watchOS target (documented GUI steps in
+   `native/ios-widget/README.md` and `native/watchos/README.md`), select the Apple team.
+4. **Physical-device smoke pass.** No physical phone has run the shells yet (emulator
+   host here is unstable under software rendering, unrelated to the app).
+5. **Store enrolment.** Play Console ($25) and Apple Developer Program ($99/yr)
+   accounts, listing submission, Google signing SHA-256 into `assetlinks.json`, Apple
+   Team ID into the AASA file, and rotating the reviewer demo account after approval —
+   checklists in `docs/store-release.md`.
 
 ## Verified commands
 
 ```powershell
-# Backend + acceptance suite
+# Backend + acceptance suite (JDK 21)
 cd backend
 mvn test
 
-# Frontend suite
-cd src
-vitest run
+# Frontend suite + type check (repo root)
+npm test
+npm run type-check
 
-# TypeScript check
-cd ..\..
-tsc --noEmit
+# Browser smoke against production (logged-in checks need demo secrets)
+$env:E2E_EMAIL = "..."; $env:E2E_PASSWORD = "..."
+node tests/e2e/smoke.mjs
 
-# Live smoke against the docker compose stack
-powershell -File scripts/qa-api-smoke.ps1
+# Android release bundle (repo root; embeds VITE_API_BASE_URL at build time)
+$env:VITE_API_BASE_URL = "https://fittrack-backend-5lz2.onrender.com/api/v1"
+npm run build
+cd native; npx cap sync android
+cd android; .\gradlew.bat bundleRelease   # or assembleRelease for a sideloadable APK
 ```
 
 ## GO / NO-GO decision
 
-**NO-GO for production deployment at this moment.** The code paths are verified and the
-automated suites are green, but the deployment cannot run safely with the default secrets
-and an unconfigured push channel. Re-run the acceptance and smoke suites against a
-rebuilt backend image that includes V16 and the categorised sync path, and provision the
-secrets above, before promoting to production.
+**GO for deployment as-is; NO-GO for calling it fully activated.** The code, migrations,
+and suites are green and a fresh deployment behaves safely (degraded integrations report
+honestly, production secret validation fails fast). What's missing is operator activation
+only: secrets/Firebase files, a Mac session for iOS, a physical-device pass, and store
+enrolment. Until those land, push delivery, email sending, AI features, Fitbit/Stripe,
+and store distribution stay inert by design — everything else, including core tracking,
+works today.

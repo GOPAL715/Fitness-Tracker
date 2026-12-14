@@ -351,8 +351,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-726 frontend tests (Vitest + Testing Library, 68 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 987 backend tests cover the API
+728 frontend tests (Vitest + Testing Library, 69 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 996 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:

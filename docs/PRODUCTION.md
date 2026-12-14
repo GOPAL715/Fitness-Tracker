@@ -156,11 +156,18 @@ only when it tolerates the newer schema.
 
 ## Deferred to later phases
 
-- Password reset and email verification need an outbound mail provider.
-- Web Push remains an external deployment capability; no VAPID keys are shipped.
-- Device health integrations remain abstractions, as described in the README.
-- Access tokens are stateless and short-lived. Refresh rotation and replay detection are the
-  current revocation mechanism, so "sign out of all devices" is not yet available.
+- Password reset and email verification need an outbound mail provider configured
+  (Brevo `MAIL_*` + `MAIL_ENABLED=true`); the flows are implemented and degrade to
+  logged links when mail is off.
+- Web Push and native (FCM) push delivery are implemented but env-gated: no VAPID keys
+  ship in the repo, and FCM stays off until `FCM_PROJECT_ID` +
+  `FCM_SERVICE_ACCOUNT_JSON` are set.
+- Device health integrations are implemented for Health Connect ingest, the in-shell
+  Health Connect/HealthKit bridges, the companion apps, and Fitbit OAuth (all
+  credential-gated). Garmin remains partner-blocked (see `product-decisions.md` §6).
+- Access tokens are stateless and short-lived (15m) with refresh rotation and replay
+  detection; global sign-out is available since V41 (`token_version`): "sign out of all
+  devices" revokes every session immediately.
 
 ## External provider boundaries
 
@@ -170,8 +177,8 @@ cleanly and reports the boundary instead of failing to boot or silently inventin
 
 | Capability | Default when unconfigured | To enable |
 | --- | --- | --- |
-| Reminder push delivery | `UnconfiguredDeliveryProvider` reports a permanent failure and closes the occurrence, so sync is not retried forever against a channel that was never configured. | Register a `NotificationDeliveryProvider` bean backed by Web Push and supply VAPID keys. |
-| Health provider sync | `UnconfiguredHealthProvider` reports the `unavailable` category; no rows are written and the API returns a categorized error. | Register a `HealthProvider` bean and supply provider OAuth credentials. |
+| Reminder push delivery | Env-gated (`FITTRACK_PUSH_ENABLED` + VAPID keys for Web Push; `FCM_*` for native shells). With neither configured, occurrences close through the permanent-failure path and are not retried forever. | Supply VAPID keys and/or FCM credentials. |
+| Health provider sync | Health Connect ingest (device + in-shell + companions) is implemented; Fitbit OAuth is credential-gated; Garmin cannot be self-served (partner approval only). | Supply Fitbit OAuth credentials; Garmin requires an approved partner application. |
 | AI features | `AiProvider` reports "not configured"; the two AI features are unavailable, everything else works. | Set `OPENAI_API_KEY`. |
 
 Each default yields automatically to a real implementation, so adding a provider is a matter of
