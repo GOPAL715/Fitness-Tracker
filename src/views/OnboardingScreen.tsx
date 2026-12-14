@@ -58,7 +58,7 @@ export default function OnboardingScreen({ profile, onComplete }: Props) {
   }
 
   return (
-    <div className="auth-page">
+    <div className="auth-page" role="main">
       <div className="auth-card auth-card-wide">
         <div className="auth-brand">
           <div className="logo">

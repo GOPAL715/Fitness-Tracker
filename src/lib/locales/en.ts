@@ -1518,6 +1518,7 @@ export const en = {
   "error.code.aiQuotaExceeded": "AI request limit exceeded for today. Please try again later.",
   "error.code.internalError": "Something went wrong on our side. Please try again.",
   "error.code.requestFailed": "The request failed. Please try again.",
+  "error.code.networkTimeout": "The server took too long to respond. Please try again.",
   "legal.bodyNote": "The full legal text below is provided in English.",
   "coachFb.windowDay": "the last day",
   "coachFb.windowDays": "the last {days} days",

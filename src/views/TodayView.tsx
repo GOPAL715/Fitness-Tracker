@@ -196,7 +196,7 @@ export default function TodayView({
 
       {/* Today's vital stats */}
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("today.numbers")}</h3>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("today.numbers")}</h2>
         <div className="grid-4">
           <StatTile
             icon={<Footprints size={18} />}
@@ -238,7 +238,7 @@ export default function TodayView({
 
       {/* Health scores */}
       <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("today.healthScores")}</h3>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: "0 0 12px" }}>{t("today.healthScores")}</h2>
         <div className="grid-3">
           {scores.slice(1).map((s) => (
             <div className="card" key={s.label}>
@@ -324,7 +324,7 @@ export default function TodayView({
       {/* Today's sessions */}
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("today.sessionsTitle")}</h3>
+          <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("today.sessionsTitle")}</h2>
           <button className="btn btn-secondary btn-sm" onClick={onOpenWorkouts}>
             {t("today.viewAll")} <ChevronRight size={14} />
           </button>
@@ -437,7 +437,7 @@ export default function TodayView({
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <Lightbulb size={18} color="var(--amber)" />
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("today.insightsTitle")}</h3>
+          <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>{t("today.insightsTitle")}</h2>
         </div>
         {insights.length === 0 ? (
           <div className="card">

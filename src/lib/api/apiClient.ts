@@ -58,6 +58,7 @@ const LOCALIZED_ERROR_CODES: Record<string, TranslationKey> = {
   ai_quota_exceeded: "error.code.aiQuotaExceeded",
   internal_error: "error.code.internalError",
   request_failed: "error.code.requestFailed",
+  network_timeout: "error.code.networkTimeout",
 };
 
 /**
@@ -79,18 +80,54 @@ function localizedErrorMessage(code: unknown, fallback: string): string {
   }
 }
 
-export async function apiClient<T = unknown>(path: string, options: RequestInit & { retry?: boolean } = {}): Promise<T> {
+export async function apiClient<T = unknown>(path: string, options: RequestInit & { retry?: boolean; timeoutMs?: number } = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData) && options.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  const timeoutMs = options.timeoutMs ?? (options.body instanceof FormData ? 120_000 : 30_000);
+  const method = (options.method ?? "GET").toUpperCase();
+  let timedOut = false;
+
+  const fetchOnce = async (): Promise<Response> => {
+    const controller = new AbortController();
+    timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+    const onCallerAbort = () => controller.abort();
+    if (options.signal) {
+      if (options.signal.aborted) controller.abort();
+      else options.signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    try {
+      return await fetch(url, { ...options, headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onCallerAbort);
+    }
+  };
+
   let response: Response;
-  try { response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, { ...options, headers }); }
-  catch {
+  try {
+    try {
+      response = await fetchOnce();
+    } catch (firstError) {
+      // One retry for idempotent reads (cold-start hiccups are the common case);
+      // caller-initiated aborts are never retried.
+      if (method !== "GET" || options.signal?.aborted) throw firstError;
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      response = await fetchOnce();
+    }
+  }
+  catch (error) {
+    if (options.signal?.aborted) throw error;
     // Network failure on a mutation: persist it in the offline queue (the same IndexedDB
     // queue workout sessions use) instead of losing the user's change. Auth calls and
     // multipart uploads never queue — they cannot be replayed verbatim safely.
     if (await tryQueueOffline(path, options)) {
       throw new ApiError(0, "You are offline. This change was queued and will sync when you reconnect.", "queued_offline");
+    }
+    if (timedOut) {
+      throw new ApiError(0, localizedErrorMessage("network_timeout", "The server took too long to respond. Please try again."), "network_timeout");
     }
     throw new ApiError(0, "Unable to reach the server. Check your connection and try again.");
   }

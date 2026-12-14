@@ -180,10 +180,11 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
   );
 }
 
-export function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+export function SectionHeader({ title, subtitle, headingLevel = 1 }: { title: string; subtitle?: string; headingLevel?: 1 | 2 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h1";
   return (
     <div style={{ marginBottom: 20 }}>
-      <h2 className="section-title">{title}</h2>
+      <Heading className="section-title">{title}</Heading>
       {subtitle && <p className="section-sub">{subtitle}</p>}
     </div>
   );

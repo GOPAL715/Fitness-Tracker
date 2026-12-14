@@ -165,7 +165,7 @@ export default function TemplatesView({ templates, exercises, onRefresh, onStart
   return (
     <div className="flex-col">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-        <SectionHeader title={tr("templates.title")} subtitle={tr("templates.subtitle")} />
+        <SectionHeader headingLevel={2} title={tr("templates.title")} subtitle={tr("templates.subtitle")} />
         <button className="btn" onClick={openNew}>
           <Plus size={16} /> {tr("templates.new")}
         </button>

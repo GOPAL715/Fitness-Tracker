@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { LegalView } from "../src/views/LegalView";
+import { SectionHeader } from "../src/components/ui";
 
 afterEach(() => cleanup());
 
@@ -42,5 +43,21 @@ describe("account deletion page (store requirement)", () => {
   it("keeps privacy/terms links cross-linked", () => {
     render(<LegalView page="privacy" />);
     expect(screen.getByRole("link", { name: "Delete your account" }).getAttribute("href")).toBe("/delete-account");
+  });
+
+  it("exposes a main landmark for assistive tech (axe landmark/region)", () => {
+    const { container } = render(<LegalView page="privacy" />);
+    expect(container.querySelector('[role="main"]')).toBeTruthy();
+  });
+});
+
+describe("SectionHeader headings", () => {
+  it("renders an h1 by default and h2 when nested under a page", () => {
+    const { unmount, container } = render(<SectionHeader title="Page title" />);
+    expect(container.querySelector("h1")?.textContent).toBe("Page title");
+    unmount();
+    const second = render(<SectionHeader headingLevel={2} title="Sub section" />);
+    expect(second.container.querySelector("h2")?.textContent).toBe("Sub section");
+    expect(second.container.querySelector("h1")).toBeNull();
   });
 });

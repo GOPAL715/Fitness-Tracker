@@ -19,7 +19,7 @@
   --text-faint: #64748b;
   --text-faintest: #475569;
   --accent: #38bdf8;
-  --accent-solid: #0ea5e9;
+  --accent-solid: #0369a1;
   --on-accent: #08131f;
   --success: #4ade80;
   --danger: #f87171;
@@ -49,7 +49,7 @@
   --text-faint: #94a3b8;
   --text-faintest: #94a3b8;
   --accent: #0284c7;
-  --accent-solid: #0284c7;
+  --accent-solid: #0369a1;
   --on-accent: #ffffff;
   --success: #16a34a;
   --danger: #dc2626;
@@ -198,10 +198,10 @@ input, select, textarea { font-family: inherit; }
 }
 .stat-label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .stat-value { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; color: var(--text-primary); line-height: 1.1; }
-.stat-unit { font-size: 13px; color: var(--text-faint); font-weight: 500; }
+.stat-unit { font-size: 13px; color: var(--text-muted); font-weight: 500; }
 .stat-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .stat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
-.stat-meta { font-size: 12px; color: var(--text-faint); }
+.stat-meta { font-size: 12px; color: var(--text-muted); }
 
 /* ===== Ring ===== */
 .ring-wrap { display: flex; align-items: center; gap: 24px; }
@@ -355,11 +355,11 @@ input, select, textarea { font-family: inherit; }
   font-size: 13px; color: var(--text-muted);
 }
 .auth-switch button {
-  background: none; border: none; color: var(--accent); font-weight: 700;
+  background: none; border: none; color: var(--accent-solid); font-weight: 700;
   cursor: pointer; font-size: 13px; padding: 0;
 }
 .auth-switch button:hover { text-decoration: underline; }
-.auth-footnote { font-size: 12px; color: var(--text-faintest); text-align: center; margin: 0; }
+.auth-footnote { font-size: 12px; color: var(--text-muted); text-align: center; margin: 0; }
 
 .input-with-icon { position: relative; }
 .input-with-icon svg { position: absolute; left: 12px; top: 12px; pointer-events: none; }

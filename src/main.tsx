@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider } from "./lib/auth";
 import { LocaleProvider } from "./lib/i18n";
 import { installNativeShell } from "./lib/nativeShell";
@@ -16,11 +17,13 @@ installDiagnostics();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <AuthProvider>
-      <LocaleProvider>
-        <App />
-      </LocaleProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <LocaleProvider>
+          <App />
+        </LocaleProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );
 

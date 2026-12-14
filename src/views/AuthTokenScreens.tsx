@@ -24,7 +24,7 @@ function goHome() {
 
 function ScreenShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="auth-page">
+    <div className="auth-page" role="main">
       <div className="auth-card">
         <div className="auth-brand">
           <div className="logo">

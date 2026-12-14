@@ -819,6 +819,7 @@ export const de: Dictionary = {
   "error.code.aiQuotaExceeded": "Tägliches Limit für KI-Anfragen überschritten. Bitte versuche es später erneut.",
   "error.code.internalError": "Bei uns ist etwas schiefgelaufen. Bitte versuche es erneut.",
   "error.code.requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuche es erneut.",
+  "error.code.networkTimeout": "Der Server hat zu lange gebraucht, um zu antworten. Bitte versuche es erneut.",
   "legal.bodyNote": "Der vollständige Rechtstext unten wird auf Englisch bereitgestellt.",
   "coachFb.windowDay": "den letzten Tag",
   "coachFb.windowDays": "die letzten {days} Tage",

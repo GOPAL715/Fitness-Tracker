@@ -819,6 +819,7 @@ export const ja: Dictionary = {
   "error.code.aiQuotaExceeded": "本日のAIリクエスト上限を超えました。後でお試しください。",
   "error.code.internalError": "こちら側で問題が発生しました。もう一度お試しください。",
   "error.code.requestFailed": "リクエストに失敗しました。もう一度お試しください。",
+  "error.code.networkTimeout": "サーバーの応答に時間がかかりすぎました。もう一度お試しください。",
   "legal.bodyNote": "下記の全文は英語で提供されています。",
   "coachFb.windowDay": "過去1日",
   "coachFb.windowDays": "過去 {days} 日間",

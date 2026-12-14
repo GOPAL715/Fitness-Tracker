@@ -819,6 +819,7 @@ export const pt: Dictionary = {
   "error.code.aiQuotaExceeded": "Limite diário de solicitações de IA excedido. Tente novamente mais tarde.",
   "error.code.internalError": "Algo deu errado do nosso lado. Tente novamente.",
   "error.code.requestFailed": "A solicitação falhou. Tente novamente.",
+  "error.code.networkTimeout": "O servidor demorou demais para responder. Tente novamente.",
   "legal.bodyNote": "O texto legal completo abaixo é fornecido em inglês.",
   "coachFb.windowDay": "o último dia",
   "coachFb.windowDays": "os últimos {days} dias",

@@ -819,6 +819,7 @@ export const ko: Dictionary = {
   "error.code.aiQuotaExceeded": "오늘의 AI 요청 한도를 초과했습니다. 나중에 다시 시도하세요.",
   "error.code.internalError": "서버 측에 문제가 발생했습니다. 다시 시도하세요.",
   "error.code.requestFailed": "요청에 실패했습니다. 다시 시도하세요.",
+  "error.code.networkTimeout": "서버 응답에 너무 오래 걸렸습니다. 다시 시도하세요.",
   "legal.bodyNote": "아래 전체 법적 문서는 영어로 제공됩니다.",
   "coachFb.windowDay": "마지막 하루",
   "coachFb.windowDays": "마지막 {days}일",

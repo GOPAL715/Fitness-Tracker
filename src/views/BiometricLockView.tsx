@@ -35,7 +35,7 @@ export default function BiometricLockView({ onUnlocked }: { onUnlocked: () => vo
   }, []);
 
   return (
-    <div className="auth-page">
+    <div className="auth-page" role="main">
       <div className="auth-card" style={{ textAlign: "center" }}>
         <Fingerprint size={44} color="var(--accent)" style={{ margin: "0 auto 12px" }} />
         <h1 className="auth-title">{t("biometric.lockTitle")}</h1>

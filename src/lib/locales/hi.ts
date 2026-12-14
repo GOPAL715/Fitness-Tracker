@@ -819,6 +819,7 @@ export const hi: Dictionary = {
   "error.code.aiQuotaExceeded": "आज की AI अनुरोध सीमा पूरी हो गई है। कृपया बाद में फिर प्रयास करें।",
   "error.code.internalError": "हमारी ओर से कुछ गलत हुआ। कृपया फिर प्रयास करें।",
   "error.code.requestFailed": "अनुरोध विफल रहा। कृपया फिर प्रयास करें।",
+  "error.code.networkTimeout": "सर्वर को जवाब देने में बहुत समय लगा। कृपया फिर प्रयास करें।",
   "legal.bodyNote": "नीचे पूरा कानूनी पाठ अंग्रेज़ी में दिया गया है।",
   "coachFb.windowDay": "पिछला दिन",
   "coachFb.windowDays": "पिछले {days} दिन",

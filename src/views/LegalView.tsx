@@ -170,7 +170,7 @@ export function LegalView({ page }: { page: "privacy" | "terms" | "deleteAccount
   const isPrivacy = page === "privacy";
   const sections = page === "deleteAccount" ? DELETE_ACCOUNT_SECTIONS : isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
   return (
-    <div className="auth-page" style={{ alignItems: "flex-start" }}>
+    <div className="auth-page" role="main" style={{ alignItems: "flex-start" }}>
       <div className="auth-card" style={{ maxWidth: 760, textAlign: "left" }}>
         <h1 className="auth-title">{page === "deleteAccount" ? t("legal.deleteAccountTitle") : isPrivacy ? t("legal.privacyTitle") : t("legal.termsTitle")}</h1>
         <p className="auth-sub">{t("legal.effective", { date: EFFECTIVE, operator: OPERATOR })}</p>

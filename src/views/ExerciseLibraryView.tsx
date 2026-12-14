@@ -141,7 +141,7 @@ export function ExerciseLibraryView({ exercises, sessions, records, onLogExercis
 
   return (
     <div className="flex-col">
-      <SectionHeader title={t("library.title")} subtitle={t("library.subtitle", { count: exercises.length })} />
+      <SectionHeader headingLevel={2} title={t("library.title")} subtitle={t("library.subtitle", { count: exercises.length })} />
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div style={{ position: "relative", flex: 1, minWidth: 220 }}>

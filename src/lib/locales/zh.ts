@@ -819,6 +819,7 @@ export const zh: Dictionary = {
   "error.code.aiQuotaExceeded": "今日 AI 请求次数已达上限，请稍后重试。",
   "error.code.internalError": "我们这边出了点问题，请重试。",
   "error.code.requestFailed": "请求失败，请重试。",
+  "error.code.networkTimeout": "服务器响应超时，请重试。",
   "legal.bodyNote": "以下完整法律文本以英文为准。",
   "coachFb.windowDay": "过去一天",
   "coachFb.windowDays": "过去 {days} 天",
