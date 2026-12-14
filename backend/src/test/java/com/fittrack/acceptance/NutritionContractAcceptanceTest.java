@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,7 +99,8 @@ class NutritionContractAcceptanceTest extends AbstractAcceptanceTest {
 
     @Test
     @DisplayName("Phase 8 - the portion weight scales the per-100g value linearly")
-    void portionWeightScalesLinearly() throws Exception {        Session user = register("p8-scale-");
+    void portionWeightScalesLinearly() throws Exception {
+        Session user = register("p8-scale-");
         UUID food = catalogFood("Contract Rice", 130);
 
         for (String grams : List.of("100", "50", "250", "1", "5000")) {
@@ -318,9 +320,43 @@ class NutritionContractAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("V35 - the full validated USDA catalog is seeded with real per-100g micronutrients")
+    void expandedCatalogKeepsRealValuesAndRealGaps() throws Exception {
+        int seeded = jdbc.queryForObject("select count(*) from foods where user_id is null "
+                + "and source like 'USDA FDC %'", Integer.class);
+        assertThat(seeded).as("V9's 200 plus V35's 2,965 validated foods").isEqualTo(3165);
+        assertThat(jdbc.queryForObject("select count(distinct lower(btrim(name))) from foods "
+                + "where user_id is null and source like 'USDA FDC %'", Integer.class)).isEqualTo(seeded);
+
+        // V9 seeded broccoli without micronutrients; V35 backfills the source values.
+        Map<String, Object> broccoli = jdbc.queryForMap("select id::text, vitamin_c_mg::text, "
+                + "calcium_mg::text, iron_mg::text, potassium_mg::text, vitamin_a_ug::text "
+                + "from foods where user_id is null and name='Broccoli, raw'");
+        assertThat(new BigDecimal((String) broccoli.get("vitamin_c_mg"))).isEqualByComparingTo("89.2");
+        assertThat(new BigDecimal((String) broccoli.get("calcium_mg"))).isEqualByComparingTo("47");
+        assertThat(new BigDecimal((String) broccoli.get("iron_mg"))).isEqualByComparingTo("0.73");
+        assertThat(new BigDecimal((String) broccoli.get("potassium_mg"))).isEqualByComparingTo("316");
+        assertThat(new BigDecimal((String) broccoli.get("vitamin_a_ug"))).isEqualByComparingTo("31");
+
+        Session user = register("v35-catalog-");
+        UUID broccoliId = UUID.fromString((String) broccoli.get("id"));
+        UUID mealId = mealIdOf(completeMeal(user, broccoliId, "250"));
+        // 250 g is 2.5 x the per-100g values, rounded at scale 2 HALF_UP like every other nutrient.
+        assertThat(mealTotal(mealId, "vitamin_c_mg")).isEqualByComparingTo("223.00");
+        assertThat(mealTotal(mealId, "calcium_mg")).isEqualByComparingTo("117.50");
+        assertThat(mealTotal(mealId, "iron_mg")).isEqualByComparingTo("1.83");
+        assertThat(mealTotal(mealId, "potassium_mg")).isEqualByComparingTo("790.00");
+        assertThat(mealTotal(mealId, "vitamin_a_ug")).isEqualByComparingTo("77.50");
+
+        // Some source records simply do not measure vitamin C. Those rows stay NULL, proving
+        // the import never zero-filled a gap to make coverage look complete.
+        assertThat(jdbc.queryForObject("select count(*) from foods where user_id is null "
+                + "and source like 'USDA FDC %' and vitamin_c_mg is null", Integer.class)).isGreaterThan(0);
+    }
+
+    @Test
     @DisplayName("Phase 8 - the shared food catalog cannot be written through the generic API")
-    void catalogIsReadOnly() throws Exception {
-        Session user = register("p8-catalog-");
+    void catalogIsReadOnly() throws Exception {        Session user = register("p8-catalog-");
         assertStatus(postJson(user, "/api/v1/foods",
                 "{\"name\":\"Injected\",\"calories\":1}"), 403);
         assertThat(jdbc.queryForObject("select count(*) from foods where name='Injected'", Integer.class)).isZero();

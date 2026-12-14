@@ -5,8 +5,8 @@ document records exactly where every seeded value came from, how it was
 transformed, and how to regenerate it.
 
 No nutrition value in this repository is hand-written. Every number in
-`V9__seed_food_catalog.sql` is copied verbatim from the pinned USDA artifact
-described below.
+`V9__seed_food_catalog.sql` and `V35__expand_food_catalog.sql` is copied
+verbatim from the pinned USDA artifact described below.
 
 ## Source
 
@@ -77,6 +77,24 @@ deliberately not a nutrition denominator.
 
 The join is on `nutrient.id`, not the display code `nutrient_nbr`. The generator
 asserts the id, unit and nbr of all seven on every run and aborts on mismatch.
+
+### Micronutrients (V33 columns, backfilled by V35)
+
+| `nutrient_nbr` | `nutrient.id` | Name | Unit | `foods` column |
+| --- | --- | --- | --- | --- |
+| 401 | 1162 | Vitamin C, total ascorbic acid | MG | `vitamin_c_mg` |
+| 301 | 1087 | Calcium, Ca | MG | `calcium_mg` |
+| 303 | 1089 | Iron, Fe | MG | `iron_mg` |
+| 306 | 1092 | Potassium, K | MG | `potassium_mg` |
+| 320 | 1106 | Vitamin A, RAE | UG | `vitamin_a_ug` |
+
+These five are **optional**, unlike the seven macros. A missing value is stored
+as `NULL` and rendered as "not recorded"; it is never zero-filled, imputed or
+treated as a rejection. Vitamin A uses the RAE definition because that is the
+value expressed in micrograms. The IU nutrient (`nutrient.id` 1104) is
+deliberately not mixed in: IU and µg RAE are different scales and averaging or
+adding them would be wrong. `V35` asserts every unit, id and nutrient number
+before emitting.
 
 ## Category mapping
 
@@ -218,7 +236,10 @@ node scripts/food-catalog/fetch-source.cjs
 # 2. generate V9, catalog.json and rejections.json
 node scripts/food-catalog/generator.cjs "$TEMP/fittrack-food-catalog/extracted"
 
-# 3. independently re-check every seeded value against the raw source
+# 3. generate V35, which expands to the full validated pool and backfills micros
+node scripts/food-catalog/expand.cjs "$TEMP/fittrack-food-catalog/extracted"
+
+# 4. independently re-check every V9 seeded value against the raw source
 node scripts/food-catalog/verify.cjs "$TEMP/fittrack-food-catalog/extracted"
 ```
 
@@ -227,9 +248,12 @@ node scripts/food-catalog/verify.cjs "$TEMP/fittrack-food-catalog/extracted"
 | Generator | 1.0.0 |
 | Category mapping | 1.0 |
 | Brand filter | 1.0 |
+| Expansion (V35) | 1.0.0 |
+| Micronutrient mapping | 1.0 |
 
-Outputs: `V9__seed_food_catalog.sql`, `scripts/food-catalog/out/catalog.json`
-and `scripts/food-catalog/out/rejections.json`.
+Outputs: `V9__seed_food_catalog.sql`, `V35__expand_food_catalog.sql`,
+`scripts/food-catalog/out/catalog.json`, `out/expansion.json` and
+`out/rejections.json`.
 
 ### Reproducibility
 
@@ -265,10 +289,12 @@ before it is read.
 | SR Legacy foods in the pinned artifact | 7,793 |
 | Passed category, brand, name and seven-nutrient validation | 3,165 |
 | After deterministic deduplication | 3,165 (0 collisions) |
-| **Selected into the catalog** | **200** |
+| Selected into the V9 catalog | 200 |
+| Selected into the V35 catalog | 3,165 (all) |
 
-The pool is far larger than the catalog, so selection is a **curation** problem
-rather than a scarcity problem. Nothing is rejected for lack of candidates.
+V9 curated 200 of the 3,165. V35 later seeds the entire validated pool, so the
+selection algorithms below describe how V9 was chosen and how V35 proves it did
+not duplicate or skip a V9 row.
 
 ### Ranges
 
@@ -313,6 +339,65 @@ Three ordered passes. A record is added once and never reconsidered.
 The original specification's overflow rule - sort by category, then name, then
 FDC id, and truncate - was deterministic but produced a catalog that was
 **187 of 200 records DAIRY**, mostly obscure cheese variants. It satisfied the
+
+## Catalog expansion (V35)
+
+V9's 200-row slice was a curation choice, not the limit of the data. `V35`
+removes the curation step and seeds **every one of the 3,165 records that passed
+the exact same category, brand, name, seven-nutrient and dedup rules**. There is
+no sampling, no scoring and no new filter: the pool and the rules are identical
+to V9's.
+
+| Stage | Count |
+| --- | --- |
+| V9 curated rows | 200 |
+| V35 inserted rows (pool minus V9) | 2,965 |
+| **Total catalog after V35** | **3,165** |
+
+The migration does two things:
+
+1. **Backfills** the five V33 micronutrient columns on the 200 V9 rows with their
+   real source values. V9 itself is never edited, because it is already applied.
+2. **Inserts** the remaining 2,965 foods, including their macro values verbatim
+   and their real micronutrients where the source records them.
+
+### Micronutrient coverage after V35
+
+| Column | Rows with a recorded value | Rows left `NULL` |
+| --- | --- | --- |
+| `vitamin_c_mg` | 3,139 | 26 |
+| `calcium_mg` | 3,162 | 3 |
+| `iron_mg` | 3,160 | 5 |
+| `potassium_mg` | 3,107 | 58 |
+| `vitamin_a_ug` | 3,040 | 125 |
+
+`NULL` is the honest answer for a food whose source row has no measurement. The
+generator records these gaps rather than filling them. `<`-threshold values,
+non-numeric values and negatives are likewise forced to `NULL` (and counted in
+`out/expansion.json`), never converted into a confident number.
+
+### Category spread after V35
+
+| Category | Rows | Category | Rows |
+| --- | --- | --- | --- |
+| `MEAT` | 1,401 | `VEGETABLES` | 552 |
+| `FRUITS` | 251 | `DAIRY` | 210 |
+| `LEGUMES` | 185 | `OILS_FATS` | 182 |
+| `SEAFOOD` | 128 | `GRAINS` | 119 |
+| `NUTS_SEEDS` | 71 | `SPICES` | 39 |
+| `EGGS` | 27 | `OTHER` | 0 |
+
+`MEAT` dominates because SR Legacy enumerates many distinct cuts, cooking
+methods and fat trim levels. They are genuinely different records, not
+duplicates: the dedup key is the exact normalized name.
+
+### Determinism and drift protection
+
+`expand.cjs` re-derives V9's 200 selections with the shipped algorithm and
+**aborts if they do not match `out/catalog.json`**. That guarantees V35 can never
+duplicate a V9 row or silently skip one. The emitted SQL's SHA-256 is recorded in
+`out/expansion.json` and in the migration header, so the output is reproducible
+from the pinned ZIP, generator version, expansion version and config.
 
 ## Rejection reporting
 

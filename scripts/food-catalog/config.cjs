@@ -11,6 +11,8 @@
 const GENERATOR_VERSION = '1.0.0';
 const CATEGORY_MAPPING_VERSION = '1.0';
 const BRAND_FILTER_VERSION = '1.0';
+const EXPANSION_VERSION = '1.0.0';
+const MICRONUTRIENT_MAPPING_VERSION = '1.0';
 
 /* ------------------------------------------------------------------ *
  * Pinned source artifact
@@ -62,6 +64,25 @@ const NUTRIENTS = [
   { id: '1079', nutrientNbr: '291', name: 'Fiber, total dietary', unit: 'G', column: 'fiber_g' },
   { id: '2000', nutrientNbr: '269', name: 'Sugars, Total', unit: 'G', column: 'sugar_g' },
   { id: '1093', nutrientNbr: '307', name: 'Sodium, Na', unit: 'MG', column: 'sodium_mg' },
+];
+
+/**
+ * Optional micronutrients added in V33 and backfilled/expanded by V35.
+ *
+ * Unlike the seven macros above, a missing micronutrient is NOT a rejection:
+ * the column stays NULL and the UI renders "not recorded". SR Legacy simply
+ * does not measure every vitamin in every food, and inventing a zero would be
+ * a false claim. Values are already per 100 g in the unit named by the column.
+ * Vitamin A uses the RAE definition (retinol activity equivalents), which is
+ * the value expressed in micrograms; the IU nutrient is intentionally not
+ * mixed in because the two units are not interchangeable.
+ */
+const MICRONUTRIENTS = [
+  { id: '1162', nutrientNbr: '401', name: 'Vitamin C, total ascorbic acid', unit: 'MG', column: 'vitamin_c_mg' },
+  { id: '1087', nutrientNbr: '301', name: 'Calcium, Ca', unit: 'MG', column: 'calcium_mg' },
+  { id: '1089', nutrientNbr: '303', name: 'Iron, Fe', unit: 'MG', column: 'iron_mg' },
+  { id: '1092', nutrientNbr: '306', name: 'Potassium, K', unit: 'MG', column: 'potassium_mg' },
+  { id: '1106', nutrientNbr: '320', name: 'Vitamin A, RAE', unit: 'UG', column: 'vitamin_a_ug' },
 ];
 
 /* ------------------------------------------------------------------ *
@@ -291,8 +312,11 @@ module.exports = {
   GENERATOR_VERSION,
   CATEGORY_MAPPING_VERSION,
   BRAND_FILTER_VERSION,
+  EXPANSION_VERSION,
+  MICRONUTRIENT_MAPPING_VERSION,
   SOURCE,
   NUTRIENTS,
+  MICRONUTRIENTS,
   INCLUDED_FDC_CATEGORIES,
   CATEGORIES,
   categoryFor,

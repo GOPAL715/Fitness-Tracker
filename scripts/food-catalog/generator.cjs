@@ -674,7 +674,7 @@ if (require.main === module) {
 module.exports = {
   parseCsv, readCsv, normalizeName, dedupKey, validateAmount,
   matchBrandTokens, matchAllCapsSegment, filterAndValidate,
-  deduplicate, selectCatalog, buildV9,
+  deduplicate, selectCatalog, buildV9, loadInputs, loadSource,
 };
 
 

@@ -1,0 +1,39 @@
+{
+  "expansion_version": "1.0.0",
+  "generator_version": "1.0.0",
+  "micronutrient_mapping_version": "1.0",
+  "source": {
+    "dataset": "USDA FoodData Central",
+    "data_type": "SR Legacy",
+    "release": "April 2018 (final release of Standard Reference Legacy)",
+    "zip_sha256": "B80817294B8850530AAEDF2E515C02593B1824F763A0FF356E5C2081643E6FD0"
+  },
+  "counts": {
+    "validated_pool": 3165,
+    "existing_backfilled": 200,
+    "inserted": 2965,
+    "total_catalog": 3165,
+    "micronutrient_coverage": {
+      "vitamin_c_mg": 3139,
+      "calcium_mg": 3162,
+      "iron_mg": 3160,
+      "potassium_mg": 3107,
+      "vitamin_a_ug": 3040
+    },
+    "invalid_micronutrient_values_forced_null": {},
+    "by_category": {
+      "FRUITS": 251,
+      "VEGETABLES": 552,
+      "GRAINS": 119,
+      "OILS_FATS": 182,
+      "LEGUMES": 185,
+      "SPICES": 39,
+      "MEAT": 1401,
+      "DAIRY": 210,
+      "SEAFOOD": 128,
+      "EGGS": 27,
+      "NUTS_SEEDS": 71
+    }
+  },
+  "sql_sha256": "C0F32047DF68D78B1C80A020796B2EF22983A9CC41B2877CB2D24F1AD93C1B82"
+}

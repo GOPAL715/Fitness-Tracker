@@ -16,7 +16,7 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | **Today** | Daily readiness, recommended action, vitals, nutrition and habit snapshot |
 | **Workouts** | Weekly plan, set-level logging with rest timer, plate calculator and last-performance progression suggestions, GPS outdoor recording (run/walk/cycle/hike) with route history, templates, 39-exercise library, session history |
 | **Progress** | Readiness/sleep/step/HRV trends, training volume, muscle balance, PRs, body measurements, goal progress, opt-in weekly leaderboard |
-| **Nutrition** | Macro rings, manual meal composition (incl. barcode lookup and voice search), AI photo scanner, intermittent-fasting timer and history, macro breakdown, weekly summary |
+| **Nutrition** | Macro rings, manual meal composition (incl. barcode lookup and voice search), AI photo scanner, intermittent-fasting timer and history, macro breakdown, micronutrients (vitamin C, calcium, iron, potassium, vitamin A) with honest “not recorded” gaps, 3,165-food USDA catalog, weekly summary |
 | **Reminders** | Recurring reminders with quiet hours, timezones and a per-occurrence delivery ledger |
 | **Habits** | Daily habit check-ins, streaks, weekly rates, configurable reminders |
 | **Goals** | Goal tracking with progress, trend and projected completion dates |
@@ -234,13 +234,14 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V32:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V35:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
 billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
 user-owned custom foods, friendships and challenges, challenge and activity comments,
-coach conversations, memories and proposals, fasting periods, GPS activity tracks, and the
-second exercise batch). The historical `supabase/migrations` directory is
+coach conversations, memories and proposals, fasting periods, GPS activity tracks, the
+second exercise batch, per-food micronutrients, per-meal micronutrient totals, and the
+full validated USDA catalog expansion). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -346,13 +347,14 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-681 frontend tests (Vitest + Testing Library, 57 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 954 backend tests cover the API
+682 frontend tests (Vitest + Testing Library, 57 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 956 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
 
-- nutrition scaling, macro totals and food matching
+- nutrition scaling, macro totals, micronutrient null-preserving maths and food matching
+- the full 3,165-food USDA catalog counts, real per-100 g micronutrients and their gaps
 - AI response validation, malformed input, confidence tiers
 - image validation (type and size)
 - volume, estimated 1RM, muscle distribution, weekly volume series
