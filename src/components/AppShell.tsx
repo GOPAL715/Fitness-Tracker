@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, Check, CloudOff, LogOut, Menu, Moon, RefreshCw
 import { TABS, type Tab } from "../features/navigation/tabs";
 import { type SyncStatus } from "../lib/offline/syncStatus";
 import { useLocale } from "../lib/i18n";
-import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale, type TranslationKey } from "../lib/locales";
+import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale, type TranslationKey } from "../lib/locales/en";
 
 /**
  * Full-screen loading state used while starting up or fetching.

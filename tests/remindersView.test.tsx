@@ -11,6 +11,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import RemindersView from "../src/views/RemindersView";
 import { LocaleProvider } from "../src/lib/i18n";
+// Registers every dictionary synchronously so forced-locale renders translate immediately
+// (production loads them lazily; see src/lib/i18n.tsx).
+import "../src/lib/locales";
 import ReminderFormModal, { WEEK_DAYS, parseDays } from "../src/views/ReminderFormModal";
 import { ApiError } from "../src/lib/api/apiClient";
 import {

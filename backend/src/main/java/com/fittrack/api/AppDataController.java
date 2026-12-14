@@ -13,7 +13,8 @@ public class AppDataController {
     public AppDataController(AppDataService service) { this.service = service; }
 
     @GetMapping("/app-data")
-    public Map<String, Object> appData(@AuthenticationPrincipal String userId) {
-        return service.load(userId);
+    public Map<String, Object> appData(@AuthenticationPrincipal String userId,
+                                       @RequestParam(defaultValue = "full") String catalog) {
+        return service.load(userId, !"lite".equals(catalog));
     }
 }

@@ -9,7 +9,7 @@ import {
   type NotificationPreferences,
 } from "../lib/api/notificationPreferencesApi";
 import { useLocale } from "../lib/i18n";
-import { translate, type TranslationKey } from "../lib/locales";
+import { translate, type TranslationKey } from "../lib/locales/en";
 
 type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 

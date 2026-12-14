@@ -1,8 +1,8 @@
 import { apiClient, json } from "./client";
 import type { DailyMetric, CoachNotification } from "../domain";
 
-export async function getAppData(): Promise<any> {
-  const value = await apiClient<any>("/app-data");
+export async function getAppData(catalog: "full" | "lite" = "full"): Promise<any> {
+  const value = await apiClient<any>(`/app-data?catalog=${catalog}`);
   return value.appData ?? value.data ?? value;
 }
 // Profile reads go through getAppData and Profile writes through the apiData adapter in

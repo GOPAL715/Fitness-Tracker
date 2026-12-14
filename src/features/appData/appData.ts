@@ -162,16 +162,52 @@ export function hydrateAppData(raw: Record<string, unknown>): AppData {
 }
 
 /**
+ * Shared-catalog cache for post-mutation reloads. The full payload carries the whole
+ * 3,165-row shared food catalog and the exercise library on every reload, which made a
+ * habit toggle cost a multi-megabyte download. Reloads therefore ask for `catalog=lite`
+ * (server returns empty exercises + only the caller's custom foods) and merge the cached
+ * shared rows back in here. The cache is per signed-in user and lives only for the page
+ * session; a full load (first load, user switch) always refreshes it.
+ */
+type CatalogCache = { userId: string; exercises: Exercise[]; sharedFoods: Food[] };
+let catalogCache: CatalogCache | null = null;
+
+/** The cacheable slice of a full payload: exercises plus the shared (non-custom) foods. */
+export function catalogCacheFrom(raw: Record<string, unknown>, userId: string): CatalogCache {
+  const exercises = (Array.isArray(raw.exercises) ? raw.exercises : []) as Exercise[];
+  const foods = (Array.isArray(raw.foods) ? raw.foods : []) as Food[];
+  return { userId, exercises, sharedFoods: foods.filter((f) => (f as { user_id?: string | null }).user_id == null) };
+}
+
+/** Merges a lite payload with the cached shared catalog before hydration. */
+export function mergeLiteCatalog(raw: Record<string, unknown>, cache: CatalogCache): Record<string, unknown> {
+  const customFoods = (Array.isArray(raw.foods) ? raw.foods : []) as Food[];
+  const customIds = new Set(customFoods.map((f) => f.id));
+  return {
+    ...raw,
+    exercises: cache.exercises,
+    foods: [...cache.sharedFoods.filter((f) => !customIds.has(f.id)), ...customFoods],
+  };
+}
+
+/**
  * Loads everything the application renders.
  *
  * The first pass is a single parallel batch; the nested session and template
  * children are then fetched in two follow-up queries keyed on the ids just
  * returned. That is a fixed number of round trips rather than a per-row N+1.
+ * Reloads after the first use the lite catalog (see {@link CatalogCache}).
  */
-export async function fetchAppData(_userId: string): Promise<AppData> {
+export async function fetchAppData(userId: string): Promise<AppData> {
   const { getAppData, addWater: logWater } = await import("../../lib/api/data");
-  const raw = await getAppData();
-  return hydrateAppData((raw ?? {}) as Record<string, unknown>);
+  const cached = catalogCache && catalogCache.userId === userId ? catalogCache : null;
+  if (cached) {
+    const raw = (await getAppData("lite")) as Record<string, unknown>;
+    return hydrateAppData(mergeLiteCatalog(raw ?? {}, cached));
+  }
+  const raw = (await getAppData("full")) as Record<string, unknown>;
+  catalogCache = catalogCacheFrom(raw ?? {}, userId);
+  return hydrateAppData(raw);
 }
 export async function addWater(_userId: string, metric: DailyMetric | null, oz: number): Promise<void> {
   const { addWater: logWater } = await import("../../lib/api/data"); await logWater(metric, oz);

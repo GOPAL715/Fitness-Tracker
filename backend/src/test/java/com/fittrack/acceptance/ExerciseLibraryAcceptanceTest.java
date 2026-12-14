@@ -213,6 +213,22 @@ class ExerciseLibraryAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("app-data lite mode leaves the shared catalog to the client's cache")
+    void appDataLiteLeavesCatalogToClientCache() throws Exception {
+        Session session = register("ex-lite-");
+
+        JsonNode full = json(getAs(session, "/api/v1/app-data"));
+        assertThat(full.path("exercises").size()).isGreaterThanOrEqualTo(39);
+        assertThat(full.path("foods").size()).isGreaterThan(3000);
+
+        // Lite reloads (post-mutation) must not re-ship the shared catalog: exercises come
+        // back empty and foods carries only the caller's own custom rows (none here).
+        JsonNode lite = json(getAs(session, "/api/v1/app-data?catalog=lite"));
+        assertThat(lite.path("exercises").size()).isZero();
+        assertThat(lite.path("foods").size()).isZero();
+    }
+
+    @Test
     @DisplayName("exercise detail returns the requested exercise")
     void exerciseDetailReturnsTheExercise() throws Exception {
         UUID id = catalogExercise("Detail Row", "Biceps,Triceps");

@@ -35,7 +35,7 @@ import {
 import { createCheckout } from "../lib/api/billingApi";
 import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
 import { useLocale } from "../lib/i18n";
-import { translate, type TranslationKey } from "../lib/locales";
+import { translate, type TranslationKey } from "../lib/locales/en";
 import { appleHealthToCsv } from "../lib/appleHealth";
 
 type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;

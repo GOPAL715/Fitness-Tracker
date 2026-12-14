@@ -112,6 +112,18 @@ public class AppDataService {
 
     @Transactional(readOnly = true)
     public Map<String,Object> load(String userId) {
+        return load(userId, true);
+    }
+
+    /**
+     * @param includeCatalog when false (`catalog=lite`), the shared catalogs are left to the
+     *        caller's cached copy: {@code exercises} comes back empty and {@code foods} carries
+     *        only the caller's own custom rows. Post-mutation reloads use lite mode so a toggle
+     *        does not re-download all 3,165 shared foods; the client merges its cached shared
+     *        foods with the fresh custom rows it receives here.
+     */
+    @Transactional(readOnly = true)
+    public Map<String,Object> load(String userId, boolean includeCatalog) {
         if (userId == null || userId.isBlank()) throw new IllegalArgumentException("Authenticated user is required");
         Map<String,Object> result = new LinkedHashMap<>();
         for (String table : USER_TABLES) {
@@ -123,11 +135,16 @@ public class AppDataService {
             if ("fitness_profile".equals(table)) result.put("profile", rows.isEmpty() ? null : rows.get(0));
             else result.put(NAMES.get(table), rows);
         }
-        result.put("exercises", withSecondaryMuscles(jdbc.queryForList("SELECT * FROM exercises ORDER BY name")));
+        result.put("exercises", includeCatalog
+                ? withSecondaryMuscles(jdbc.queryForList("SELECT * FROM exercises ORDER BY name"))
+                : List.of());
         // Shared catalog rows plus the caller's own custom foods (V24): another user's
-        // custom rows are private and must never ride along in this payload.
+        // custom rows are private and must never ride along in this payload. In lite mode
+        // only the caller's custom rows are sent; the client merges its cached shared rows.
         result.put("foods", jdbc.queryForList(
-                "SELECT * FROM foods WHERE user_id IS NULL OR user_id=CAST(? AS uuid) ORDER BY name", userId));
+                includeCatalog
+                        ? "SELECT * FROM foods WHERE user_id IS NULL OR user_id=CAST(? AS uuid) ORDER BY name"
+                        : "SELECT * FROM foods WHERE user_id=CAST(? AS uuid) ORDER BY name", userId));
         result.put("workoutExercises", jdbc.queryForList("SELECT we.* FROM workout_exercises we JOIN workout_sessions ws ON ws.id=we.workout_session_id WHERE ws.user_id=CAST(? AS uuid)", userId));
         result.put("exerciseSets", jdbc.queryForList("SELECT es.* FROM exercise_sets es JOIN workout_exercises we ON we.id=es.workout_exercise_id JOIN workout_sessions ws ON ws.id=we.workout_session_id WHERE ws.user_id=CAST(? AS uuid)", userId));
         result.put("templateExercises", jdbc.queryForList("SELECT te.* FROM workout_template_exercises te JOIN workout_templates t ON t.id=te.template_id WHERE t.user_id=CAST(? AS uuid)", userId));

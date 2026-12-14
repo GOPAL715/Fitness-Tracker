@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hydrateAppData, hydrateSessions, hydrateTemplates, needsOnboarding, EMPTY_APP_DATA } from "../src/features/appData/appData";
+import { hydrateAppData, hydrateSessions, hydrateTemplates, needsOnboarding, EMPTY_APP_DATA, catalogCacheFrom, mergeLiteCatalog } from "../src/features/appData/appData";
 import { computeSessionMetrics, weeklyVolumeSeries } from "../src/lib/workoutMetrics";
 import { TABS, DEFAULT_TAB } from "../src/features/navigation/tabs";
 import type { Exercise, ExerciseSet, WorkoutExercise, WorkoutSession, WorkoutTemplate, TemplateExercise } from "../src/lib/types";
@@ -218,6 +218,35 @@ describe("EMPTY_APP_DATA", () => {
 
   it("has a null profile", () => {
     expect(EMPTY_APP_DATA.profile).toBeNull();
+  });
+});
+
+/* ---------- Lite catalog merge (post-mutation reloads) ---------- */
+
+describe("catalog cache / lite merge", () => {
+  const sharedFood = { id: "f-shared", name: "Shared", user_id: null };
+  const customFood = { id: "f-custom", name: "Mine", user_id: "u1" };
+
+  it("cache keeps only shared foods, not the caller's customs", () => {
+    const cache = catalogCacheFrom({ exercises: [exercise], foods: [sharedFood, customFood] }, "u1");
+    expect(cache.exercises).toEqual([exercise]);
+    expect(cache.sharedFoods.map((f) => f.id)).toEqual(["f-shared"]);
+  });
+
+  it("lite merge restores cached exercises/shared foods and keeps fresh customs", () => {
+    const cache = catalogCacheFrom({ exercises: [exercise], foods: [sharedFood, customFood] }, "u1");
+    const editedCustom = { ...customFood, name: "Mine v2" };
+    const merged = mergeLiteCatalog({ exercises: [], foods: [editedCustom], profile: null }, cache);
+    expect(merged.exercises).toEqual([exercise]);
+    expect((merged.foods as { id: string }[]).map((f) => f.id)).toEqual(["f-shared", "f-custom"]);
+    expect((merged.foods as { name: string }[])[1].name).toBe("Mine v2");
+  });
+
+  it("lite merge drops a cached shared food the server now reports as custom-owned", () => {
+    const cache = catalogCacheFrom({ exercises: [], foods: [sharedFood] }, "u1");
+    const nowCustom = { ...sharedFood, user_id: "u1" };
+    const merged = mergeLiteCatalog({ foods: [nowCustom] }, cache);
+    expect((merged.foods as { id: string }[]).map((f) => f.id)).toEqual(["f-shared"]);
   });
 });
 

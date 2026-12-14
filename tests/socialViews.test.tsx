@@ -16,6 +16,9 @@ import {
   postActivityComment, postChallengeComment, searchFriends, sendFriendRequest,
 } from "../src/lib/api/socialApi";
 import { LocaleProvider } from "../src/lib/i18n";
+// Registers every dictionary synchronously so forced-locale renders translate immediately
+// (production loads them lazily; see src/lib/i18n.tsx).
+import "../src/lib/locales";
 
 vi.mock("../src/lib/api/socialApi", () => ({
   getFriendsOverview: vi.fn(),
