@@ -21,10 +21,33 @@ public class PushProperties {
     private boolean enabled = false;
 
     private final Vapid vapid = new Vapid();
+    private final NativePush nativePush = new NativePush();
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public Vapid getVapid() { return vapid; }
+    public NativePush getNativePush() { return nativePush; }
+
+    /**
+     * Native (store-shell) push via Firebase Cloud Messaging. Optional exactly like
+     * {@link Vapid}: with nothing configured the feature is simply off and web push
+     * behaves as before. The service-account JSON is a server-side secret (env only,
+     * never logged, never returned by any endpoint).
+     */
+    public static class NativePush {
+        private String projectId;
+        private String serviceAccountJson;
+
+        public String getProjectId() { return projectId; }
+        public void setProjectId(String projectId) { this.projectId = projectId; }
+        public String getServiceAccountJson() { return serviceAccountJson; }
+        public void setServiceAccountJson(String serviceAccountJson) { this.serviceAccountJson = serviceAccountJson; }
+
+        public boolean isComplete() {
+            return projectId != null && !projectId.isBlank()
+                    && serviceAccountJson != null && !serviceAccountJson.isBlank();
+        }
+    }
 
     /** VAPID application server keys, per RFC 8292. */
     public static class Vapid {

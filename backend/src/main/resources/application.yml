@@ -154,6 +154,12 @@ app:
       subject: ${FITTRACK_VAPID_SUBJECT:mailto:ops@fittrack.example}
       public-key: ${FITTRACK_VAPID_PUBLIC_KEY:}
       private-key: ${FITTRACK_VAPID_PRIVATE_KEY:}
+    # Native store-shell push (FCM/APNs via Firebase). Off unless BOTH are set; the
+    # service-account JSON is a server-side secret from Firebase console
+    # (Project settings -> Service accounts -> Generate new private key).
+    native:
+      project-id: ${FCM_PROJECT_ID:}
+      service-account-json: ${FCM_SERVICE_ACCOUNT_JSON:}
   # Phase 16 production hardening.
   # production=true enables secret validation, HSTS, and prod-only CORS rules. It must be set in
   # every real deployment; it is false locally and in tests.

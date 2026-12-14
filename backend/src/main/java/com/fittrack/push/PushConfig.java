@@ -1,9 +1,12 @@
 package com.fittrack.push;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Registers push configuration binding and the Bouncy Castle JCA provider.
@@ -28,6 +31,24 @@ public class PushConfig {
 
     public PushConfig() {
         registerBouncyCastle();
+    }
+
+    /**
+     * Concrete-typed provider beans. Declaring them here (instead of component-scanning
+     * both delivery providers) keeps {@link CompositeDeliveryProvider} the single
+     * {@code NotificationDeliveryProvider} candidate for interface injection, while test
+     * configurations can still shadow it with their own @Primary fake.
+     */
+    @Bean
+    public WebPushDeliveryProvider webPushDeliveryProvider(PushSubscriptionService subscriptions,
+                                                           PushProperties properties) {
+        return new WebPushDeliveryProvider(subscriptions, properties);
+    }
+
+    @Bean
+    public FcmDeliveryProvider fcmDeliveryProvider(JdbcTemplate jdbc, PushProperties properties,
+                                                   ObjectMapper mapper, FcmTransport transport) {
+        return new FcmDeliveryProvider(jdbc, properties, mapper, transport);
     }
 
     private void registerBouncyCastle() {

@@ -38,8 +38,10 @@ import java.util.concurrent.TimeoutException;
  * including any status this code does not recognise - is temporary, because a permanent verdict makes
  * the service close the occurrence with no retry. Guessing wrong in that direction silently drops a
  * user's reminder, so the default is deliberately "try again".
+ * registered as a concrete-typed bean by {@link PushConfig} (not component-scanned) so the
+ * {@link CompositeDeliveryProvider} is the single {@link NotificationDeliveryProvider}
+ * candidate Spring injects in production.
  */
-@Component
 public class WebPushDeliveryProvider implements NotificationDeliveryProvider {
 
     private static final Logger log = LoggerFactory.getLogger(WebPushDeliveryProvider.class);
