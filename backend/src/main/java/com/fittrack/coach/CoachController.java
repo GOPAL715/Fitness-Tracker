@@ -69,12 +69,14 @@ public class CoachController {
     private final IdempotencyService idempotency;
     private final com.fittrack.billing.EntitlementService entitlements;
     private final CoachConversationService conversations;
+    private final CoachAdaptationService adaptations;
     private final ObjectMapper mapper;
 
     public CoachController(CoachContextService contextService, CoachPromptBuilder prompts,
             CoachInsightParser parser, AiProvider provider, AiUsageService usage,
             IdempotencyService idempotency, com.fittrack.billing.EntitlementService entitlements,
-            CoachConversationService conversations, ObjectMapper mapper) {
+            CoachConversationService conversations, CoachAdaptationService adaptations,
+            ObjectMapper mapper) {
         this.contextService = contextService;
         this.prompts = prompts;
         this.parser = parser;
@@ -83,6 +85,7 @@ public class CoachController {
         this.idempotency = idempotency;
         this.entitlements = entitlements;
         this.conversations = conversations;
+        this.adaptations = adaptations;
         this.mapper = mapper;
     }
 
@@ -149,6 +152,38 @@ public class CoachController {
             usage.failure(attempt, e, null);
             throw e;
         }
+    }
+
+    // ------------------------------------------------------------ adaptive targets (V36)
+
+    /**
+     * Current targets, the pending proposal and recent decisions.
+     *
+     * <p>No AI call and no quota: the review is deterministic and belongs to the user. It is still
+     * behind authentication because every value is owner-scoped.
+     */
+    @GetMapping("/adaptations")
+    public Map<String, Object> adaptationOverview(@AuthenticationPrincipal String principal) {
+        return adaptations.overview(owner(principal));
+    }
+
+    /** Reviews the last 28 days and returns the pending proposal, or an honest "nothing to change". */
+    @PostMapping("/adaptations/evaluate")
+    public Map<String, Object> evaluateAdaptations(@AuthenticationPrincipal String principal) {
+        return adaptations.evaluate(owner(principal));
+    }
+
+    /** Applies every change in the proposal, atomically, to the owner's profile targets. */
+    @PostMapping("/adaptations/{id}/apply")
+    public Map<String, Object> applyAdaptation(@PathVariable UUID id,
+                                               @AuthenticationPrincipal String principal) {
+        return adaptations.apply(owner(principal), id);
+    }
+
+    @PostMapping("/adaptations/{id}/dismiss")
+    public Map<String, Object> dismissAdaptation(@PathVariable UUID id,
+                                                 @AuthenticationPrincipal String principal) {
+        return adaptations.dismiss(owner(principal), id);
     }
 
     // ------------------------------------------------------------ conversations & memory (V28)

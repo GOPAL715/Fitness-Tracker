@@ -29,6 +29,11 @@ import java.util.UUID;
  * information; health-device identifiers; raw exercise sets; raw food-scan history; and all keys,
  * so no database identifier crosses the boundary.
  *
+ * <p>V36 adds two small projections: the user's current target numbers (goal, level, calories,
+ * protein, sessions, minutes, steps, sleep) and the last three target changes with their status.
+ * Neither carries free text, a reason or a raw record, and the adaptation history deliberately omits
+ * the English rule explanations so the model sees only what changed.
+ *
  * <h2>Size</h2>
  * Every query is bounded by the requested window and the payload is serialised once to JSON.
  * {@link #MAX_CONTEXT_BYTES} is a hard ceiling: an oversized payload is progressively reduced
@@ -44,13 +49,16 @@ public class CoachContextService {
     private final ObjectMapper mapper;
     private final AnalyticsTimezoneResolver timezones;
     private final WorkoutAnalytics workouts;
+    private final CoachAdaptationService adaptations;
 
     public CoachContextService(JdbcTemplate jdbc, ObjectMapper mapper,
-                               AnalyticsTimezoneResolver timezones, WorkoutAnalytics workouts) {
+                               AnalyticsTimezoneResolver timezones, WorkoutAnalytics workouts,
+                               CoachAdaptationService adaptations) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.timezones = timezones;
         this.workouts = workouts;
+        this.adaptations = adaptations;
     }
 
     /**
@@ -85,6 +93,8 @@ public class CoachContextService {
         context.put("workouts", workouts(p, from, today));
         context.put("habits", habits(p, from, today));
         context.put("goals", goals(p));
+        context.put("targets", adaptations.targetsFor(p));
+        context.put("adaptation_history", adaptations.recentForContext(p));
         context.put("body_trend", bodyTrend(p, from, today));
         context.put("personal_records", personalRecords(p));
 

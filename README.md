@@ -20,7 +20,7 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | **Reminders** | Recurring reminders with quiet hours, timezones and a per-occurrence delivery ledger |
 | **Habits** | Daily habit check-ins, streaks, weekly rates, configurable reminders |
 | **Goals** | Goal tracking with progress, trend and projected completion dates |
-| **Coach** | Chat-based AI coaching over persisted conversations and user-controlled memory notes; suggested workout plans are previewed and applied to templates only on explicit confirm, with a labelled local fallback when no provider is configured |
+| **Coach** | Chat-based AI coaching over persisted conversations and user-controlled memory notes; suggested workout plans are previewed and applied to templates only on explicit confirm, with a labelled local fallback when no provider is configured. A deterministic, provider-free review can propose small, explained changes to calorie, protein, session, weekly-minute and step targets; nothing is written until the user applies it, stale proposals are refused, and missing data is shown as a gap instead of a guess |
 | **History** | Month calendar with per-day dots and full day summaries, plus a filterable timeline |
 | **Friends** | Find training partners by exact email, friend requests, friends list, friends' workout activity with comments |
 | **Challenges** | Time-boxed goals (workouts/minutes/steps) with friend invites, participant comments and live leaderboards measured from tracked data |
@@ -154,6 +154,7 @@ tests/
 docs/
   architecture.md            layering, data flow, key decisions
   food-scanner.md            scanner flow, validation, cost control
+  adaptive-coach.md         closed-loop target review: rules, guards, API, gaps
   database.md                tables, indexes, migrations
   PRODUCTION.md              production posture: env, security, backup, rollback
   DEPLOYMENT_VERCEL_RENDER.md  step-by-step Vercel + Render deployment
@@ -234,14 +235,14 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V35:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V36:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
 billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
 user-owned custom foods, friendships and challenges, challenge and activity comments,
 coach conversations, memories and proposals, fasting periods, GPS activity tracks, the
-second exercise batch, per-food micronutrients, per-meal micronutrient totals, and the
-full validated USDA catalog expansion). The historical `supabase/migrations` directory is
+second exercise batch, per-food micronutrients, per-meal micronutrient totals, the
+full validated USDA catalog expansion, and user-confirmed adaptive target proposals). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -347,8 +348,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-682 frontend tests (Vitest + Testing Library, 57 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 956 backend tests cover the API
+687 frontend tests (Vitest + Testing Library, 58 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 962 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -372,6 +373,8 @@ admin, CSV import/export, calendar wire contract). Highlights:
 - personal-record derivation from completed sessions (estimated 1RM) and goal/PR notifications
 - Health Connect ingest dated by the stored timezone; auth rate-limit sub-budgets per intent;
   blank-AI-key reporting as `not_configured` on both providers
+- adaptive target review: rule maths and bounds, honest gaps, atomic apply, stale-proposal
+  conflict, cooldown, one-pending-per-user and cross-user 404
 
 ```bash
 npm run test

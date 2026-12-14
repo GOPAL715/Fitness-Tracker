@@ -4,10 +4,11 @@ import { EmptyState } from "../components/ui";
 import {
   coachErrorMessage, confirmProposal, createConversation, createMemory, deleteConversation, deleteMemory,
   dismissProposal, getConversation, listConversations, listMemories, newIdempotencyKey, sendConversationMessage,
+  applyAdaptation, dismissAdaptation, evaluateAdaptations, getAdaptations,
   ALLOWED_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, MAX_QUESTION_LENGTH,
   COACH_MEMORY_KINDS,
-  type CoachConversation, type CoachInsight, type CoachMemory, type CoachMemoryKind,
-  type CoachStoredMessage, type WindowDays,
+  type CoachAdaptationChange, type CoachAdaptationOverview, type CoachAdaptationTarget, type CoachConversation,
+  type CoachInsight, type CoachMemory, type CoachMemoryKind, type CoachStoredMessage, type WindowDays,
 } from "../lib/api/coachApi";
 import { buildLocalFallback, type LocalFallbackInput } from "../lib/coachFallback";
 import { useLocale } from "../lib/i18n";
@@ -29,7 +30,7 @@ type Props = {
  * the same content resumes the exchange instead of double-billing.
  */
 export default function CoachView({ fallbackInput }: Props) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [question, setQuestion] = useState("");
   const [windowDays, setWindowDays] = useState<WindowDays>(DEFAULT_WINDOW_DAYS);
   const [conversations, setConversations] = useState<CoachConversation[]>([]);
@@ -44,6 +45,11 @@ export default function CoachView({ fallbackInput }: Props) {
   const [memoryError, setMemoryError] = useState<string | null>(null);
   const [showFallback, setShowFallback] = useState(false);
   const [proposalBusyId, setProposalBusyId] = useState<string | null>(null);
+  const [adaptations, setAdaptations] = useState<CoachAdaptationOverview | null>(null);
+  const [adaptationBusy, setAdaptationBusy] = useState<"review" | "apply" | "dismiss" | null>(null);
+  const [adaptationError, setAdaptationError] = useState<string | null>(null);
+  const [adaptationNotice, setAdaptationNotice] = useState<string | null>(null);
+  const [adaptationGaps, setAdaptationGaps] = useState<string[] | null>(null);
   const pendingKeyRef = useRef<{ content: string; key: string } | null>(null);
 
   const refreshConversations = useCallback(async () => {
@@ -66,6 +72,20 @@ export default function CoachView({ fallbackInput }: Props) {
 
   useEffect(() => { void refreshConversations(); }, [refreshConversations]);
   useEffect(() => { void refreshMemories(); }, [refreshMemories]);
+
+  const loadAdaptations = useCallback(async (surfaceError: boolean) => {
+    try {
+      setAdaptations(await getAdaptations());
+      if (surfaceError) setAdaptationError(null);
+    } catch {
+      // The panel is secondary to the conversation. A failed first load stays quiet and retryable;
+      // a failure after an explicit action is written into the panel's own error line (role=status,
+      // never role=alert) so the main chat error region keeps one unambiguous message.
+      if (surfaceError) setAdaptationError(t("coach.adaptiveLoadError"));
+    }
+  }, [t]);
+
+  useEffect(() => { void loadAdaptations(false); }, [loadAdaptations]);
 
   function pendingKeyFor(content: string): string {
     if (pendingKeyRef.current && pendingKeyRef.current.content === content) return pendingKeyRef.current.key;
@@ -208,8 +228,128 @@ export default function CoachView({ fallbackInput }: Props) {
     }
   }
 
+  // ------------------------------------------------------------ adaptive targets (V36)
+
+  async function reviewAdaptations() {
+    setAdaptationBusy("review");
+    setAdaptationError(null);
+    setAdaptationNotice(null);
+    try {
+      const result = await evaluateAdaptations();
+      setAdaptations((prev) => ({
+        window_days: result.window_days,
+        targets: result.targets,
+        pending: result.pending,
+        recent: prev?.recent ?? [],
+      }));
+      setAdaptationGaps(result.gaps);
+      if (result.status === "none") setAdaptationNotice(t("coach.adaptiveNone"));
+    } catch (e) {
+      setAdaptationError(coachErrorMessage(e, t));
+    } finally {
+      setAdaptationBusy(null);
+    }
+  }
+
+  function adaptationConflict(error: unknown): boolean {
+    return (error as { status?: number })?.status === 409;
+  }
+
+  async function applyPendingAdaptation() {
+    const proposal = adaptations?.pending;
+    if (!proposal) return;
+    setAdaptationBusy("apply");
+    setAdaptationError(null);
+    setAdaptationNotice(null);
+    try {
+      await applyAdaptation(proposal.id);
+      setAdaptationNotice(t("coach.adaptiveApplied"));
+      await loadAdaptations(true);
+    } catch (e) {
+      if (adaptationConflict(e)) {
+        setAdaptationNotice(t("coach.adaptiveStale"));
+        await loadAdaptations(true);
+      } else {
+        setAdaptationError(coachErrorMessage(e, t));
+      }
+    } finally {
+      setAdaptationBusy(null);
+    }
+  }
+
+  async function dismissPendingAdaptation() {
+    const proposal = adaptations?.pending;
+    if (!proposal) return;
+    setAdaptationBusy("dismiss");
+    setAdaptationError(null);
+    setAdaptationNotice(null);
+    try {
+      await dismissAdaptation(proposal.id);
+      setAdaptationNotice(t("coach.adaptiveDismissed"));
+      await loadAdaptations(true);
+    } catch (e) {
+      if (adaptationConflict(e)) {
+        setAdaptationNotice(t("coach.adaptiveStale"));
+        await loadAdaptations(true);
+      } else {
+        setAdaptationError(coachErrorMessage(e, t));
+      }
+    } finally {
+      setAdaptationBusy(null);
+    }
+  }
+
   const kindLabel = (kind: CoachMemoryKind) =>
     t(({ injury: "coach.kindInjury", equipment: "coach.kindEquipment", schedule: "coach.kindSchedule", goal: "coach.kindGoal", preference: "coach.kindPreference", fact: "coach.kindFact" })[kind] as TranslationKey);
+
+  // Adaptive-target helpers. The server sends a stable rule/gap code plus the numbers, never a
+  // sentence to render, so every explanation below comes from the locale dictionary.
+  const targetLabels: Record<CoachAdaptationTarget, TranslationKey> = {
+    calorie_target: "profile.ruleCalories",
+    protein_target_g: "profile.ruleProtein",
+    activity_target: "profile.ruleWorkouts",
+    weekly_minutes: "profile.ruleMinutes",
+    step_target: "profile.ruleSteps",
+  };
+  const ruleKeys: Record<string, TranslationKey> = {
+    calorie_reduce: "coach.adaptiveRule.calorie_reduce",
+    calorie_increase: "coach.adaptiveRule.calorie_increase",
+    protein_bodyweight: "coach.adaptiveRule.protein_bodyweight",
+    activity_reduce: "coach.adaptiveRule.activity_reduce",
+    activity_increase: "coach.adaptiveRule.activity_increase",
+    weekly_minutes_align: "coach.adaptiveRule.weekly_minutes_align",
+    steps_increase: "coach.adaptiveRule.steps_increase",
+  };
+  const gapKeys: Record<string, TranslationKey> = {
+    weight_needs_three_readings: "coach.adaptiveGap.weight_needs_three_readings",
+    weight_needs_two_weeks: "coach.adaptiveGap.weight_needs_two_weeks",
+    protein_needs_bodyweight: "coach.adaptiveGap.protein_needs_bodyweight",
+    training_needs_two_sessions: "coach.adaptiveGap.training_needs_two_sessions",
+    training_minutes_missing: "coach.adaptiveGap.training_minutes_missing",
+    steps_need_ten_days: "coach.adaptiveGap.steps_need_ten_days",
+    profile_incomplete: "coach.adaptiveGap.profile_incomplete",
+  };
+  const changeText = (change: CoachAdaptationChange) => {
+    const key = ruleKeys[change.rule];
+    return key
+      ? t(key, change.vars)
+      : t("coach.adaptiveRuleUnknown", { target: t(targetLabels[change.target]) });
+  };
+  const gapText = (code: string) => {
+    const key = gapKeys[code];
+    return key ? t(key) : t("coach.adaptiveGapUnknown");
+  };
+  const formatDay = (iso: string | null) => {
+    if (!iso) return "";
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  };
+  const statusLabel = (status: string) =>
+    status === "applied" ? t("coach.adaptiveStatusApplied")
+      : status === "dismissed" ? t("coach.adaptiveStatusDismissed")
+        : t("coach.adaptiveStatusPending");
+  const pendingAdaptation = adaptations?.pending ?? null;
+  const adaptationBasis = pendingAdaptation?.basis;
 
   const fallbackInsight = showFallback ? buildLocalFallback(fallbackInput, windowDays) : null;
 
@@ -218,6 +358,122 @@ export default function CoachView({ fallbackInput }: Props) {
       <div>
         <h2 className="section-title">{t("coach.title")}</h2>
         <p className="section-sub">{t("coach.subtitle")}</p>
+      </div>
+
+      <div className="card form-group">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span className="stat-label">{t("coach.adaptiveTitle")}</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void reviewAdaptations()}
+            disabled={adaptationBusy !== null}
+          >
+            {adaptationBusy === "review" ? <Loader2 size={14} className="spinner" /> : <RefreshCw size={14} />}
+            {adaptationBusy === "review" ? t("coach.adaptiveReviewing") : t("coach.adaptiveReview")}
+          </button>
+        </div>
+        <p className="stat-meta" style={{ margin: "4px 0 10px" }}>{t("coach.adaptiveIntro")}</p>
+
+        {adaptations && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 10 }}>
+            {(Object.keys(targetLabels) as CoachAdaptationTarget[]).map((target) => {
+              const value = adaptations.targets[target];
+              if (value === undefined) return null;
+              return (
+                <div key={target} style={{ minWidth: 110 }}>
+                  <div className="stat-meta" style={{ margin: 0 }}>{t(targetLabels[target])}</div>
+                  <div style={{ fontWeight: 600 }}>{value.toLocaleString(locale)}</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {adaptationError && <p className="form-error" role="status">{adaptationError}</p>}
+        {adaptationNotice && (
+          <p className="stat-meta" role="status" style={{ margin: "0 0 8px", color: "var(--success)" }}>
+            {adaptationNotice}
+          </p>
+        )}
+
+        {pendingAdaptation ? (
+          <div className="flex-col" style={{ gap: 6 }}>
+            <span className="stat-label">{t("coach.adaptivePending")}</span>
+            {adaptationBasis && (
+              <p className="stat-meta" style={{ margin: 0 }}>
+                {t("coach.adaptiveBasis", {
+                  window: adaptations?.window_days ?? pendingAdaptation.window_days,
+                  readings: adaptationBasis.weight.readings,
+                  sessions: adaptationBasis.training.sessions,
+                  stepDays: adaptationBasis.steps.days,
+                })}
+              </p>
+            )}
+            <ul className="reco-text" style={{ margin: 0 }}>
+              {pendingAdaptation.changes.map((change) => (
+                <li key={change.target}>
+                  <strong>{t(targetLabels[change.target])}</strong>:{" "}
+                  {change.from.toLocaleString(locale)} → {change.to.toLocaleString(locale)} — {changeText(change)}
+                </li>
+              ))}
+            </ul>
+            {pendingAdaptation.gaps.length > 0 && (
+              <div>
+                <span className="stat-label">{t("coach.adaptiveGaps")}</span>
+                <ul className="reco-text" style={{ margin: 0 }}>
+                  {pendingAdaptation.gaps.map((gap) => <li key={gap}>{gapText(gap)}</li>)}
+                </ul>
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={adaptationBusy !== null}
+                onClick={() => void applyPendingAdaptation()}
+              >
+                {adaptationBusy === "apply" ? t("coach.adaptiveApplying") : t("coach.adaptiveApply")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={adaptationBusy !== null}
+                onClick={() => void dismissPendingAdaptation()}
+              >
+                {t("coach.adaptiveDismiss")}
+              </button>
+            </div>
+          </div>
+        ) : adaptationGaps && adaptationGaps.length > 0 ? (
+          <div>
+            <span className="stat-label">{t("coach.adaptiveGaps")}</span>
+            <ul className="reco-text" style={{ margin: 0 }}>
+              {adaptationGaps.map((gap) => <li key={gap}>{gapText(gap)}</li>)}
+            </ul>
+          </div>
+        ) : null}
+
+        {adaptations && adaptations.recent.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <span className="stat-label">{t("coach.adaptiveHistory")}</span>
+            <ul className="reco-text" style={{ margin: 0 }}>
+              {adaptations.recent.map((item) => {
+                const day = formatDay(item.decided_at ?? item.created_at);
+                const summary = item.changes
+                  .map((change) => `${t(targetLabels[change.target])} ${change.from.toLocaleString(locale)} → ${change.to.toLocaleString(locale)}`)
+                  .join(", ");
+                return (
+                  <li key={item.id}>
+                    {statusLabel(item.status)}
+                    {day ? ` · ${day}` : ""}
+                    {summary ? ` · ${summary}` : ""}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </div>
 
       <div className="card form-group">

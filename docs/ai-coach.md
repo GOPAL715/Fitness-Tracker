@@ -214,6 +214,15 @@ both from their provider's current published rates. With both at `0` the arithme
 `estimated_cost` stays `null`, while token counts are still recorded, so usage stays observable
 even when cost is not.
 
+## Adaptive targets
+
+The Coach also exposes a deterministic, provider-free review of the targets stored on
+the profile. It is deliberately not model output: fixed rules over the user's own
+28-day records produce small, explained changes, and nothing is written until the user
+applies the proposal. Missing data becomes a named gap instead of a guessed adjustment;
+a stale proposal is refused with `409`; one pending proposal per user is a database
+guarantee. See [adaptive-coach.md](adaptive-coach.md).
+
 ## Deferred and legacy
 
 The following were identified during the Phase 22 audit and are deliberately **not** changed here.

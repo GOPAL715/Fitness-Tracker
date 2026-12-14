@@ -292,6 +292,218 @@ export const updateMemory = (id: string, kind: CoachMemoryKind, content: string)
 export const deleteMemory = (id: string) =>
   apiClient(`/coach/memories/${id}`, { method: "DELETE" });
 
+// ------------------------------------------------------------------ adaptive targets (V36)
+
+/** The closed set of profile targets a proposal may change; mirrors the server allowlist. */
+export type CoachAdaptationTarget =
+  | "calorie_target"
+  | "protein_target_g"
+  | "activity_target"
+  | "weekly_minutes"
+  | "step_target";
+
+export const COACH_ADAPTATION_TARGETS: CoachAdaptationTarget[] = [
+  "calorie_target", "protein_target_g", "activity_target", "weekly_minutes", "step_target",
+];
+
+export type CoachTargets = {
+  goal?: string;
+  fitness_level?: string;
+  calorie_target?: number;
+  protein_target_g?: number;
+  activity_target?: number;
+  weekly_minutes?: number;
+  step_target?: number;
+  sleep_target_hours?: number;
+};
+
+export type CoachAdaptationChange = {
+  target: CoachAdaptationTarget;
+  from: number;
+  to: number;
+  /** Stable rule code; the UI translates it instead of rendering the English reason. */
+  rule: string;
+  vars: Record<string, number | string>;
+  reason: string;
+};
+
+export type CoachAdaptationBasis = {
+  window_days: number;
+  weight: {
+    readings: number;
+    span_days?: number;
+    latest_lb?: number;
+    weekly_rate_lb?: number;
+  };
+  training: { sessions: number; weekly_sessions: number; minutes: number };
+  nutrition: { meal_days: number; avg_calories: number; protein_days: number; avg_protein_g: number };
+  steps: { days: number; avg_steps: number };
+};
+
+export type CoachAdaptation = {
+  id: string;
+  status: "pending" | "applied" | "dismissed";
+  window_days: number;
+  changes: CoachAdaptationChange[];
+  basis: CoachAdaptationBasis;
+  gaps: string[];
+  applied_values: Array<{ target: CoachAdaptationTarget; from: number; to: number }> | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
+export type CoachAdaptationOverview = {
+  window_days: number;
+  targets: CoachTargets;
+  pending: CoachAdaptation | null;
+  recent: CoachAdaptation[];
+};
+
+export type CoachAdaptationEvaluation = CoachAdaptationOverview & {
+  status: "pending" | "none";
+  basis: CoachAdaptationBasis;
+  gaps: string[];
+};
+
+function num(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function optionalNum(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function normaliseTargets(raw: unknown): CoachTargets {
+  if (!raw || typeof raw !== "object") return {};
+  const source = raw as Record<string, unknown>;
+  const out: CoachTargets = {};
+  if (typeof source.goal === "string") out.goal = source.goal;
+  if (typeof source.fitness_level === "string") out.fitness_level = source.fitness_level;
+  const calorie = optionalNum(source.calorie_target);
+  if (calorie !== undefined) out.calorie_target = calorie;
+  const protein = optionalNum(source.protein_target_g);
+  if (protein !== undefined) out.protein_target_g = protein;
+  const activity = optionalNum(source.activity_target);
+  if (activity !== undefined) out.activity_target = activity;
+  const minutes = optionalNum(source.weekly_minutes);
+  if (minutes !== undefined) out.weekly_minutes = minutes;
+  const steps = optionalNum(source.step_target);
+  if (steps !== undefined) out.step_target = steps;
+  const sleep = optionalNum(source.sleep_target_hours);
+  if (sleep !== undefined) out.sleep_target_hours = sleep;
+  return out;
+}
+
+function normaliseBasis(raw: unknown): CoachAdaptationBasis {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const weight = (source.weight && typeof source.weight === "object" ? source.weight : {}) as Record<string, unknown>;
+  const training = (source.training && typeof source.training === "object" ? source.training : {}) as Record<string, unknown>;
+  const nutrition = (source.nutrition && typeof source.nutrition === "object" ? source.nutrition : {}) as Record<string, unknown>;
+  const steps = (source.steps && typeof source.steps === "object" ? source.steps : {}) as Record<string, unknown>;
+  return {
+    window_days: num(source.window_days, 28),
+    weight: {
+      readings: num(weight.readings),
+      span_days: optionalNum(weight.span_days),
+      latest_lb: optionalNum(weight.latest_lb),
+      weekly_rate_lb: optionalNum(weight.weekly_rate_lb),
+    },
+    training: {
+      sessions: num(training.sessions),
+      weekly_sessions: num(training.weekly_sessions),
+      minutes: num(training.minutes),
+    },
+    nutrition: {
+      meal_days: num(nutrition.meal_days),
+      avg_calories: num(nutrition.avg_calories),
+      protein_days: num(nutrition.protein_days),
+      avg_protein_g: num(nutrition.avg_protein_g),
+    },
+    steps: { days: num(steps.days), avg_steps: num(steps.avg_steps) },
+  };
+}
+
+function normaliseAdaptation(raw: Partial<CoachAdaptation> | null | undefined): CoachAdaptation | null {
+  if (!raw || typeof raw !== "object") return null;
+  const changes: CoachAdaptationChange[] = [];
+  for (const item of Array.isArray(raw.changes) ? raw.changes : []) {
+    if (!item || typeof item !== "object") continue;
+    const change = item as Partial<CoachAdaptationChange>;
+    if (!COACH_ADAPTATION_TARGETS.includes(change.target as CoachAdaptationTarget)) continue;
+    if (typeof change.from !== "number" || typeof change.to !== "number") continue;
+    const vars: Record<string, number | string> = {};
+    for (const [key, value] of Object.entries(change.vars && typeof change.vars === "object" ? change.vars : {})) {
+      if (typeof value === "number" || typeof value === "string") vars[key] = value;
+    }
+    changes.push({
+      target: change.target as CoachAdaptationTarget,
+      from: change.from,
+      to: change.to,
+      rule: typeof change.rule === "string" ? change.rule : "",
+      vars,
+      reason: typeof change.reason === "string" ? change.reason : "",
+    });
+  }
+  return {
+    id: typeof raw.id === "string" ? raw.id : "",
+    status: raw.status === "applied" || raw.status === "dismissed" ? raw.status : "pending",
+    window_days: num(raw.window_days, 28),
+    changes,
+    basis: normaliseBasis(raw.basis),
+    gaps: Array.isArray(raw.gaps) ? raw.gaps.filter((g): g is string => typeof g === "string") : [],
+    applied_values: Array.isArray(raw.applied_values)
+      ? raw.applied_values.filter((v): v is { target: CoachAdaptationTarget; from: number; to: number } =>
+          !!v && typeof v === "object" && typeof (v as { from?: unknown }).from === "number")
+      : null,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : "",
+    decided_at: typeof raw.decided_at === "string" ? raw.decided_at : null,
+  };
+}
+
+function normaliseOverview(raw: Partial<CoachAdaptationOverview> | null | undefined): CoachAdaptationOverview {
+  const recent = Array.isArray(raw?.recent)
+    ? raw.recent.map((item) => normaliseAdaptation(item)).filter((item): item is CoachAdaptation => item !== null)
+    : [];
+  return {
+    window_days: num(raw?.window_days, 28),
+    targets: normaliseTargets(raw?.targets),
+    pending: normaliseAdaptation(raw?.pending ?? null),
+    recent,
+  };
+}
+
+export async function getAdaptations(): Promise<CoachAdaptationOverview> {
+  return normaliseOverview(await apiClient<Partial<CoachAdaptationOverview>>("/coach/adaptations"));
+}
+
+export async function evaluateAdaptations(): Promise<CoachAdaptationEvaluation> {
+  const raw = await apiClient<Partial<CoachAdaptationEvaluation>>("/coach/adaptations/evaluate", {
+    method: "POST",
+    ...json({}),
+  });
+  const overview = normaliseOverview(raw);
+  return {
+    ...overview,
+    status: raw.status === "pending" ? "pending" : "none",
+    basis: normaliseBasis(raw.basis),
+    gaps: Array.isArray(raw.gaps) ? raw.gaps.filter((g): g is string => typeof g === "string") : [],
+  };
+}
+
+export async function applyAdaptation(id: string): Promise<{ proposal: CoachAdaptation | null; targets: CoachTargets }> {
+  const raw = await apiClient<{ proposal?: Partial<CoachAdaptation>; targets?: unknown }>(
+    `/coach/adaptations/${id}/apply`,
+    { method: "POST", ...json({}) },
+  );
+  return { proposal: normaliseAdaptation(raw.proposal ?? null), targets: normaliseTargets(raw.targets) };
+}
+
+export async function dismissAdaptation(id: string): Promise<CoachAdaptation | null> {
+  return normaliseAdaptation(
+    await apiClient<Partial<CoachAdaptation>>(`/coach/adaptations/${id}/dismiss`, { method: "POST", ...json({}) }),
+  );
+}
+
 export function coachErrorMessage(error: unknown, tr?: TranslateFn): string {
   const somethingWrong = tr ? tr("coachApi.somethingWrong") : "Something went wrong. Please try again.";
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : somethingWrong;

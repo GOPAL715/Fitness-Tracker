@@ -122,9 +122,12 @@ class CoachHealthPrivacyAcceptanceTest extends com.fittrack.acceptance.support.A
 
         String context = ai().lastCoachContext();
         // Exactly two source rows exist for the day; the Coach must see one value, not their sum.
+        // Match the activity key exactly: the V36 targets block legitimately carries
+        // "step_target":10000, which is a target, not a double-counted activity total.
         assertThat(context)
                 .as("Coach must not add a manual and a provider row together")
-                .doesNotContain("10000");
+                .doesNotContain("\"steps\":10000")
+                .contains("\"steps\":6000");
     }
 
     /** The health provider fake, which controls what records a sync imports. */

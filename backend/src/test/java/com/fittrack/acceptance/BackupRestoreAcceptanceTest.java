@@ -70,10 +70,11 @@ class BackupRestoreAcceptanceTest extends AbstractAcceptanceTest {
         // V30 adds fasting_periods. V31 adds activity_tracks. V32 adds 16 exercises.
         // V33 adds food micronutrients. V34 adds meal and meal-item micronutrient totals.
         // V35 expands the USDA catalog to the full validated pool and backfills micros.
+        // V36 adds closed-loop, user-confirmed target adaptations (one pending row per user).
         assertThat(applied).extracting(row -> String.valueOf(row.get("version")))
         .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
                 "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32",
-                "33", "34", "35");
+                "33", "34", "35", "36");
     }
 
     /**
