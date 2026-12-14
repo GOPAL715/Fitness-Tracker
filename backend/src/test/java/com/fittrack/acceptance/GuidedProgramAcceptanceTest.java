@@ -106,6 +106,28 @@ class GuidedProgramAcceptanceTest extends AbstractAcceptanceTest {
     }
 
     @Test
+    @DisplayName("free plan holds one active program at a time; dropping frees the slot; Pro is unlimited")
+    void freePlanActiveProgramGate() throws Exception {
+        Session user = register("program-gate-");
+        String foundations = programBySlug(user, "foundations-strength").path("id").asText();
+        String endurance = programBySlug(user, "endurance-builder").path("id").asText();
+
+        assertStatus(postAs(user, "/api/v1/programs/" + foundations + "/enroll"), 200);
+        // Second concurrent enrollment exceeds the free limit (1 active).
+        assertStatus(postAs(user, "/api/v1/programs/" + endurance + "/enroll"), 409);
+
+        // Dropping the active enrollment frees the slot.
+        assertStatus(postAs(user, "/api/v1/programs/" + foundations + "/drop"), 200);
+        assertStatus(postAs(user, "/api/v1/programs/" + endurance + "/enroll"), 200);
+
+        // Pro accounts are not gated.
+        Session pro = register("program-pro-");
+        jdbc.update("update app_users set plan='pro' where id=CAST(? AS uuid)", pro.id());
+        assertStatus(postAs(pro, "/api/v1/programs/" + foundations + "/enroll"), 200);
+        assertStatus(postAs(pro, "/api/v1/programs/" + endurance + "/enroll"), 200);
+    }
+
+    @Test
     @DisplayName("complete closes the enrollment; unknown programs and repeat decisions are 404")
     void completeLifecycle() throws Exception {
         Session user = register("program-done-");

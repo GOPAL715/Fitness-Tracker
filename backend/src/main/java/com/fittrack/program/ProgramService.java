@@ -35,10 +35,13 @@ public class ProgramService {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
+    private final com.fittrack.billing.EntitlementService entitlements;
 
-    public ProgramService(JdbcTemplate jdbc, ObjectMapper mapper) {
+    public ProgramService(JdbcTemplate jdbc, ObjectMapper mapper,
+                          com.fittrack.billing.EntitlementService entitlements) {
         this.jdbc = jdbc;
         this.mapper = mapper;
+        this.entitlements = entitlements;
     }
 
     // ------------------------------------------------------------------ catalog
@@ -136,6 +139,7 @@ public class ProgramService {
         if (active != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You are already enrolled in this program");
         }
+        entitlements.assertProgramEnrollmentAllowed(user);
         List<Map<String, Object>> days = jdbc.queryForList(
                 "select * from guided_program_days where program_id=CAST(? AS uuid)"
                         + " order by week_number asc, day_index asc", programId);

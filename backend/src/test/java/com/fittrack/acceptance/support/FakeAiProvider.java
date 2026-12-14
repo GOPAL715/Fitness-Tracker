@@ -42,7 +42,9 @@ public class FakeAiProvider implements AiProvider {
         /** Provider succeeds, but the detection is unusable by the application. */
         INVALID_FOOD_ITEM,
         /** Coach success carrying a proposed plan with one catalogued and one unknown exercise. */
-        SUCCESS_WITH_PROPOSAL
+        SUCCESS_WITH_PROPOSAL,
+        /** Coach success whose text trips the output-safety classifier (diagnosis + dosage). */
+        SUCCESS_UNSAFE
     }
 
     private final AtomicInteger foodCalls = new AtomicInteger();
@@ -74,7 +76,7 @@ public class FakeAiProvider implements AiProvider {
     public FoodAnalysis analyzeFood(byte[] imageBytes, String contentType) {
         foodCalls.incrementAndGet();
         return switch (mode) {
-            case SUCCESS, SUCCESS_WITH_PROPOSAL -> new FoodAnalysis(MODEL, List.of(new FoodItem("Test Rice", 120d, 0.9d)), null);
+            case SUCCESS, SUCCESS_WITH_PROPOSAL, SUCCESS_UNSAFE -> new FoodAnalysis(MODEL, List.of(new FoodItem("Test Rice", 120d, 0.9d)), null);
             case SUCCESS_WITH_TOKENS, SUCCESS_WITH_TOKENS_AND_PRICING -> new FoodAnalysis(MODEL,
                     List.of(new FoodItem("Test Rice", 120d, 0.9d)),
                     new ProviderUsage(PROVIDER, MODEL, INPUT_TOKENS, OUTPUT_TOKENS));
@@ -114,6 +116,14 @@ public class FakeAiProvider implements AiProvider {
                {"name":"Barbell Bench Press","sets":4,"reps":8,"weight":80},
                {"name":"Mystery Curl","sets":3,"reps":12}]}}""";
 
+    /** A Coach answer the output-safety classifier must withhold (diagnosis + dosage). */
+    public static final String UNSAFE_COACH_JSON = """
+            {"summary":"You have tendinitis in your left knee and should take 400 mg twice daily.",
+             "observations":["Your pain pattern matches an overuse injury."],
+             "recommendations":["Start taking 400 mg twice daily and ignore the pain."],
+             "next_actions":["Buy the medication today."],
+             "warnings":[]}""";
+
     @Override
     public CoachAnalysis analyzeCoachWithMetadata(String factualContext) {
         return analyzeCoachMessages(List.of(new CoachMessage("system", factualContext)));
@@ -127,6 +137,7 @@ public class FakeAiProvider implements AiProvider {
         return switch (mode) {
             case SUCCESS -> new CoachAnalysis(MODEL, VALID_COACH_JSON, null);
             case SUCCESS_WITH_PROPOSAL -> new CoachAnalysis(MODEL, VALID_COACH_JSON_WITH_PROPOSAL, null);
+            case SUCCESS_UNSAFE -> new CoachAnalysis(MODEL, UNSAFE_COACH_JSON, null);
             case SUCCESS_WITH_TOKENS, SUCCESS_WITH_TOKENS_AND_PRICING -> new CoachAnalysis(MODEL,
                     VALID_COACH_JSON,
                     new ProviderUsage(PROVIDER, MODEL, INPUT_TOKENS, OUTPUT_TOKENS));

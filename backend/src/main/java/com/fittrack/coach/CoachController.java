@@ -16,6 +16,7 @@ import com.fittrack.coach.CoachDtos.SendMessageRequest;
 import jakarta.validation.Valid;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,12 +28,21 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * Phase 9 AI Coach.
@@ -72,6 +82,10 @@ public class CoachController {
     private final CoachAdaptationService adaptations;
     private final ObjectMapper mapper;
 
+    /** Streaming runs on virtual threads: each request mostly waits on the provider. */
+    private final ExecutorService streamExecutor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ScheduledExecutorService streamScheduler = Executors.newSingleThreadScheduledExecutor();
+
     public CoachController(CoachContextService contextService, CoachPromptBuilder prompts,
             CoachInsightParser parser, AiProvider provider, AiUsageService usage,
             IdempotencyService idempotency, com.fittrack.billing.EntitlementService entitlements,
@@ -93,9 +107,29 @@ public class CoachController {
     public CoachInsightResponse insights(@Valid @RequestBody(required = false) CoachInsightRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
             @AuthenticationPrincipal String principal) {
-
         UUID user = owner(principal);
         CoachInsightRequest body = request == null ? new CoachInsightRequest(null, null) : request;
+        return runInsights(principal, user, body, key);
+    }
+
+    /**
+     * Streaming twin of {@link #insights}: same validation, quota, idempotency and safety
+     * enforcement, delivered as server-sent events ({@code started} → {@code working}
+     * heartbeats → {@code result} with the identical payload, or {@code error}). The
+     * provider itself is not token-streamed — its contract returns a validated whole —
+     * so what streams is the request lifecycle: the client can show honest progress
+     * instead of a spinner that looks dead.
+     */
+    @PostMapping(value = "/insights/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter insightsStream(@Valid @RequestBody(required = false) CoachInsightRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            @AuthenticationPrincipal String principal) {
+        UUID user = owner(principal);
+        CoachInsightRequest body = request == null ? new CoachInsightRequest(null, null) : request;
+        return streaming(() -> runInsights(principal, user, body, key));
+    }
+
+    private CoachInsightResponse runInsights(String principal, UUID user, CoachInsightRequest body, String key) {
 
         // A blank-but-present question is a client error, not an empty question. Silently treating
         // it as "no question" would hide a frontend bug.
@@ -140,7 +174,7 @@ public class CoachController {
 
         try {
             AiProvider.CoachAnalysis result = provider.analyzeCoachMessages(messages);
-            CoachInsightPayload payload = parser.parse(result.text());
+            CoachInsightPayload payload = CoachOutputSafety.enforce(parser.parse(result.text()));
             usage.success(attempt, result.usage(), result.model());
             return CoachInsightResponse.from(payload, result.model(), requestId());
         } catch (CoachInsightParser.InvalidCoachResponseException e) {
@@ -223,7 +257,28 @@ public class CoachController {
                                            @Valid @RequestBody SendMessageRequest body,
                                            @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                            @AuthenticationPrincipal String principal) {
+        return runChatTurn(owner(principal), principal, id, body, key);
+    }
+
+    /**
+     * Streaming twin of {@link #sendMessage}: identical persist-first, idempotent,
+     * safety-checked turn, delivered as SSE ({@code started} → {@code working} →
+     * {@code result} with the identical payload, or {@code error}). Because the user
+     * turn is persisted before the provider call, a client that loses the stream and
+     * retries with the same idempotency key resumes via the classic endpoint's replay
+     * path instead of double-sending.
+     */
+    @PostMapping(value = "/conversations/{id}/messages/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter sendMessageStream(@PathVariable UUID id,
+                                        @Valid @RequestBody SendMessageRequest body,
+                                        @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                        @AuthenticationPrincipal String principal) {
         UUID user = owner(principal);
+        return streaming(() -> runChatTurn(user, principal, id, body, key));
+    }
+
+    private Map<String, Object> runChatTurn(UUID user, String principal, UUID id,
+                                            SendMessageRequest body, String key) {
         int window = body.window();
         if (!CoachDtos.ALLOWED_WINDOW_DAYS.contains(window)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "window_days must be 7, 30 or 90");
@@ -257,7 +312,7 @@ public class CoachController {
 
         try {
             AiProvider.CoachAnalysis result = provider.analyzeCoachMessages(messages);
-            CoachInsightPayload payload = parser.parse(result.text());
+            CoachInsightPayload payload = CoachOutputSafety.enforce(parser.parse(result.text()));
             usage.success(attempt, result.usage(), result.model());
             Map<String, Object> insight = new LinkedHashMap<>();
             insight.put("summary", payload.summary());
@@ -297,6 +352,67 @@ public class CoachController {
             usage.failure(attempt, e, null);
             throw e;
         }
+    }
+
+    /**
+     * Runs {@code work} on a virtual thread and streams its outcome as SSE:
+     * {@code started}, periodic {@code working} heartbeats, then exactly one of
+     * {@code result} (the same JSON the classic endpoint returns) or {@code error}
+     * ({@code {status, message}} mirroring the classic error contract). The emitter
+     * completes normally after an error event so clients can read the failure body
+     * instead of a dropped connection.
+     */
+    private SseEmitter streaming(Supplier<Object> work) {
+        SseEmitter emitter = new SseEmitter(180_000L);
+        AtomicBoolean done = new AtomicBoolean(false);
+        ScheduledFuture<?> heartbeat = streamScheduler.scheduleAtFixedRate(() -> {
+            if (done.get()) return;
+            try {
+                emitter.send(SseEmitter.event().name("working").data(Map.of("status", "working")));
+            } catch (Exception e) {
+                done.set(true);
+            }
+        }, 10, 10, TimeUnit.SECONDS);
+        emitter.onCompletion(() -> done.set(true));
+        emitter.onTimeout(() -> done.set(true));
+        streamExecutor.execute(() -> {
+            try {
+                emitter.send(SseEmitter.event().name("started").data(Map.of("status", "started")));
+            } catch (Exception ignored) {
+                done.set(true);
+            }
+            try {
+                Object result = work.get();
+                done.set(true);
+                heartbeat.cancel(false);
+                emitter.send(SseEmitter.event().name("result").data(mapper.writeValueAsString(result)));
+                emitter.complete();
+            } catch (Exception e) {
+                done.set(true);
+                heartbeat.cancel(false);
+                Throwable cause = e;
+                while (cause instanceof CompletionException && cause.getCause() != null) {
+                    cause = cause.getCause();
+                }
+                int status = 502;
+                String message = "AI provider unavailable";
+                if (cause instanceof ResponseStatusException rse) {
+                    status = rse.getStatusCode().value();
+                    message = rse.getReason() != null ? rse.getReason() : "Request failed";
+                } else if (cause instanceof AiUsageService.QuotaExceededException) {
+                    status = 429;
+                    message = "AI request limit exceeded";
+                }
+                try {
+                    emitter.send(SseEmitter.event().name("error")
+                            .data(mapper.writeValueAsString(Map.of("status", status, "message", message))));
+                } catch (Exception ignored) {
+                    // Client already gone; completing below is harmless.
+                }
+                emitter.complete();
+            }
+        });
+        return emitter;
     }
 
     /**

@@ -23,13 +23,16 @@ public class EntitlementService {
     private final JdbcTemplate jdbc;
     private final int freeScanLimit;
     private final int freeCoachLimit;
+    private final int freeActiveProgramLimit;
 
     public EntitlementService(JdbcTemplate jdbc,
                               @Value("${app.billing.free-scan-limit-per-day:5}") int freeScanLimit,
-                              @Value("${app.billing.free-coach-limit-per-day:5}") int freeCoachLimit) {
+                              @Value("${app.billing.free-coach-limit-per-day:5}") int freeCoachLimit,
+                              @Value("${app.billing.free-active-programs-per-user:1}") int freeActiveProgramLimit) {
         this.jdbc = jdbc;
         this.freeScanLimit = freeScanLimit;
         this.freeCoachLimit = freeCoachLimit;
+        this.freeActiveProgramLimit = freeActiveProgramLimit;
     }
 
     public boolean isPro(UUID userId) {
@@ -59,6 +62,25 @@ public class EntitlementService {
         if (today >= freeCoachLimit) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Daily AI Coach limit reached on the Free plan. Upgrade to Pro for unlimited insights.");
+        }
+    }
+
+    /**
+     * Guided-program gate (product decision, 2026-12-14): Free accounts may hold a bounded
+     * number of <em>active</em> enrollments at once; completing or dropping frees the slot.
+     * Pro is unlimited. A limit of 0 disables the gate. Copying a program into templates is
+     * a one-time write the user keeps either way — only starting another program is gated.
+     */
+    public void assertProgramEnrollmentAllowed(UUID userId) {
+        if (isPro(userId) || freeActiveProgramLimit <= 0) {
+            return;
+        }
+        long active = count("select count(*) from program_enrollments where user_id=CAST(? AS uuid) "
+                + "and status='active'", userId);
+        if (active >= freeActiveProgramLimit) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Free plan allows " + freeActiveProgramLimit
+                            + " active guided program(s) at a time. Complete or drop one, or upgrade to Pro for unlimited programs.");
         }
     }
 
