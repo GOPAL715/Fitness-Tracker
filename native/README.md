@@ -75,6 +75,6 @@ added later without changing the server contract.
 | --- | --- |
 | Web build used as `webDir` | verified (`npm run build`) |
 | Safe-area + shell detection | covered by `tests/nativeShell.test.ts` |
-| `cap add android` / Gradle build | **not run here** — no Android SDK/JDK toolchain |
-| Signing and store submission | not run here — needs operator keystore and accounts |
+| `cap add android` / web sync | **verified** — project generation and asset sync succeed with this config (generated output stays gitignored) |
+| Gradle build / signing / store submission | **not run here** — no Android SDK/JDK toolchain, operator keystore and accounts |
 | Watch app | not shipped; scope documented above |

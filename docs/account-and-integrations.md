@@ -74,22 +74,24 @@ No secret belongs in `VITE_*` variables — Vite inlines those into the browser 
 lines. Set `FITTRACK_PUSH_ENABLED=true` plus the keys and `FITTRACK_VAPID_SUBJECT`;
 delivery also needs HTTPS and browser notification permission.
 
-## Native companion apps — decision (2026-12-07): NO-GO for now
+## Native companion apps — source delivered 2026-12-14, build pending SDKs
 
-Android Health Connect and Apple Health companions are **deferred**, deliberately:
+Android Health Connect and Apple HealthKit companions now exist as **source** in
+this repo (`native/health-connect-android/`, `native/healthkit-ios/`), implementing
+the ingest contract below. They are **not compiled here** — this environment has no
+Android SDK/Xcode and no Apple Developer account — so the first build happens on a
+machine with those toolchains (see each README for the exact steps and the honest
+limitations of the v1 manual-sync design):
 
-- They are separate native codebases (Kotlin/Health Connect, Swift/HealthKit) with their own
-  toolchains, store accounts and review processes — none of which exists in this repo or this
-  environment (no Android SDK/Xcode, no Apple Developer account).
-- The server halves are done and contract-tested: device registration, record ingest
+- The server halves were already done and contract-tested: device registration, record ingest
   (`POST /health/devices/{id}/records`: steps, active calories, weight, body fat for Health
-  Connect), timezone handling and sync. A future companion app only has to implement that
-  contract; nothing server-side is waiting on it.
+  Connect), timezone handling and sync. The companions implement exactly that contract;
+  nothing server-side was waiting on them.
 - Fitbit (implemented) covers the "automatic sync" need for users who have one; manual entry
-  remains the universal fallback.
+  remains the universal fallback, and Apple Health export import needs no companion at all.
 
-Revisit when there is a funded separate project for the companion apps. Until then the
-integrations catalogue keeps describing them honestly as needing a mobile app.
+Until the companions are built and run on real phones, the integrations catalogue keeps
+describing them honestly as needing the mobile app (source in-repo, build pending).
 
 ## Not implementable inside this repo (external prerequisites)
 

@@ -4,6 +4,11 @@ Status of the verification actually performed against the AI FitTrack codebase, 
 evidence for each claim. Every number below comes from a run recorded in this repository;
 nothing is carried over from an earlier assumption.
 
+**Superseded counts:** that audit ran against 816 backend / 527 frontend tests. The current
+tree (V37, adaptive coach + guided programs) records **967 backend / 698 frontend** tests —
+see README §13 for the current numbers. The findings below are the historical record of that
+run and are kept as-is.
+
 **Scope:** local Docker Compose stack (`fittrack-local`), the commit under test, and the
 automated suites in `backend/` and `src/` + `tests/`.
 

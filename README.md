@@ -350,8 +350,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-695 frontend tests (Vitest + Testing Library, 60 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 966 backend tests cover the API
+698 frontend tests (Vitest + Testing Library, 60 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 967 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -451,7 +451,10 @@ troubleshooting, incident response and rollback.
 `GET /api/v1/health/integrations`, so what a person sees and what the backend accepts cannot drift.
 Fitbit OAuth connect + 7-day activity/sleep sync is implemented and activates with
 `FITBIT_CLIENT_ID/SECRET`. Android Health Connect's server ingest (steps, active calories, weight,
-body fat) is ready, but the phone-side companion app is a separate project. For Apple Health there
+body fat) is ready, and the phone-side companion apps now exist as source
+(`native/health-connect-android/`, `native/healthkit-ios/`) implementing that contract —
+uncompiled here (no Android SDK/Xcode on this machine), so passive sync still needs a
+first build on a machine with those toolchains. For Apple Health there
 is a browser-side path that needs no native app: export from the Health app, unzip, and import
 `export.xml` in Profile — it is parsed locally and aggregated into daily metrics (steps, sleep,
 resting HR, HRV, active energy, workout minutes). Garmin's API is partner-approved only. GPS
@@ -521,11 +524,16 @@ have server-shaped regression tests on each side of the contract.
 versioned `/api/v1` resources. Composite endpoints (workout sessions, templates, meals) make the main
 parent/child writes atomic; a few workflows still make multiple requests.
 
-**Every mutation refetches everything.** `useAppData.reload()` re-reads all 20 queries after any change.
-Simple and always correct, but more work than a targeted refresh.
+**Every mutation refetches the app payload — but not the shared catalog.**
+`useAppData.reload()` re-reads the composite `/app-data` payload after any change. Since the
+lite-catalog fix, reloads request `catalog=lite` (empty exercises, only the caller's custom
+foods) and merge the session-cached shared catalog client-side, so a habit toggle no longer
+re-downloads all 3,165 shared foods. User-owned rows are always re-read fresh.
 
-**Bundle size.** Feature views are lazy-loaded per tab, so first load is the ~78 kB entry chunk
-plus the ~158 kB vendor chunk (~75 kB gzipped combined); the remaining tab/modals chunks
-(Workouts, Nutrition, Profile, …) load on first visit and are warmed after idle. Exercise demo
-animations are vendored WebMs under `public/exercises/` (~1.8 MB total, loaded only when a
+**Bundle size.** Feature views are lazy-loaded per tab, and the eight non-English locale
+dictionaries are separate per-language chunks loaded only when that language is selected, so
+first load is the ~169 kB entry chunk plus the ~160 kB vendor chunk (~101 kB gzipped
+combined); the remaining tab/modal chunks (Workouts, Nutrition, Profile, …) load on first
+visit and are warmed after idle. Exercise demo
+animations are vendored WebMs under `public/exercises/` (~2.7 MB total, loaded only when a
 detail view is opened).

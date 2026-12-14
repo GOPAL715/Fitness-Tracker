@@ -234,8 +234,10 @@ The following were identified during the Phase 22 audit and are deliberately **n
   one that misses a real crisis is worse than none. Explicitly deferred.
 - **Conversation, chat history and streaming.** The Coach remains a single-request,
   single-response endpoint. Deferred.
-- **A `coach_notifications` producer.** The table exists and ProfileView renders it, but
-  nothing in application code writes a row. No producer was added. Deferred.
+- **A `coach_notifications` producer for weekly reviews.** Goal-achieved and personal-record
+  notifications are written today (`OwnedResourceService` / `CompositeService` insert rows the
+  Profile view renders), but nothing produces the weekly Coach review summary the table was
+  originally sketched for. No producer was added for that. Deferred.
 - **Supabase Edge Functions.** `supabase/functions/analyze-food-photo` and `supabase/functions/weekly-coach`
   remain in the repository as reference only. **Spring Boot is the active runtime**; those
   functions are legacy, are not executed, and are not maintained. They are not a second AI
