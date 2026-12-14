@@ -15,7 +15,7 @@
  * any cache a future change might introduce.
  */
 
-const VERSION = "fittrack-v3";
+const VERSION = "fittrack-v4";
 const SHELL_CACHE = `${VERSION}-shell`;
 
 const SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest"];
@@ -24,7 +24,20 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(async (cache) => {
+        await cache.addAll(SHELL_ASSETS).catch(() => {});
+        // Harvest the hashed build assets from index.html and precache them too.
+        // Without this, a first-visit offline reload finds the cached HTML but none
+        // of its JS/CSS (the first load was uncontrolled, so the fetch handler never
+        // saw those requests) and renders a blank page.
+        try {
+          const html = await (await fetch("/index.html")).text();
+          const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+          if (assets.length > 0) await cache.addAll(assets).catch(() => {});
+        } catch {
+          // Offline or missing shell: navigation fallback still serves what was cached.
+        }
+      })
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );

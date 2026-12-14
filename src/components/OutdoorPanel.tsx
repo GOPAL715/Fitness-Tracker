@@ -188,9 +188,14 @@ export function OutdoorPanel() {
           </button>
         )}
         {recording && (
-          <button className="btn btn-secondary btn-sm" onClick={pauseRecording}>
-            <Pause size={14} /> {t("outdoor.pause")}
-          </button>
+          <>
+            <button className="btn btn-secondary btn-sm" onClick={pauseRecording}>
+              <Pause size={14} /> {t("outdoor.pause")}
+            </button>
+            <button className="btn btn-sm" onClick={() => { pauseRecording(); void save(); }} disabled={saving || points.length < 2}>
+              <Save size={14} /> {saving ? t("common.saving") : t("outdoor.stopSave")}
+            </button>
+          </>
         )}
         {!recording && points.length > 0 && (
           <>

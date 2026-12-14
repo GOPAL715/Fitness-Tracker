@@ -28,6 +28,11 @@ describe("service worker cache isolation", () => {
     expect(source).toMatch(/caches\.keys\(\)\.then\(\(keys\) => Promise\.all\(keys\.map\(\(k\) => caches\.delete\(k\)\)\)\)/);
   });
 
+  it("precaches the hashed build assets harvested from index.html (first-visit offline reload)", () => {
+    expect(source).toMatch(/matchAll\(\/\(\?:src\|href\)="\(\\\/assets\\\//);
+    expect(source).toMatch(/cache\.addAll\(assets\)/);
+  });
+
   it("drops caches from previous versions on activation", () => {
     expect(source).toMatch(/!k\.startsWith\(VERSION\)/);
   });
