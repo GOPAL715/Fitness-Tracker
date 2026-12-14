@@ -55,16 +55,23 @@ public class NutritionCalculator {
      */
     public record FoodNutrition(BigDecimal calories, BigDecimal proteinG, BigDecimal carbsG,
                                 BigDecimal fatG, BigDecimal fiberG, BigDecimal sugarG,
-                                BigDecimal sodiumMg) {}
+                                BigDecimal sodiumMg, BigDecimal vitaminCMg, BigDecimal calciumMg,
+                                BigDecimal ironMg, BigDecimal potassiumMg, BigDecimal vitaminAUg) {}
 
     /** The nutrition of one portion of a food, rounded to {@link #SCALE}. */
     public record Portion(BigDecimal calories, BigDecimal proteinG, BigDecimal carbsG,
                           BigDecimal fatG, BigDecimal fiberG, BigDecimal sugarG,
-                          BigDecimal sodiumMg) {
+                          BigDecimal sodiumMg, BigDecimal vitaminCMg, BigDecimal calciumMg,
+                          BigDecimal ironMg, BigDecimal potassiumMg, BigDecimal vitaminAUg) {
 
+        /**
+         * Empty totals. Macros are zero because a meal with no items has zero macros; the
+         * micronutrients are null because "no food contributed one" means "not recorded", which
+         * must not render as a confident zero.
+         */
         public static Portion zero() {
             BigDecimal z = BigDecimal.ZERO.setScale(SCALE);
-            return new Portion(z, z, z, z, z, z, z);
+            return new Portion(z, z, z, z, z, z, z, null, null, null, null, null);
         }
     }
 
@@ -92,7 +99,12 @@ public class NutritionCalculator {
                 portion(food.fatG(), grams),
                 portion(food.fiberG(), grams),
                 portion(food.sugarG(), grams),
-                portion(food.sodiumMg(), grams));
+                portion(food.sodiumMg(), grams),
+                portionNullable(food.vitaminCMg(), grams),
+                portionNullable(food.calciumMg(), grams),
+                portionNullable(food.ironMg(), grams),
+                portionNullable(food.potassiumMg(), grams),
+                portionNullable(food.vitaminAUg(), grams));
     }
 
     /** Adds two portions. Both sides are already at {@link #SCALE}. */
@@ -106,11 +118,32 @@ public class NutritionCalculator {
                 sum(left.fatG(), right.fatG()),
                 sum(left.fiberG(), right.fiberG()),
                 sum(left.sugarG(), right.sugarG()),
-                sum(left.sodiumMg(), right.sodiumMg()));
+                sum(left.sodiumMg(), right.sodiumMg()),
+                sumNullable(left.vitaminCMg(), right.vitaminCMg()),
+                sumNullable(left.calciumMg(), right.calciumMg()),
+                sumNullable(left.ironMg(), right.ironMg()),
+                sumNullable(left.potassiumMg(), right.potassiumMg()),
+                sumNullable(left.vitaminAUg(), right.vitaminAUg()));
     }
 
     private static BigDecimal sum(BigDecimal a, BigDecimal b) {
         return nz(a).add(nz(b)).setScale(SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Adds micronutrient values while preserving "not recorded". Unknown plus unknown stays
+     * unknown; unknown plus a recorded value is the recorded value, because the meal total is
+     * then a partial total over the foods that did record it (the UI labels it as such).
+     */
+    private static BigDecimal sumNullable(BigDecimal a, BigDecimal b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.add(b).setScale(SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** Like {@link #portion} but null in, null out, so a missing value never reads as zero. */
+    private static BigDecimal portionNullable(BigDecimal per100g, BigDecimal grams) {
+        return per100g == null ? null : portion(per100g, grams);
     }
 
     private static BigDecimal nz(BigDecimal value) {
@@ -124,13 +157,16 @@ public class NutritionCalculator {
      */
     public FoodNutrition readFood(UUID foodId, UUID userId) {
         List<FoodNutrition> rows = jdbc.query(
-                "SELECT calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg"
+                "SELECT calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,"
+                        + " vitamin_c_mg, calcium_mg, iron_mg, potassium_mg, vitamin_a_ug"
                         + " FROM foods WHERE id=CAST(? AS uuid)"
                         + " AND (user_id IS NULL OR user_id=CAST(? AS uuid))",
                 (rs, n) -> new FoodNutrition(rs.getBigDecimal("calories"), rs.getBigDecimal("protein_g"),
                         rs.getBigDecimal("carbs_g"), rs.getBigDecimal("fat_g"),
                         rs.getBigDecimal("fiber_g"), rs.getBigDecimal("sugar_g"),
-                        rs.getBigDecimal("sodium_mg")),
+                        rs.getBigDecimal("sodium_mg"), rs.getBigDecimal("vitamin_c_mg"),
+                        rs.getBigDecimal("calcium_mg"), rs.getBigDecimal("iron_mg"),
+                        rs.getBigDecimal("potassium_mg"), rs.getBigDecimal("vitamin_a_ug")),
                 foodId, userId);
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -185,7 +221,8 @@ public class NutritionCalculator {
     public Portion recomputeMeal(UUID mealId) {
         List<Object[]> items = jdbc.query(
                 "SELECT mi.food_id, mi.grams, f.calories, f.protein_g, f.carbs_g, f.fat_g,"
-                        + " f.fiber_g, f.sugar_g, f.sodium_mg"
+                        + " f.fiber_g, f.sugar_g, f.sodium_mg, f.vitamin_c_mg, f.calcium_mg,"
+                        + " f.iron_mg, f.potassium_mg, f.vitamin_a_ug"
                         + " FROM meal_items mi LEFT JOIN foods f ON f.id=mi.food_id"
                         + " WHERE mi.meal_id=CAST(? AS uuid)",
                 (rs, n) -> new Object[]{
@@ -193,7 +230,9 @@ public class NutritionCalculator {
                         rs.getBigDecimal("calories"), rs.getBigDecimal("protein_g"),
                         rs.getBigDecimal("carbs_g"), rs.getBigDecimal("fat_g"),
                         rs.getBigDecimal("fiber_g"), rs.getBigDecimal("sugar_g"),
-                        rs.getBigDecimal("sodium_mg")},
+                        rs.getBigDecimal("sodium_mg"), rs.getBigDecimal("vitamin_c_mg"),
+                        rs.getBigDecimal("calcium_mg"), rs.getBigDecimal("iron_mg"),
+                        rs.getBigDecimal("potassium_mg"), rs.getBigDecimal("vitamin_a_ug")},
                 mealId);
 
         Portion total = Portion.zero();
@@ -204,17 +243,23 @@ public class NutritionCalculator {
             Portion portion = forGrams(new FoodNutrition(
                     (BigDecimal) row[2], (BigDecimal) row[3], (BigDecimal) row[4],
                     (BigDecimal) row[5], (BigDecimal) row[6], (BigDecimal) row[7],
-                    (BigDecimal) row[8]), grams);
+                    (BigDecimal) row[8], (BigDecimal) row[9], (BigDecimal) row[10],
+                    (BigDecimal) row[11], (BigDecimal) row[12], (BigDecimal) row[13]), grams);
             total = add(total, portion);
-            jdbc.update("UPDATE meal_items SET calories=?,protein_g=?,carbs_g=?,fat_g=?,fiber_g=?"
+            jdbc.update("UPDATE meal_items SET calories=?,protein_g=?,carbs_g=?,fat_g=?,fiber_g=?,"
+                            + "vitamin_c_mg=?,calcium_mg=?,iron_mg=?,potassium_mg=?,vitamin_a_ug=?"
                             + " WHERE meal_id=CAST(? AS uuid) AND food_id=CAST(? AS uuid)",
                     portion.calories(), portion.proteinG(), portion.carbsG(),
-                    portion.fatG(), portion.fiberG(), mealId, foodId);
+                    portion.fatG(), portion.fiberG(), portion.vitaminCMg(), portion.calciumMg(),
+                    portion.ironMg(), portion.potassiumMg(), portion.vitaminAUg(),
+                    mealId, foodId);
         }
-        jdbc.update("UPDATE meals SET calories=?,protein_g=?,carbs_g=?,fat_g=?,fiber_g=?"
+        jdbc.update("UPDATE meals SET calories=?,protein_g=?,carbs_g=?,fat_g=?,fiber_g=?,"
+                        + "vitamin_c_mg=?,calcium_mg=?,iron_mg=?,potassium_mg=?,vitamin_a_ug=?"
                         + " WHERE id=CAST(? AS uuid)",
                 total.calories(), total.proteinG(), total.carbsG(), total.fatG(),
-                total.fiberG(), mealId);
+                total.fiberG(), total.vitaminCMg(), total.calciumMg(), total.ironMg(),
+                total.potassiumMg(), total.vitaminAUg(), mealId);
         return total;
     }
 }

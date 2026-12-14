@@ -116,15 +116,20 @@ public class CompositeService {
             BigDecimal grams=i.grams();
             NutritionCalculator.Portion p=NutritionCalculator.forGrams(
                     new FoodNutrition(num(food.get("calories")),num(food.get("protein_g")),num(food.get("carbs_g")),
-                            num(food.get("fat_g")),num(food.get("fiber_g")),num(food.get("sugar_g")),num(food.get("sodium_mg"))),grams);
+                            num(food.get("fat_g")),num(food.get("fiber_g")),num(food.get("sugar_g")),num(food.get("sodium_mg")),
+                            nullable(food.get("vitamin_c_mg")),nullable(food.get("calcium_mg")),
+                            nullable(food.get("iron_mg")),nullable(food.get("potassium_mg")),
+                            nullable(food.get("vitamin_a_ug"))),grams);
             total=NutritionCalculator.add(total,p);
             rows.add(row("id", UUID.randomUUID(), "food_id", i.foodId(), "food_name", food.get("name"),
                     "quantity", i.quantity(), "grams", grams, "calories", p.calories(), "protein_g", p.proteinG(),
                     "carbs_g", p.carbsG(), "fat_g", p.fatG(), "fiber_g", p.fiberG(),
+                    "vitamin_c_mg", p.vitaminCMg(), "calcium_mg", p.calciumMg(), "iron_mg", p.ironMg(),
+                    "potassium_mg", p.potassiumMg(), "vitamin_a_ug", p.vitaminAUg(),
                     "source", m.source()==null?"manual":m.source()));
         }
-        jdbc.update("INSERT INTO meals(id,user_id,meal_date,meal_type,name,source,calories,protein_g,carbs_g,fat_g,fiber_g) VALUES (?,?::uuid,?,?,?,?,?,?,?,?,?)",meal,user,m.mealDate(),m.mealType(),m.name(),m.source()==null?"manual":m.source(),total.calories(),total.proteinG(),total.carbsG(),total.fatG(),total.fiberG());
-        for(var r:rows)jdbc.update("INSERT INTO meal_items(id,meal_id,food_id,food_name,quantity,grams,calories,protein_g,carbs_g,fat_g,fiber_g,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",r.get("id"),meal,r.get("food_id"),r.get("food_name"),r.get("quantity"),r.get("grams"),r.get("calories"),r.get("protein_g"),r.get("carbs_g"),r.get("fat_g"),r.get("fiber_g"),r.get("source"));
+        jdbc.update("INSERT INTO meals(id,user_id,meal_date,meal_type,name,source,calories,protein_g,carbs_g,fat_g,fiber_g,vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug) VALUES (?,?::uuid,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",meal,user,m.mealDate(),m.mealType(),m.name(),m.source()==null?"manual":m.source(),total.calories(),total.proteinG(),total.carbsG(),total.fatG(),total.fiberG(),total.vitaminCMg(),total.calciumMg(),total.ironMg(),total.potassiumMg(),total.vitaminAUg());
+        for(var r:rows)jdbc.update("INSERT INTO meal_items(id,meal_id,food_id,food_name,quantity,grams,calories,protein_g,carbs_g,fat_g,fiber_g,vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",r.get("id"),meal,r.get("food_id"),r.get("food_name"),r.get("quantity"),r.get("grams"),r.get("calories"),r.get("protein_g"),r.get("carbs_g"),r.get("fat_g"),r.get("fiber_g"),r.get("vitamin_c_mg"),r.get("calcium_mg"),r.get("iron_mg"),r.get("potassium_mg"),r.get("vitamin_a_ug"),r.get("source"));
         return new CompositeResponse(meal,"meal",rows.size());
     }
 
@@ -184,6 +189,7 @@ public class CompositeService {
     }
     // Reads every per-100g macro the canonical calculation needs. serving_size is deliberately not
     // selected: it is display metadata, and reading it here is what invited it to become a divisor.
-    private Map<String,Object> food(UUID id,UUID user){return jdbc.queryForList("SELECT id,name,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg FROM foods WHERE id=? AND (user_id IS NULL OR user_id=CAST(? AS uuid))",id,user).stream().findFirst().orElseThrow(()->new NoSuchElementException("Food not found"));}
-    private BigDecimal num(Object v){return v==null?BigDecimal.ZERO:new BigDecimal(v.toString());} private BigDecimal scale(BigDecimal v){return v.setScale(2,java.math.RoundingMode.HALF_UP);} private UUID owner(String s){try{return UUID.fromString(s);}catch(Exception e){throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);}}
+    private Map<String,Object> food(UUID id,UUID user){return jdbc.queryForList("SELECT id,name,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug FROM foods WHERE id=? AND (user_id IS NULL OR user_id=CAST(? AS uuid))",id,user).stream().findFirst().orElseThrow(()->new NoSuchElementException("Food not found"));}
+    private BigDecimal num(Object v){return v==null?BigDecimal.ZERO:new BigDecimal(v.toString());}
+    private BigDecimal nullable(Object v){return v==null?null:new BigDecimal(v.toString());} private BigDecimal scale(BigDecimal v){return v.setScale(2,java.math.RoundingMode.HALF_UP);} private UUID owner(String s){try{return UUID.fromString(s);}catch(Exception e){throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);}}
 }

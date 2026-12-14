@@ -98,8 +98,7 @@ class NutritionContractAcceptanceTest extends AbstractAcceptanceTest {
 
     @Test
     @DisplayName("Phase 8 - the portion weight scales the per-100g value linearly")
-    void portionWeightScalesLinearly() throws Exception {
-        Session user = register("p8-scale-");
+    void portionWeightScalesLinearly() throws Exception {        Session user = register("p8-scale-");
         UUID food = catalogFood("Contract Rice", 130);
 
         for (String grams : List.of("100", "50", "250", "1", "5000")) {
@@ -126,6 +125,47 @@ class NutritionContractAcceptanceTest extends AbstractAcceptanceTest {
         // 260 + 150
         assertThat(mealTotal(mealId, "calories")).isEqualByComparingTo("410.00");
         assertThat(mealTotal(mealId, "fiber_g")).isEqualByComparingTo("7.00");
+    }
+
+    @Test
+    @DisplayName("V33/V34 - micronutrients scale with the portion and missing data stays unrecorded")
+    void micronutrientsScaleAndStayNullable() throws Exception {
+        Session user = register("v34-micros-");
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into foods(id,name,category,serving_size,serving_unit,calories,protein_g,"
+                        + "carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,"
+                        + "vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug) "
+                        + "values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                id, "Fortified cereal", "Test", new BigDecimal("100"), "g",
+                new BigDecimal("380"), new BigDecimal("8"), new BigDecimal("80"),
+                new BigDecimal("2"), new BigDecimal("6"), new BigDecimal("20"), new BigDecimal("300"), "test",
+                new BigDecimal("40"), new BigDecimal("120"), new BigDecimal("2"),
+                new BigDecimal("300"), new BigDecimal("150"));
+        UUID mealId = mealIdOf(completeMeal(user, id, "250"));
+
+        // Per 100 g -> 250 g scales by 2.5, and every value is stored on the meal row.
+        assertThat(mealTotal(mealId, "vitamin_c_mg")).isEqualByComparingTo("100.00");
+        assertThat(mealTotal(mealId, "calcium_mg")).isEqualByComparingTo("300.00");
+        assertThat(mealTotal(mealId, "iron_mg")).isEqualByComparingTo("5.00");
+        assertThat(mealTotal(mealId, "potassium_mg")).isEqualByComparingTo("750.00");
+        assertThat(mealTotal(mealId, "vitamin_a_ug")).isEqualByComparingTo("375.00");
+
+        // A food with no micronutrient data must leave the meal value null, not zero.
+        UUID plain = catalogFood("Contract Plain", 100);
+        UUID plainMeal = mealIdOf(completeMeal(user, plain, "100"));
+        assertThat(jdbc.queryForObject("select vitamin_c_mg from meals where id=CAST(? as uuid)",
+                BigDecimal.class, plainMeal)).isNull();
+        assertThat(jdbc.queryForObject("select calcium_mg from meals where id=CAST(? as uuid)",
+                BigDecimal.class, plainMeal)).isNull();
+
+        // A food that records some micronutrients contributes exactly those; the rest stay null.
+        UUID partial = UUID.randomUUID();
+        jdbc.update("insert into foods(id,name,calories,source,iron_mg) values (?,?,?,?,?)",
+                partial, "Iron-only food", new BigDecimal("50"), "test", new BigDecimal("3"));
+        UUID partialMeal = mealIdOf(completeMeal(user, partial, "100"));
+        assertThat(mealTotal(partialMeal, "iron_mg")).isEqualByComparingTo("3.00");
+        assertThat(jdbc.queryForObject("select vitamin_c_mg from meals where id=CAST(? as uuid)",
+                BigDecimal.class, partialMeal)).isNull();
     }
 
     /* ---------- validation ---------- */

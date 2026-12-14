@@ -99,6 +99,12 @@ export type Food = {
   fiber_g: number;
   sugar_g: number;
   sodium_mg: number;
+  // Nullable on purpose: blank means "not recorded", which is not the same as zero.
+  vitamin_c_mg?: number | null;
+  calcium_mg?: number | null;
+  iron_mg?: number | null;
+  potassium_mg?: number | null;
+  vitamin_a_ug?: number | null;
   source: string;
   barcode?: string | null;
 };

@@ -86,6 +86,11 @@ export type Meal = {
   carbs_g: number;
   fat_g: number;
   fiber_g: number;
+  vitamin_c_mg?: number | null;
+  calcium_mg?: number | null;
+  iron_mg?: number | null;
+  potassium_mg?: number | null;
+  vitamin_a_ug?: number | null;
   source: string;
   notes: string | null;
   created_at: string;

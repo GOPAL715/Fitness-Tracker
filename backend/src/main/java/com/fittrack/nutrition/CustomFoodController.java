@@ -1,5 +1,6 @@
 package com.fittrack.nutrition;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import jakarta.validation.Valid;
@@ -58,6 +59,13 @@ public class CustomFoodController {
             @DecimalMin("0") @DecimalMax("100") BigDecimal fiberG,
             @DecimalMin("0") @DecimalMax("100") BigDecimal sugarG,
             @DecimalMin("0") @DecimalMax("100000") BigDecimal sodiumMg,
+            // Explicit names: the snake-case strategy treats the trailing capital as part of an
+            // acronym ("vitamin_cmg"), so the JSON key is pinned rather than inferred.
+            @JsonProperty("vitamin_c_mg") @DecimalMin("0") @DecimalMax("100000") BigDecimal vitaminCMg,
+            @DecimalMin("0") @DecimalMax("100000") BigDecimal calciumMg,
+            @DecimalMin("0") @DecimalMax("100000") BigDecimal ironMg,
+            @DecimalMin("0") @DecimalMax("100000") BigDecimal potassiumMg,
+            @JsonProperty("vitamin_a_ug") @DecimalMin("0") @DecimalMax("100000") BigDecimal vitaminAUg,
             @Size(max = 64) String barcode) {}
 
     @PostMapping("/custom")
@@ -75,18 +83,22 @@ public class CustomFoodController {
         UUID id = UUID.randomUUID();
         try {
             jdbc.update("insert into foods(id,user_id,name,category,serving_size,serving_unit,calories,"
-                            + "protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,barcode) "
-                            + "values (CAST(? AS uuid),CAST(? AS uuid),?,?,100,'g',?,?,?,?,?,?,?,?,?)",
+                            + "protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,barcode,"
+                            + "vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug) "
+                            + "values (CAST(? AS uuid),CAST(? AS uuid),?,?,100,'g',?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     id, user, body.name().trim(), body.category(),
                     body.calories(), body.proteinG(), body.carbsG(), body.fatG(),
-                    body.fiberG(), body.sugarG(), body.sodiumMg(), "custom", barcode);
+                    body.fiberG(), body.sugarG(), body.sodiumMg(), "custom", barcode,
+                    body.vitaminCMg(), body.calciumMg(), body.ironMg(),
+                    body.potassiumMg(), body.vitaminAUg());
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You already have a custom food with that barcode");
         }
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select id,name,category,serving_size,serving_unit,calories,protein_g,carbs_g,"
-                        + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode from foods where id=?", id);
+                        + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode,"
+                        + "vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug from foods where id=?", id);
         return rows.get(0);
     }
 
@@ -113,10 +125,13 @@ public class CustomFoodController {
         int updated;
         try {
             updated = jdbc.update("update foods set name=?, category=?, calories=?, protein_g=?, carbs_g=?,"
-                            + " fat_g=?, fiber_g=?, sugar_g=?, sodium_mg=?, barcode=?"
+                            + " fat_g=?, fiber_g=?, sugar_g=?, sodium_mg=?, barcode=?,"
+                            + " vitamin_c_mg=?, calcium_mg=?, iron_mg=?, potassium_mg=?, vitamin_a_ug=?"
                             + " where id=CAST(? AS uuid) and user_id=CAST(? AS uuid)",
                     body.name().trim(), body.category(), body.calories(), body.proteinG(), body.carbsG(),
-                    body.fatG(), body.fiberG(), body.sugarG(), body.sodiumMg(), barcode, id, user);
+                    body.fatG(), body.fiberG(), body.sugarG(), body.sodiumMg(), barcode,
+                    body.vitaminCMg(), body.calciumMg(), body.ironMg(),
+                    body.potassiumMg(), body.vitaminAUg(), id, user);
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You already have a custom food with that barcode");
@@ -124,7 +139,8 @@ public class CustomFoodController {
         if (updated == 0) throw new NoSuchElementException("Food not found");
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select id,name,category,serving_size,serving_unit,calories,protein_g,carbs_g,"
-                        + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode from foods where id=?", id);
+                        + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode,"
+                        + "vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug from foods where id=?", id);
         return rows.get(0);
     }
 

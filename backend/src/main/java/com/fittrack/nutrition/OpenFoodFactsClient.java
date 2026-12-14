@@ -28,7 +28,7 @@ import java.util.Optional;
 @Component
 public class OpenFoodFactsClient {
 
-    /** One mapped product, macros per 100 g, every field as stored in the catalog. */
+    /** One mapped product, macros and micronutrients per 100 g, every field as stored in the catalog. */
     public record OffProduct(
             String name,
             String category,
@@ -38,7 +38,12 @@ public class OpenFoodFactsClient {
             BigDecimal fatG,
             BigDecimal fiberG,
             BigDecimal sugarG,
-            BigDecimal sodiumMg) {}
+            BigDecimal sodiumMg,
+            BigDecimal vitaminCMg,
+            BigDecimal calciumMg,
+            BigDecimal ironMg,
+            BigDecimal potassiumMg,
+            BigDecimal vitaminAUg) {}
 
     /** The provider could not be reached or answered with a server error. */
     public static class ProviderUnavailableException extends RuntimeException {
@@ -131,7 +136,28 @@ public class OpenFoodFactsClient {
                 decimal(nutriments, "fat_100g"),
                 decimal(nutriments, "fiber_100g"),
                 decimal(nutriments, "sugars_100g"),
-                sodiumMg));
+                sodiumMg,
+                gramsToMilligrams(nutriments, "vitamin-c_100g"),
+                gramsToMilligrams(nutriments, "calcium_100g"),
+                gramsToMilligrams(nutriments, "iron_100g"),
+                gramsToMilligrams(nutriments, "potassium_100g"),
+                gramsToMicrograms(nutriments, "vitamin-a_100g")));
+    }
+
+    /**
+     * Open Food Facts publishes every non-energy nutrient in grams per 100 g, while the catalog
+     * stores the minerals and vitamin C in milligrams. Converting here keeps the column names
+     * truthful: a product with 0.0024 g of vitamin C per 100 g is 2.4 mg, not 0.0024 mg.
+     */
+    private BigDecimal gramsToMilligrams(JsonNode nutriments, String field) {
+        BigDecimal grams = decimal(nutriments, field);
+        return grams == null ? null : grams.multiply(new BigDecimal("1000"));
+    }
+
+    /** Vitamin A is stored in micrograms, so the same gram-based provider value scales by 1e6. */
+    private BigDecimal gramsToMicrograms(JsonNode nutriments, String field) {
+        BigDecimal grams = decimal(nutriments, field);
+        return grams == null ? null : grams.multiply(new BigDecimal("1000000"));
     }
 
     private String categoryOf(JsonNode product) {

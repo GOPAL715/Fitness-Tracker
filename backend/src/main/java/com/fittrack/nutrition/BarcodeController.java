@@ -34,7 +34,8 @@ public class BarcodeController {
 
     private static final String COLUMNS =
             "id,name,category,serving_size,serving_unit,calories,protein_g,carbs_g,"
-                    + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode";
+                    + "fat_g,fiber_g,sugar_g,sodium_mg,source,barcode,"
+                    + "vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug";
 
     private final JdbcTemplate jdbc;
     private final OpenFoodFactsClient openFoodFacts;
@@ -106,12 +107,15 @@ public class BarcodeController {
      */
     private void catalogue(String digits, OpenFoodFactsClient.OffProduct product) {
         jdbc.update("insert into foods(id,name,category,serving_size,serving_unit,calories,"
-                        + "protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,barcode) "
-                        + "values (gen_random_uuid(),?,?,100,'g',?,?,?,?,?,?,?,?,?) "
+                        + "protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source,barcode,"
+                        + "vitamin_c_mg,calcium_mg,iron_mg,potassium_mg,vitamin_a_ug) "
+                        + "values (gen_random_uuid(),?,?,100,'g',?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                         + "on conflict (barcode) where barcode is not null and user_id is null do nothing",
                 product.name(), product.category(),
                 product.calories(), product.proteinG(), product.carbsG(), product.fatG(),
                 product.fiberG(), product.sugarG(), product.sodiumMg(),
-                "Open Food Facts", digits);
+                "Open Food Facts", digits,
+                product.vitaminCMg(), product.calciumMg(), product.ironMg(),
+                product.potassiumMg(), product.vitaminAUg());
     }
 }

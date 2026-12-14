@@ -112,6 +112,28 @@ describe("sumNutrition", () => {
     const b = sumNutrition([calculateNutrition(rice, 137)]);
     expect(a).toEqual(b);
   });
+
+  it("scales micronutrients and keeps an unrecorded value null, never zero", () => {
+    const fortified: Food = {
+      ...rice, vitamin_c_mg: 40, calcium_mg: 120, iron_mg: 2, potassium_mg: 300, vitamin_a_ug: 150,
+    };
+    const portion = calculateNutrition(fortified, 250);
+    expect(portion.vitamin_c_mg).toBe(100);
+    expect(portion.calcium_mg).toBe(300);
+    expect(portion.iron_mg).toBe(5);
+    expect(portion.potassium_mg).toBe(750);
+    expect(portion.vitamin_a_ug).toBe(375);
+
+    // Rice has no recorded micros: the values stay null rather than becoming zero.
+    const plain = calculateNutrition(rice, 200);
+    expect(plain.vitamin_c_mg).toBeNull();
+    expect(plain.calcium_mg).toBeNull();
+
+    // Summing keeps null+unknown absent and adds a known value to it.
+    const mixed = sumNutrition([portion, plain]);
+    expect(mixed.vitamin_c_mg).toBe(100);
+    expect(sumNutrition([plain]).vitamin_c_mg).toBeNull();
+  });
 });
 
 describe("macroTotals", () => {

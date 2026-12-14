@@ -75,7 +75,8 @@ class CustomFoodAcceptanceTest extends AbstractAcceptanceTest {
         // Parentheses matter: .formatted binds tighter than +, so without them only the
         // last literal would be formatted and the %s placeholders would ship literally.
         return ("{\"name\":\"%s\",\"barcode\":\"%s\",\"calories\":120,\"protein_g\":3,"
-                + "\"carbs_g\":15,\"fat_g\":5,\"sodium_mg\":300}").formatted(name, barcode);
+                + "\"carbs_g\":15,\"fat_g\":5,\"sodium_mg\":300,\"vitamin_c_mg\":12.5,"
+                + "\"calcium_mg\":40,\"iron_mg\":1.2,\"potassium_mg\":350,\"vitamin_a_ug\":80}").formatted(name, barcode);
     }
 
     @Test
@@ -89,6 +90,11 @@ class CustomFoodAcceptanceTest extends AbstractAcceptanceTest {
         String id = json(created).path("id").asText();
         assertThat(json(created).path("source").asText()).isEqualTo("custom");
         assertThat(json(created).path("barcode").asText()).isEqualTo("5901234123457");
+        assertThat(json(created).path("vitamin_c_mg").decimalValue()).isEqualByComparingTo("12.5");
+        assertThat(json(created).path("calcium_mg").decimalValue()).isEqualByComparingTo("40");
+        assertThat(json(created).path("iron_mg").decimalValue()).isEqualByComparingTo("1.2");
+        assertThat(json(created).path("potassium_mg").decimalValue()).isEqualByComparingTo("350");
+        assertThat(json(created).path("vitamin_a_ug").decimalValue()).isEqualByComparingTo("80");
 
         // Owner: app-data, single read and barcode lookup all resolve it.
         assertThat(json(getAs(owner, "/api/v1/app-data")).path("foods"))

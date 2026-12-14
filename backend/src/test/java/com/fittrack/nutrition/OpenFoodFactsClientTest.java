@@ -62,7 +62,9 @@ class OpenFoodFactsClientTest {
                 {"code":"3017620422003","status":1,"product":{"product_name":"Nutella","brands":"Ferrero",
                  "categories_tags":["en:spreads","en:sweet-spreads"],
                  "nutriments":{"energy-kcal_100g":539,"energy_100g":2252,"proteins_100g":6.3,
-                 "carbohydrates_100g":57.5,"fat_100g":31.8,"fiber_100g":1.1,"sugars_100g":56.3,"sodium_100g":0.107}}}
+                 "carbohydrates_100g":57.5,"fat_100g":31.8,"fiber_100g":1.1,"sugars_100g":56.3,"sodium_100g":0.107,
+                 "vitamin-c_100g":0.0024,"calcium_100g":0.108,"iron_100g":0.003,"potassium_100g":0.395,
+                 "vitamin-a_100g":0.00008}}}
                 """;
         statusByDefault = 404;
 
@@ -76,6 +78,13 @@ class OpenFoodFactsClientTest {
         assertThat(product.get().carbsG()).isEqualByComparingTo("57.5");
         assertThat(product.get().fatG()).isEqualByComparingTo("31.8");
         assertThat(product.get().sodiumMg()).as("0.107 g sodium is 107 mg").isEqualByComparingTo("107.000");
+        // Open Food Facts publishes micronutrients in grams per 100 g; the catalog stores mg
+        // (µg for vitamin A), and the client converts before returning.
+        assertThat(product.get().vitaminCMg()).as("0.0024 g is 2.4 mg").isEqualByComparingTo("2.4");
+        assertThat(product.get().calciumMg()).as("0.108 g is 108 mg").isEqualByComparingTo("108");
+        assertThat(product.get().ironMg()).as("0.003 g is 3 mg").isEqualByComparingTo("3");
+        assertThat(product.get().potassiumMg()).as("0.395 g is 395 mg").isEqualByComparingTo("395");
+        assertThat(product.get().vitaminAUg()).as("0.00008 g is 80 µg").isEqualByComparingTo("80");
     }
 
     @Test

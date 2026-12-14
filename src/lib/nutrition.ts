@@ -9,10 +9,17 @@ export type NutritionValues = {
   fiber_g: number;
   sugar_g: number;
   sodium_mg: number;
+  // Null (or absent) means "not recorded" for this food, which is never the same as zero.
+  vitamin_c_mg?: number | null;
+  calcium_mg?: number | null;
+  iron_mg?: number | null;
+  potassium_mg?: number | null;
+  vitamin_a_ug?: number | null;
 };
 
 const EMPTY: NutritionValues = {
   calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0, sodium_mg: 0,
+  vitamin_c_mg: null, calcium_mg: null, iron_mg: null, potassium_mg: null, vitamin_a_ug: null,
 };
 
 /**
@@ -34,6 +41,10 @@ export function calculateNutrition(food: Food, grams: number): NutritionValues {
   if (!Number.isFinite(grams) || grams <= 0) return { ...EMPTY };
   const f = grams / 100;
   const per = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  // Micronutrients preserve "not recorded": a missing value stays null through the portion
+  // maths instead of turning into a confident zero in the UI.
+  const micro = (v: number | null | undefined) =>
+    typeof v === "number" && Number.isFinite(v) ? round(v * f, 2) : null;
   return {
     calories: round(per(food.calories) * f, 2),
     protein_g: round(per(food.protein_g) * f, 2),
@@ -42,11 +53,23 @@ export function calculateNutrition(food: Food, grams: number): NutritionValues {
     fiber_g: round(per(food.fiber_g) * f, 2),
     sugar_g: round(per(food.sugar_g) * f, 2),
     sodium_mg: round(per(food.sodium_mg) * f, 2),
+    vitamin_c_mg: micro(food.vitamin_c_mg),
+    calcium_mg: micro(food.calcium_mg),
+    iron_mg: micro(food.iron_mg),
+    potassium_mg: micro(food.potassium_mg),
+    vitamin_a_ug: micro(food.vitamin_a_ug),
   };
 }
 /** Sums portions at the same two-decimal scale the server persists, so the two agree exactly. */
 
 export function sumNutrition(items: NutritionValues[]): NutritionValues {
+  const addNullable = (a: number | null | undefined, b: number | null | undefined) => {
+    const left = typeof a === "number" && Number.isFinite(a) ? a : null;
+    const right = typeof b === "number" && Number.isFinite(b) ? b : null;
+    if (left === null) return right;
+    if (right === null) return left;
+    return round(left + right, 2);
+  };
   return items.reduce(
     (acc, n) => ({
       calories: round(acc.calories + n.calories, 2),
@@ -56,6 +79,11 @@ export function sumNutrition(items: NutritionValues[]): NutritionValues {
       fiber_g: round(acc.fiber_g + n.fiber_g, 2),
       sugar_g: round(acc.sugar_g + n.sugar_g, 2),
       sodium_mg: round(acc.sodium_mg + n.sodium_mg, 2),
+      vitamin_c_mg: addNullable(acc.vitamin_c_mg, n.vitamin_c_mg),
+      calcium_mg: addNullable(acc.calcium_mg, n.calcium_mg),
+      iron_mg: addNullable(acc.iron_mg, n.iron_mg),
+      potassium_mg: addNullable(acc.potassium_mg, n.potassium_mg),
+      vitamin_a_ug: addNullable(acc.vitamin_a_ug, n.vitamin_a_ug),
     }),
     { ...EMPTY }
   );

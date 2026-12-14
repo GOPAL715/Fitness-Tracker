@@ -96,7 +96,8 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
   const [customError, setCustomError] = useState<string | null>(null);
   const [customForm, setCustomForm] = useState({
     name: "", barcode: "", calories: "", protein_g: "", carbs_g: "", fat_g: "",
-    fiber_g: "", sugar_g: "", sodium_mg: "",
+    fiber_g: "", sugar_g: "", sodium_mg: "", vitamin_c_mg: "", calcium_mg: "",
+    iron_mg: "", potassium_mg: "", vitamin_a_ug: "",
   });
 
   const { undo: undoOffer, offer: offerUndo, dismiss: dismissUndo, runUndo } = useUndoDelete();
@@ -116,6 +117,29 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     () => round(todayMeals.reduce((s, m) => s + Number(m.fiber_g ?? 0), 0), 1),
     [todayMeals]
   );
+
+  /**
+   * Micronutrient totals for today, straight from the stored meal rows. A value that no meal
+   * recorded stays null so the panel can say "not recorded" instead of showing a false zero.
+   */
+  const todayMicros = useMemo(() => {
+    const sum = (key: "vitamin_c_mg" | "calcium_mg" | "iron_mg" | "potassium_mg" | "vitamin_a_ug") => {
+      let total: number | null = null;
+      for (const m of todayMeals) {
+        const v = m[key];
+        if (typeof v === "number" && Number.isFinite(v)) total = round((total ?? 0) + v, 2);
+      }
+      return total;
+    };
+    return {
+      vitamin_c_mg: sum("vitamin_c_mg"),
+      calcium_mg: sum("calcium_mg"),
+      iron_mg: sum("iron_mg"),
+      potassium_mg: sum("potassium_mg"),
+      vitamin_a_ug: sum("vitamin_a_ug"),
+    };
+  }, [todayMeals]);
+  const hasMicros = Object.values(todayMicros).some((v) => v !== null);
 
   const draftTotals = useMemo(() => {
     if (drafts.length === 0) return null;
@@ -169,6 +193,11 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       fiber_g: num(food.fiber_g),
       sugar_g: num(food.sugar_g),
       sodium_mg: num(food.sodium_mg),
+      vitamin_c_mg: num(food.vitamin_c_mg),
+      calcium_mg: num(food.calcium_mg),
+      iron_mg: num(food.iron_mg),
+      potassium_mg: num(food.potassium_mg),
+      vitamin_a_ug: num(food.vitamin_a_ug),
     });
     setCustomError(null);
     setCustomOpen(true);
@@ -193,8 +222,17 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
     const fiber_g = optional("Fiber", customForm.fiber_g);
     const sugar_g = optional("Sugar", customForm.sugar_g);
     const sodium_mg = optional("Sodium", customForm.sodium_mg);
+    const vitamin_c_mg = optional("Vitamin C", customForm.vitamin_c_mg);
+    const calcium_mg = optional("Calcium", customForm.calcium_mg);
+    const iron_mg = optional("Iron", customForm.iron_mg);
+    const potassium_mg = optional("Potassium", customForm.potassium_mg);
+    const vitamin_a_ug = optional("Vitamin A", customForm.vitamin_a_ug);
     if ([protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg].includes("invalid")) {
       setCustomError(t("nutrition.customMacroInvalid"));
+      return;
+    }
+    if ([vitamin_c_mg, calcium_mg, iron_mg, potassium_mg, vitamin_a_ug].includes("invalid")) {
+      setCustomError(t("nutrition.microsCustomInvalid"));
       return;
     }
     setCustomSaving(true);
@@ -205,6 +243,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
         barcode: customForm.barcode.trim() || null,
         calories,
         protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
+        vitamin_c_mg, calcium_mg, iron_mg, potassium_mg, vitamin_a_ug,
       };
       const saved = customEditingId
         ? await updateCustomFood<Food>(customEditingId, payload)
@@ -212,7 +251,7 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
       const editingId = customEditingId;
       setCustomOpen(false);
       setCustomEditingId(null);
-      setCustomForm({ name: "", barcode: "", calories: "", protein_g: "", carbs_g: "", fat_g: "", fiber_g: "", sugar_g: "", sodium_mg: "" });
+      setCustomForm({ name: "", barcode: "", calories: "", protein_g: "", carbs_g: "", fat_g: "", fiber_g: "", sugar_g: "", sodium_mg: "", vitamin_c_mg: "", calcium_mg: "", iron_mg: "", potassium_mg: "", vitamin_a_ug: "" });
       if (editingId) {
         // Editing refreshes any in-meal draft of the same food to the saved values.
         setDrafts((prev) => prev.map((d) => (d.food.id === saved.id ? { ...d, food: saved } : d)));
@@ -387,6 +426,34 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
         <MacroCard icon={<Droplets size={18} />} label={t("today.fat")} value={totals.fat} unit="g" color="var(--violet)" target={Math.round(calorieTarget * 0.28 / 9)} />
       </div>
 
+      <div className="card">
+        <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", margin: "0 0 4px" }}>{t("nutrition.microsToday")}</h3>
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 14px", lineHeight: 1.5 }}>{t("nutrition.microsNote")}</p>
+        {hasMicros ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 16 }}>
+            {([
+              ["vitamin_c_mg", "nutrition.vitaminCShort", "mg"],
+              ["calcium_mg", "nutrition.calciumShort", "mg"],
+              ["iron_mg", "nutrition.ironShort", "mg"],
+              ["potassium_mg", "nutrition.potassiumShort", "mg"],
+              ["vitamin_a_ug", "nutrition.vitaminAShort", "µg"],
+            ] as const).map(([key, label, unit]) => {
+              const v = todayMicros[key];
+              return (
+                <div key={key}>
+                  <div style={{ fontSize: v === null ? 13 : 20, fontWeight: v === null ? 600 : 800, color: v === null ? "var(--text-muted)" : "var(--text-primary)" }}>
+                    {v === null ? t("today.notRecorded") : `${round(v, 1)} ${unit}`}
+                  </div>
+                  <span className="stat-meta">{t(label)}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p style={{ fontSize: 13, color: "var(--text-faint)", margin: 0 }}>{t("nutrition.microsNone")}</p>
+        )}
+      </div>
+
       <FastingPanel />
 
       <div>
@@ -524,6 +591,13 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
               <div className="flex-col" style={{ gap: 8 }}>
                 {drafts.map((d, idx) => {
                   const v = calculateNutrition(d.food, d.grams);
+                  const microText = [
+                    v.vitamin_c_mg != null ? `${t("nutrition.vitaminCShort")} ${round(v.vitamin_c_mg, 1)} mg` : null,
+                    v.calcium_mg != null ? `${t("nutrition.calciumShort")} ${round(v.calcium_mg, 1)} mg` : null,
+                    v.iron_mg != null ? `${t("nutrition.ironShort")} ${round(v.iron_mg, 1)} mg` : null,
+                    v.potassium_mg != null ? `${t("nutrition.potassiumShort")} ${round(v.potassium_mg, 1)} mg` : null,
+                    v.vitamin_a_ug != null ? `${t("nutrition.vitaminAShort")} ${round(v.vitamin_a_ug, 1)} µg` : null,
+                  ].filter(Boolean).join(" · ");
                   return (
                     <div key={d.key} className="scan-item">
                       <div className="scan-item-head">
@@ -533,6 +607,9 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                             <span>≈{Math.round(v.calories)} kcal</span>
                             <span>{t("nutrition.proteinLine", { value: round(v.protein_g, 1) })}</span>
                           </div>
+                          {microText && (
+                            <div className="stat-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>{microText}</div>
+                          )}
                         </div>
                         <button className="icon-btn" onClick={() => setDrafts((prev) => prev.filter((_, i) => i !== idx))} aria-label={t("nutrition.removeItemAria")}>
                           <X size={15} color="var(--danger)" />
@@ -735,6 +812,33 @@ export default function NutritionView({ meals, mealItems, foods, profile, todayM
                   <div className="form-group">
                     <label className="form-label">{t("nutrition.sodium100Label")}</label>
                     <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.sodium100Label")} value={customForm.sodium_mg} onChange={(e) => setCustomForm({ ...customForm, sodium_mg: e.target.value })} />
+                  </div>
+                  <div>
+                    <div className="stat-label" style={{ marginBottom: 8 }}>{t("nutrition.microsTitle")}</div>
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label className="form-label">{t("nutrition.vitaminC100Label")}</label>
+                        <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.vitaminC100Label")} value={customForm.vitamin_c_mg} onChange={(e) => setCustomForm({ ...customForm, vitamin_c_mg: e.target.value })} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">{t("nutrition.calcium100Label")}</label>
+                        <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.calcium100Label")} value={customForm.calcium_mg} onChange={(e) => setCustomForm({ ...customForm, calcium_mg: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label className="form-label">{t("nutrition.iron100Label")}</label>
+                        <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.iron100Label")} value={customForm.iron_mg} onChange={(e) => setCustomForm({ ...customForm, iron_mg: e.target.value })} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">{t("nutrition.potassium100Label")}</label>
+                        <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.potassium100Label")} value={customForm.potassium_mg} onChange={(e) => setCustomForm({ ...customForm, potassium_mg: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">{t("nutrition.vitaminA100Label")}</label>
+                      <input className="form-input" type="number" min={0} inputMode="decimal" aria-label={t("nutrition.vitaminA100Label")} value={customForm.vitamin_a_ug} onChange={(e) => setCustomForm({ ...customForm, vitamin_a_ug: e.target.value })} />
+                    </div>
                   </div>
                   <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                     <button className="btn btn-secondary" onClick={() => { setCustomOpen(false); setCustomEditingId(null); }}>{t("common.cancel")}</button>
