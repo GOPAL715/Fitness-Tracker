@@ -318,6 +318,7 @@ export const ko: Dictionary = {
   "analytics.timezoneNotice": "시간은 UTC로 표시됩니다 — 로컬 날짜를 위해 프로필에서 시간대를 설정하세요.",
   "analytics.noData": "데이터 없음",
   "progress.title": "진행 상황", "progress.subtitle": "추세, 개인 기록, 시간 경과에 따른 신체 측정",
+  "progress.printReport": "보고서 인쇄",
   "progress.addMeasurement": "측정 추가", "progress.readinessToday": "오늘의 준비도",
   "progress.startedAt": "{value}에서 시작", "progress.noBaseline": "아직 기준선 없음",
   "progress.avgSleep": "평균 수면", "progress.hoursPerNight": "밤당 시간", "progress.avgSteps": "평균 걸음 수",

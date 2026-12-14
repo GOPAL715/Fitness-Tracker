@@ -318,6 +318,7 @@ export const hi: Dictionary = {
   "analytics.timezoneNotice": "समय UTC में दिखाए गए हैं — अपने स्थानीय दिन के लिए प्रोफ़ाइल में अपना समय क्षेत्र सेट करें।",
   "analytics.noData": "कोई डेटा नहीं",
   "progress.title": "प्रगति", "progress.subtitle": "समय के साथ रुझान, व्यक्तिगत रिकॉर्ड और शरीर माप",
+  "progress.printReport": "रिपोर्ट प्रिंट करें",
   "progress.addMeasurement": "माप जोड़ें", "progress.readinessToday": "आज की तत्परता",
   "progress.startedAt": "{value} से शुरू", "progress.noBaseline": "अभी कोई बेसलाइन नहीं",
   "progress.avgSleep": "औसत नींद", "progress.hoursPerNight": "प्रति रात घंटे", "progress.avgSteps": "औसत कदम",

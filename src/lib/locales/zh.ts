@@ -318,6 +318,7 @@ export const zh: Dictionary = {
   "analytics.timezoneNotice": "以 UTC 显示时间——请在个人资料中设置时区以使用本地日期。",
   "analytics.noData": "无数据",
   "progress.title": "进度", "progress.subtitle": "随时间变化的趋势、个人纪录与身体测量",
+  "progress.printReport": "打印报告",
   "progress.addMeasurement": "添加测量", "progress.readinessToday": "今日准备度",
   "progress.startedAt": "起始 {value}", "progress.noBaseline": "尚无基线",
   "progress.avgSleep": "平均睡眠", "progress.hoursPerNight": "每晚小时", "progress.avgSteps": "平均步数",

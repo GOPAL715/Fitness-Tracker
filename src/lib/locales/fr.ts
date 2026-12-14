@@ -318,6 +318,7 @@ export const fr: Dictionary = {
   "analytics.timezoneNotice": "Heures affichées en UTC — définissez votre fuseau horaire dans le Profil pour votre journée locale.",
   "analytics.noData": "Aucune donnée",
   "progress.title": "Progrès", "progress.subtitle": "Tendances, records personnels et mesures corporelles dans le temps",
+  "progress.printReport": "Imprimer le rapport",
   "progress.addMeasurement": "Ajouter une mesure", "progress.readinessToday": "Forme du jour",
   "progress.startedAt": "Départ à {value}", "progress.noBaseline": "Pas encore de référence",
   "progress.avgSleep": "Sommeil moyen", "progress.hoursPerNight": "heures par nuit", "progress.avgSteps": "Pas moyens",

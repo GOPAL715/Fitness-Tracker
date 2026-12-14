@@ -12,10 +12,12 @@ import {
   Sparkles,
   Scale,
   Target,
+  Printer,
 } from "lucide-react";
 import { apiData, type DailyMetric, type Workout, type BodyMetric, type PersonalRecord } from "../lib/api/dataAdapter";
 import type { Goal } from "../lib/types";
 import { BarChart, EmptyState, Modal, SectionHeader, ProgressRing } from "../components/ui";
+import { buildProgressReportHtml } from "../lib/progressReport";
 import { formatDate, round, todayISO, dateOffset } from "../lib/utils";
 import { getTrendsAnalytics, type TrendBucket, type TrendPoint } from "../lib/api/analyticsApi";
 import { useAnalyticsRequest } from "../features/analytics/useAnalyticsRequest";
@@ -68,6 +70,13 @@ export default function ProgressView({ metrics, workouts, records, body, session
     return () => { active = false; };
   }, []);
   const [chartKind, setChartKind] = useState<ChartKind>("readiness");
+
+  function printReport() {
+    const html = buildProgressReportHtml({ metrics, sessions, body, goals, generatedAt: new Date() });
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 
   /*
    * Phase 21: the server-side trend series.
@@ -182,9 +191,14 @@ export default function ProgressView({ metrics, workouts, records, body, session
     <div className="flex-col" style={{ animation: "fadeInUp 0.4s ease both" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <SectionHeader title={t("progress.title")} subtitle={t("progress.subtitle")} />
-        <button className="btn btn-secondary" onClick={() => setOpenBody(true)}>
-          <Plus size={16} /> {t("progress.addMeasurement")}
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn btn-secondary" onClick={printReport}>
+            <Printer size={16} /> {t("progress.printReport")}
+          </button>
+          <button className="btn btn-secondary" onClick={() => setOpenBody(true)}>
+            <Plus size={16} /> {t("progress.addMeasurement")}
+          </button>
+        </div>
       </div>
 
       {/* Momentum summary */}

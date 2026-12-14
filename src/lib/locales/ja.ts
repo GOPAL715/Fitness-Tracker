@@ -318,6 +318,7 @@ export const ja: Dictionary = {
   "analytics.timezoneNotice": "時刻はUTCで表示されています — ローカルの日のためにプロフィールでタイムゾーンを設定してください。",
   "analytics.noData": "データなし",
   "progress.title": "進捗", "progress.subtitle": "傾向、自己記録、身体測定の推移",
+  "progress.printReport": "レポートを印刷",
   "progress.addMeasurement": "測定を追加", "progress.readinessToday": "今日の準備度",
   "progress.startedAt": "開始時 {value}", "progress.noBaseline": "まだベースラインなし",
   "progress.avgSleep": "平均睡眠", "progress.hoursPerNight": "1日あたり時間", "progress.avgSteps": "平均歩数",

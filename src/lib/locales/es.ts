@@ -318,6 +318,7 @@ export const es: Dictionary = {
   "analytics.timezoneNotice": "Horas mostradas en UTC: define tu zona horaria en Perfil para tu día local.",
   "analytics.noData": "Sin datos",
   "progress.title": "Progreso", "progress.subtitle": "Tendencias, récords personales y mediciones corporales en el tiempo",
+  "progress.printReport": "Imprimir informe",
   "progress.addMeasurement": "Añadir medición", "progress.readinessToday": "Preparación de hoy",
   "progress.startedAt": "Empezó en {value}", "progress.noBaseline": "Aún sin base",
   "progress.avgSleep": "Sueño medio", "progress.hoursPerNight": "horas por noche", "progress.avgSteps": "Pasos medios",

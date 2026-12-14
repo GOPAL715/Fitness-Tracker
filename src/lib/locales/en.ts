@@ -645,6 +645,7 @@ export const en = {
   "analytics.noData": "No data",
 
   "progress.title": "Progress",
+  "progress.printReport": "Print report",
   "progress.subtitle": "Trends, personal records, and body measurements over time",
   "progress.addMeasurement": "Add measurement",
   "progress.readinessToday": "Readiness today",
