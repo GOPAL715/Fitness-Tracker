@@ -199,6 +199,7 @@ export const ja: Dictionary = {
   "calendar.sessionFallback": "セッション", "calendar.completedDetail": "完了", "calendar.newRecordTitle": "新記録: {exercise}",
   "calendar.mealFallback": "食事",
   "coach.send": "送信", "coach.sending": "送信中…", "coach.newChat": "新しいチャット", "coach.conversations": "会話",
+  "coach.streamWorking": "コーチが考え中です…",
   "coach.noConversations": "まだ会話はありません。最初の質問で開始されます。",
   "coach.newConversation": "新しい会話", "coach.deleteConversation": "会話を削除", "coach.you": "あなた",
   "coach.memoryTitle": "コーチのメモリー",

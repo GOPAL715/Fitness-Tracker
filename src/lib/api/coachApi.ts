@@ -1,4 +1,4 @@
-import { apiClient, ApiError, json } from "./apiClient";
+import { apiClient, ApiError, API_BASE_URL, getAccessToken, json } from "./apiClient";
 import type { TranslationKey } from "../locales";
 import type { TextVars } from "../insights";
 
@@ -255,12 +255,113 @@ export async function sendConversationMessage(
     ...json({ content, window_days: windowDays }),
     headers,
   });
+  return normaliseSendResult(raw);
+}
+
+type SendConversationRaw = {
+  conversation_id: string;
+  replay?: boolean;
+  user_message?: Partial<CoachStoredMessage> & { insight?: Partial<CoachInsight> | null };
+  assistant_message: Partial<CoachStoredMessage> & { insight?: Partial<CoachInsight> | null };
+};
+
+function normaliseSendResult(raw: SendConversationRaw): SendConversationResult {
   return {
     conversation_id: raw.conversation_id,
     replay: raw.replay === true,
     user_message: raw.user_message ? normaliseStored(raw.user_message) : null,
     assistant_message: normaliseStored(raw.assistant_message),
   };
+}
+
+/**
+ * The stream never produced a usable response (no body reader, connection dropped
+ * mid-stream, or the event sequence ended without a result). Distinct from a server
+ * error event — which arrives as an {@link ApiError} with the server's status — so
+ * callers can safely fall back to the classic endpoint with the same idempotency key:
+ * the user turn was persisted server-side first, so the retry replays instead of
+ * double-sending.
+ */
+export class CoachStreamTransportError extends Error {
+  constructor(message = "Coach stream unavailable") {
+    super(message);
+    this.name = "CoachStreamTransportError";
+  }
+}
+
+/**
+ * Streaming twin of {@link sendConversationMessage}: POSTs to the SSE endpoint and
+ * resolves with the identical result shape on the `result` event. `onStatus` receives
+ * `started`/`working` progress events. A server `error` event throws {@link ApiError}
+ * with the server status (quota, provider unavailable, …); transport failures throw
+ * {@link CoachStreamTransportError} so the caller can fall back to the classic call.
+ */
+export async function streamConversationMessage(
+  conversationId: string,
+  content: string,
+  windowDays: WindowDays = DEFAULT_WINDOW_DAYS,
+  idempotencyKey?: string,
+  onStatus?: (status: "started" | "working") => void,
+): Promise<SendConversationResult> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
+  const token = getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/coach/conversations/${conversationId}/messages/stream`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ content, window_days: windowDays }),
+    });
+  } catch {
+    throw new CoachStreamTransportError("Coach stream request failed");
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, `Coach stream failed (${response.status})`);
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new CoachStreamTransportError("Coach stream has no readable body");
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new CoachStreamTransportError("Coach stream connection dropped");
+    }
+    if (chunk.done) break;
+    buffer += decoder.decode(chunk.value, { stream: true });
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const rawEvent = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const event = parseSseEvent(rawEvent);
+      if (event.name === "started" || event.name === "working") {
+        onStatus?.(event.name);
+      } else if (event.name === "result" && event.data) {
+        return normaliseSendResult(JSON.parse(event.data) as SendConversationRaw);
+      } else if (event.name === "error" && event.data) {
+        const parsed = JSON.parse(event.data) as { status?: number; message?: string };
+        throw new ApiError(parsed.status ?? 502, parsed.message ?? "AI provider unavailable");
+      }
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
+  throw new CoachStreamTransportError("Coach stream ended without a result");
+}
+
+function parseSseEvent(raw: string): { name: string; data: string } {
+  let name = "message";
+  const dataLines: string[] = [];
+  for (const line of raw.split("\n")) {
+    if (line.startsWith("event:")) name = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+  }
+  return { name, data: dataLines.join("\n") };
 }
 
 export type ProposalConfirmResult = {

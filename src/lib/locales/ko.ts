@@ -199,6 +199,7 @@ export const ko: Dictionary = {
   "calendar.sessionFallback": "세션", "calendar.completedDetail": "완료", "calendar.newRecordTitle": "새 기록: {exercise}",
   "calendar.mealFallback": "식사",
   "coach.send": "보내기", "coach.sending": "보내는 중…", "coach.newChat": "새 채팅", "coach.conversations": "대화",
+  "coach.streamWorking": "코치가 작업 중입니다…",
   "coach.noConversations": "아직 대화가 없습니다. 첫 질문으로 시작하세요.",
   "coach.newConversation": "새 대화", "coach.deleteConversation": "대화 삭제", "coach.you": "본인",
   "coach.memoryTitle": "코치 메모리",

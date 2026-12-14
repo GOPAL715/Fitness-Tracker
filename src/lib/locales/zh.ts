@@ -199,6 +199,7 @@ export const zh: Dictionary = {
   "calendar.sessionFallback": "训练", "calendar.completedDetail": "已完成", "calendar.newRecordTitle": "新纪录：{exercise}",
   "calendar.mealFallback": "餐食",
   "coach.send": "发送", "coach.sending": "发送中…", "coach.newChat": "新聊天", "coach.conversations": "对话",
+  "coach.streamWorking": "教练正在处理中…",
   "coach.noConversations": "尚无对话——您的第一个问题将开启一段对话。",
   "coach.newConversation": "新对话", "coach.deleteConversation": "删除对话", "coach.you": "您",
   "coach.memoryTitle": "教练记忆",

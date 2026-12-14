@@ -61,7 +61,9 @@ function stubFetch(status: number, body: unknown = {}) {
 }
 
 function messageCalls() {
-  return calls.filter((c) => c.url.includes("/messages") && c.method === "POST");
+  // Classic (non-stream) message posts only: the SSE twin is attempted first and these
+  // tests pin the classic idempotency-key contract it falls back to on transport failure.
+  return calls.filter((c) => c.url.includes("/messages") && !c.url.endsWith("/messages/stream") && c.method === "POST");
 }
 
 const VALID = {
@@ -179,12 +181,18 @@ describe("CoachView", () => {
     render(<CoachView fallbackInput={fallbackInput} />);
     ask();
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
-    const firstKey = messageCalls()[0].headers["idempotency-key"];
+    // The first attempt goes to the stream endpoint now; its key is the one that must persist.
+    const allPosts = () => calls.filter((c) => c.url.includes("/messages") && c.method === "POST");
+    const firstKey = allPosts()[0].headers["idempotency-key"];
+    expect(firstKey).toBeTruthy();
 
     stubFetch(200, VALID);
     ask();
-    await waitFor(() => expect(messageCalls()).toHaveLength(2));
-    expect(messageCalls()[1].headers["idempotency-key"]).toBe(firstKey);
+    // Retry: stream attempt (transport-fails against the stub) + classic fallback, same key throughout.
+    await waitFor(() => expect(allPosts().length).toBeGreaterThanOrEqual(3));
+    for (const call of allPosts()) {
+      expect(call.headers["idempotency-key"]).toBe(firstKey);
+    }
   });
 
   it("mints a new key when the user clears the form for a new question", async () => {

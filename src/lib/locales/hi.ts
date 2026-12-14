@@ -199,6 +199,7 @@ export const hi: Dictionary = {
   "calendar.sessionFallback": "सत्र", "calendar.completedDetail": "पूर्ण", "calendar.newRecordTitle": "नया रिकॉर्ड: {exercise}",
   "calendar.mealFallback": "भोजन",
   "coach.send": "भेजें", "coach.sending": "भेजा जा रहा है…", "coach.newChat": "नई चैट", "coach.conversations": "बातचीत",
+  "coach.streamWorking": "कोच काम कर रहा है…",
   "coach.noConversations": "अभी कोई बातचीत नहीं — आपका पहला प्रश्न एक शुरू करेगा।",
   "coach.newConversation": "नई बातचीत", "coach.deleteConversation": "बातचीत हटाएँ", "coach.you": "आप",
   "coach.memoryTitle": "कोच मेमोरी",

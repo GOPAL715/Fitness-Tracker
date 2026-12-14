@@ -199,6 +199,7 @@ export const de: Dictionary = {
   "calendar.sessionFallback": "Session", "calendar.completedDetail": "Erledigt", "calendar.newRecordTitle": "Neuer Rekord: {exercise}",
   "calendar.mealFallback": "Mahlzeit",
   "coach.send": "Senden", "coach.sending": "Wird gesendet…", "coach.newChat": "Neuer Chat", "coach.conversations": "Gespräche",
+  "coach.streamWorking": "Der Coach arbeitet…",
   "coach.noConversations": "Noch keine Gespräche — deine erste Frage startet eins.",
   "coach.newConversation": "Neues Gespräch", "coach.deleteConversation": "Gespräch löschen", "coach.you": "Du",
   "coach.memoryTitle": "Coach-Gedächtnis",

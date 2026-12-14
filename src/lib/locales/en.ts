@@ -447,6 +447,7 @@ export const en = {
 
   "coach.send": "Send",
   "coach.sending": "Sending…",
+  "coach.streamWorking": "Coach is working…",
   "coach.newChat": "New chat",
   "coach.conversations": "Conversations",
   "coach.noConversations": "No conversations yet — your first question starts one.",

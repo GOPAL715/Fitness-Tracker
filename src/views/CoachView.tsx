@@ -4,6 +4,7 @@ import { EmptyState } from "../components/ui";
 import {
   coachErrorMessage, confirmProposal, createConversation, createMemory, deleteConversation, deleteMemory,
   dismissProposal, getConversation, listConversations, listMemories, newIdempotencyKey, sendConversationMessage,
+  streamConversationMessage, CoachStreamTransportError,
   applyAdaptation, dismissAdaptation, evaluateAdaptations, getAdaptations,
   ALLOWED_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, MAX_QUESTION_LENGTH,
   COACH_MEMORY_KINDS,
@@ -40,6 +41,7 @@ export default function CoachView({ fallbackInput }: Props) {
   const [memoryKind, setMemoryKind] = useState<CoachMemoryKind>("fact");
   const [memoryDraft, setMemoryDraft] = useState("");
   const [loading, setLoading] = useState(false);
+  const [streamWorking, setStreamWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [memoryError, setMemoryError] = useState<string | null>(null);
@@ -147,7 +149,21 @@ export default function CoachView({ fallbackInput }: Props) {
         setActiveId(conversationId);
         setConversations((prev) => [created, ...prev]);
       }
-      const result = await sendConversationMessage(conversationId, content, windowDays, pendingKeyFor(content));
+      const streamKey = pendingKeyFor(content);
+      let result;
+      try {
+        result = await streamConversationMessage(conversationId, content, windowDays, streamKey, (s) => {
+          setStreamWorking(s === "working");
+        });
+      } catch (err) {
+        // Transport failure only: the server persists the user turn before calling the
+        // provider, so retrying the classic endpoint with the same key replays safely.
+        // Server error events (quota, provider down) surface through the outer handler.
+        if (!(err instanceof CoachStreamTransportError)) throw err;
+        result = await sendConversationMessage(conversationId, content, windowDays, streamKey);
+      } finally {
+        setStreamWorking(false);
+      }
       if (result.replay) {
         const detail = await getConversation(conversationId);
         setMessages(detail.messages);
@@ -591,6 +607,11 @@ export default function CoachView({ fallbackInput }: Props) {
             {loading ? t("coach.sending") : question.trim() ? t("coach.send") : t("coach.getInsights")}
           </button>
         </div>
+        {loading && streamWorking && (
+          <p className="stat-meta" role="status" style={{ margin: "0 0 8px", textAlign: "right" }}>
+            {t("coach.streamWorking")}
+          </p>
+        )}
 
         {error && (
           <div className="form-error" role="alert">
