@@ -36,6 +36,7 @@ import { createCheckout } from "../lib/api/billingApi";
 import { isRunningInNativeShell } from "../lib/nativeShell";
 import { biometricAvailable, isBiometricLockEnabled, setBiometricLockEnabled } from "../lib/biometricLock";
 import { diagnosticsExport } from "../lib/diagnostics";
+import { createCalendarToken, revokeCalendarToken } from "../lib/api/calendarFeedApi";
 import { fromDisplayWeight, normalizeUnits, toDisplayWeight, weightUnit } from "../lib/units";
 import { useLocale } from "../lib/i18n";
 import { translate, type TranslationKey } from "../lib/locales/en";
@@ -376,6 +377,8 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [disableCode, setDisableCode] = useState("");
   const [sessions, setSessions] = useState<AuthSessionInfo[]>([]);
   const [biometricOn, setBiometricOn] = useState(() => isBiometricLockEnabled());
+  const [calendarBusy, setCalendarBusy] = useState<"create" | "revoke" | null>(null);
+  const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
   const totpEnabled = totpEnabledOverride ?? authUser?.totpEnabled ?? false;
 
   async function toggleBiometricLock(next: boolean) {
@@ -395,6 +398,33 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
     a.download = "fittrack-diagnostics.json";
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function copyCalendarFeed() {
+    setCalendarBusy("create");
+    setCalendarNotice(null);
+    try {
+      const result = await createCalendarToken();
+      await navigator.clipboard.writeText(result.feedUrl);
+      setCalendarNotice(t("calendarFeed.copied"));
+    } catch {
+      setCalendarNotice(t("calendarFeed.failed"));
+    } finally {
+      setCalendarBusy(null);
+    }
+  }
+
+  async function revokeCalendarFeed() {
+    setCalendarBusy("revoke");
+    setCalendarNotice(null);
+    try {
+      await revokeCalendarToken();
+      setCalendarNotice(t("calendarFeed.revoked"));
+    } catch {
+      setCalendarNotice(t("calendarFeed.failed"));
+    } finally {
+      setCalendarBusy(null);
+    }
   }
 
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
@@ -983,6 +1013,20 @@ const [pushNotice, setPushNotice] = useState<string | null>(null);
               {t("profile.deleteAccount")}
             </button>
           )}
+        </div>
+
+        <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{t("calendarFeed.title")}</div>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>{t("calendarFeed.hint")}</p>
+          {calendarNotice && <p className="stat-meta" role="status" style={{ margin: "6px 0 0" }}>{calendarNotice}</p>}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+            <button className="btn btn-secondary btn-sm" onClick={() => void copyCalendarFeed()} disabled={calendarBusy !== null}>
+              {calendarBusy === "create" ? t("profile.preparing") : t("calendarFeed.copy")}
+            </button>
+            <button className="btn btn-secondary btn-sm" onClick={() => void revokeCalendarFeed()} disabled={calendarBusy !== null}>
+              {calendarBusy === "revoke" ? t("profile.preparing") : t("calendarFeed.revoke")}
+            </button>
+          </div>
         </div>
 
         <div style={{ marginTop: 14 }}>

@@ -92,7 +92,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/v1/auth/**", "/api/auth/**", "/actuator/health",
-                                "/actuator/health/**", "/api/v1/health", "/api/v1/billing/webhook").permitAll()
+                                "/actuator/health/**", "/api/v1/health", "/api/v1/billing/webhook",
+                                "/api/v1/calendar/feed/**").permitAll()
                         .anyRequest().authenticated())
                 // Order is load-bearing: JWT first so the limiter can key by user identity,
                 // then the Phase 16 headers/rate-limit filter, which needs that identity.
