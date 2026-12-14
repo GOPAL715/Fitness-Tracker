@@ -124,10 +124,11 @@ class SocialAcceptanceTest extends AbstractAcceptanceTest {
         befriend(a, b);
 
         MvcResult created = postAs(a, "/api/v1/challenges",
-                "{\"title\":\"December Workouts\",\"metric\":\"WORKOUTS\",\"target\":2,"
+                "{\"title\":\"December Workouts\",\"metric\":\"WORKOUTS\",\"target\":2,\"visibility\":\"public\","
                         + "\"starts_on\":\"2026-12-01\",\"ends_on\":\"2026-12-31\"}");
         assertStatus(created, 200);
         String challengeId = json(created).path("id").asText();
+        assertThat(json(created).path("visibility").asText()).isEqualTo("public");
         assertThat(json(created).path("joined").asBoolean()).isTrue();
 
         seedSession(a, "2026-12-05", 40);
@@ -177,6 +178,32 @@ class SocialAcceptanceTest extends AbstractAcceptanceTest {
         assertStatus(mvc.perform(delete("/api/v1/challenges/" + challengeId + "/leave")
                 .header("Authorization", "Bearer " + a.access())).andReturn(), 200);
         assertStatus(getAs(a, "/api/v1/challenges/" + challengeId), 404);
+    }
+
+    @Test
+    @DisplayName("challenge visibility: private by default, hidden from discover, join-by-id 404")
+    void challengeVisibilityDefaultsPrivate() throws Exception {
+        Session a = registerWithEmail("vis-a@example.test");
+        Session b = registerWithEmail("vis-b@example.test");
+
+        // No visibility field: the creator opted into nothing, so the challenge is private.
+        MvcResult created = postAs(a, "/api/v1/challenges",
+                "{\"title\":\"Private Goal\",\"metric\":\"WORKOUTS\",\"target\":2,"
+                        + "\"starts_on\":\"2026-12-01\",\"ends_on\":\"2026-12-31\"}");
+        assertStatus(created, 200);
+        assertThat(json(created).path("visibility").asText()).isEqualTo("private");
+        String challengeId = json(created).path("id").asText();
+
+        // A private challenge never appears in another user's discover list...
+        assertThat(json(getAs(b, "/api/v1/challenges/discover")).toString())
+                .as("private challenges stay out of discover").doesNotContain(challengeId);
+        // ...and cannot be joined by guessing its id.
+        assertStatus(postAs(b, "/api/v1/challenges/" + challengeId + "/join", "{}"), 404);
+
+        // An unrecognised visibility is rejected, not silently treated as private or public.
+        assertThat(postAs(a, "/api/v1/challenges",
+                "{\"title\":\"Bad Visibility\",\"metric\":\"WORKOUTS\",\"target\":2,\"visibility\":\"everyone\"}")
+                .getResponse().getStatus()).isEqualTo(400);
     }
 
     @Test

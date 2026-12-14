@@ -14,7 +14,7 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | View | Purpose |
 | --- | --- |
 | **Today** | Daily readiness, recommended action, vitals, nutrition and habit snapshot |
-| **Workouts** | Weekly plan, set-level logging with rest timer, plate calculator and last-performance progression suggestions, GPS outdoor recording (run/walk/cycle/hike) with route history, templates, 39-exercise library, session history |
+| **Workouts** | Weekly plan, set-level logging with rest timer, plate calculator and last-performance progression suggestions, GPS outdoor recording (run/walk/cycle/hike) with route history, guided multi-week programs that enroll into owned templates, templates, 39-exercise library, session history |
 | **Progress** | Readiness/sleep/step/HRV trends, training volume, muscle balance, PRs, body measurements, goal progress, opt-in weekly leaderboard |
 | **Nutrition** | Macro rings, manual meal composition (incl. barcode lookup and voice search), AI photo scanner, intermittent-fasting timer and history, macro breakdown, micronutrients (vitamin C, calcium, iron, potassium, vitamin A) with honest “not recorded” gaps, 3,165-food USDA catalog, weekly summary |
 | **Reminders** | Recurring reminders with quiet hours, timezones and a per-occurrence delivery ledger |
@@ -23,7 +23,7 @@ The app is organised around twelve primary tabs (plus an admin-only tab):
 | **Coach** | Chat-based AI coaching over persisted conversations and user-controlled memory notes; suggested workout plans are previewed and applied to templates only on explicit confirm, with a labelled local fallback when no provider is configured. A deterministic, provider-free review can propose small, explained changes to calorie, protein, session, weekly-minute and step targets; nothing is written until the user applies it, stale proposals are refused, and missing data is shown as a gap instead of a guess |
 | **History** | Month calendar with per-day dots and full day summaries, plus a filterable timeline |
 | **Friends** | Find training partners by exact email, friend requests, friends list, friends' workout activity with comments |
-| **Challenges** | Time-boxed goals (workouts/minutes/steps) with friend invites, participant comments and live leaderboards measured from tracked data |
+| **Challenges** | Time-boxed goals (workouts/minutes/steps) with friend invites, participant comments and live leaderboards measured from tracked data; private by default, optionally public for discover-and-join |
 | **Profile** | Goals and targets, units preference, theme (dark/light), security (password, 2FA, sessions), device integrations, account export/deletion, privacy |
 | **Admin** (admins only) | Deployment totals, account management and a full JSON backup download |
 
@@ -155,6 +155,7 @@ docs/
   architecture.md            layering, data flow, key decisions
   food-scanner.md            scanner flow, validation, cost control
   adaptive-coach.md         closed-loop target review: rules, guards, API, gaps
+  guided-programs.md        guided program catalog, enrollment copies, challenge visibility
   database.md                tables, indexes, migrations
   PRODUCTION.md              production posture: env, security, backup, rollback
   DEPLOYMENT_VERCEL_RENDER.md  step-by-step Vercel + Render deployment
@@ -235,14 +236,15 @@ See `docs/DEPLOYMENT_VERCEL_RENDER.md` for the deployment sequence and
 
 ## 7. Database migrations
 
-The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V36:
+The active backend uses Flyway migrations in `backend/src/main/resources/db/migration` (V1–V37:
 schema, hardening, health sources, Health Connect, push subscriptions, reminder ledger,
 notification preferences, food/exercise catalogs, auth action tokens, provider OAuth tokens,
 billing mirror, account-feature columns, exercise demo media/animations/filmed demos,
 user-owned custom foods, friendships and challenges, challenge and activity comments,
 coach conversations, memories and proposals, fasting periods, GPS activity tracks, the
 second exercise batch, per-food micronutrients, per-meal micronutrient totals, the
-full validated USDA catalog expansion, and user-confirmed adaptive target proposals). The historical `supabase/migrations` directory is
+full validated USDA catalog expansion, user-confirmed adaptive target proposals, guided
+programs and opt-in public challenge visibility). The historical `supabase/migrations` directory is
 retained for reference and is not applied by the Spring backend. The chain's contiguity is
 pinned by `BackupRestoreAcceptanceTest`.
 
@@ -348,8 +350,8 @@ powershell -File scripts/qa-live-providers.ps1   # ENABLED/DEGRADED/DOWN per int
 
 ## 13. Testing
 
-687 frontend tests (Vitest + Testing Library, 58 files) cover the pure business logic and the
-real components with HTTP intercepted at the fetch boundary; 962 backend tests cover the API
+695 frontend tests (Vitest + Testing Library, 60 files) cover the pure business logic and the
+real components with HTTP intercepted at the fetch boundary; 966 backend tests cover the API
 through MockMvc against a Testcontainers PostgreSQL (auth incl. TOTP/recovery/Google, ownership
 matrix, scanner, coach, health ingest/Fitbit, reminders, push, billing webhooks + entitlements,
 admin, CSV import/export, calendar wire contract). Highlights:
@@ -375,6 +377,8 @@ admin, CSV import/export, calendar wire contract). Highlights:
   blank-AI-key reporting as `not_configured` on both providers
 - adaptive target review: rule maths and bounds, honest gaps, atomic apply, stale-proposal
   conflict, cooldown, one-pending-per-user and cross-user 404
+- guided programs (catalog shape, enrollment copying owned templates once, complete/drop
+  lifecycle) and challenge visibility (private by default, public discover/join, invalid 400)
 
 ```bash
 npm run test
@@ -453,7 +457,10 @@ is a browser-side path that needs no native app: export from the Health app, unz
 resting HR, HRV, active energy, workout minutes). Garmin's API is partner-approved only. GPS
 outdoor recording (run/walk/cycle/hike) runs in the browser via geolocation with the server
 recomputing distance from the track points; there is still no watch app or native passive sync.
-See `docs/account-and-integrations.md`.
+A Capacitor shell configuration (bundled web build, safe-area support) lives in `native/` as
+reviewable source — the generated Android/iOS projects are built with `cap add` on a machine
+with the SDKs, and the watch-lite boundary is documented there rather than shipped half-built.
+See `docs/account-and-integrations.md` and `native/README.md`.
 
 **Offline: shell cached, mutations queued, data online.** The service worker caches the app shell so
 AI FitTrack opens without a connection, and deliberately never caches private health data. Workout

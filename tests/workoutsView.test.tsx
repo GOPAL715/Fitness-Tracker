@@ -20,8 +20,14 @@ let calls: Call[] = [];
 
 function stubFetch(status: number) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    // The guided-programs panel mounts with the plan tab and reads its catalog; those reads are
+    // not the row mutations asserted below, so they are answered but not counted as calls.
+    if (url.includes("/programs")) {
+      return { ok: true, status: 200, json: async () => [] } as Response;
+    }
     calls.push({
-      url: String(input),
+      url,
       method: init?.method ?? "GET",
       headers: (init?.headers as Record<string, string>) ?? {},
     });

@@ -96,6 +96,7 @@ public class SocialController {
             @Size(max = 2000) String description,
             @NotBlank @Pattern(regexp = "WORKOUTS|MINUTES|STEPS") String metric,
             @NotNull @Positive BigDecimal target,
+            @Pattern(regexp = "private|public") String visibility,
             LocalDate startsOn,
             LocalDate endsOn) {}
 
@@ -106,7 +107,7 @@ public class SocialController {
     public Map<String, Object> createChallenge(@Valid @RequestBody CreateChallengeRequest body,
                                                @AuthenticationPrincipal String user) {
         return service.createChallenge(owner(user), body.title(), body.description(), body.metric(),
-                body.target(), body.startsOn(), body.endsOn());
+                body.target(), body.visibility(), body.startsOn(), body.endsOn());
     }
 
     @GetMapping("/challenges")

@@ -7,7 +7,7 @@ import {
   leaveChallenge, listChallengeComments, listIncomingInvites, listMyChallenges,
   postChallengeComment,
   type Challenge, type ChallengeComment, type ChallengeDetail, type ChallengeInvite,
-  type ChallengeMetric, type FriendRef,
+  type ChallengeMetric, type ChallengeVisibility, type FriendRef,
 } from "../lib/api/socialApi";
 import { ApiError } from "../lib/api/apiClient";
 import { formatDate, relativeTime } from "../lib/utils";
@@ -50,6 +50,7 @@ export default function ChallengesView() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: "", description: "", metric: "WORKOUTS" as ChallengeMetric, target: "", ends_on: defaultEndsOn(),
+    visibility: "private" as ChallengeVisibility,
   });
   const [comments, setComments] = useState<ChallengeComment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
@@ -163,9 +164,10 @@ export default function ChallengesView() {
         description: form.description.trim() || null,
         metric: form.metric,
         target,
+        visibility: form.visibility,
         ends_on: form.ends_on || null,
       });
-      setForm({ title: "", description: "", metric: "WORKOUTS", target: "", ends_on: defaultEndsOn() });
+      setForm({ title: "", description: "", metric: "WORKOUTS", target: "", ends_on: defaultEndsOn(), visibility: "private" });
       await load();
     } catch (e) {
       setCreateError(failureMessage(e, t("challenges.createError")));
@@ -249,6 +251,14 @@ export default function ChallengesView() {
             </div>
           </div>
           <div className="form-group">
+            <label className="form-label">{t("challenges.visibilityLabel")}</label>
+            <select className="form-select" value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value as ChallengeVisibility })} aria-label={t("challenges.visibilityLabel")}>
+              <option value="private">{t("challenges.visibilityPrivate")}</option>
+              <option value="public">{t("challenges.visibilityPublic")}</option>
+            </select>
+            <span className="stat-meta">{t("challenges.visibilityHint")}</span>
+          </div>
+          <div className="form-group">
             <label className="form-label">{t("challenges.descriptionLabel")}</label>
             <input className="form-input" placeholder={t("challenges.descriptionPlaceholder")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
@@ -282,6 +292,7 @@ export default function ChallengesView() {
                 </div>
                 <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "8px 0 10px", lineHeight: 1.5 }}>
                   {c.target} {metricLabel(c.metric)} · {t("challenges.endsOnLower", { date: formatDate(c.ends_on) })} · {t("challenges.participantsIn", { count: c.participant_count })}
+                  {c.visibility === "public" && <> · {t("challenges.visibilityPublic")}</>}
                 </p>
                 <div className="stat-bar" style={{ marginBottom: 6 }}>
                   <div className="stat-bar-fill" style={{ width: `${progressPct(c)}%`, background: "var(--accent)" }} />

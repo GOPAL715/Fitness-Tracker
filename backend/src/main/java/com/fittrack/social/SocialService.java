@@ -266,6 +266,7 @@ public class SocialService {
         out.put("title", row.get("title"));
         out.put("description", row.get("description"));
         out.put("metric", row.get("metric"));
+        out.put("visibility", row.get("visibility") == null ? "private" : row.get("visibility"));
         out.put("target", target);
         out.put("starts_on", String.valueOf(row.get("starts_on")));
         out.put("ends_on", String.valueOf(row.get("ends_on")));
@@ -278,10 +279,16 @@ public class SocialService {
 
     @Transactional
     public Map<String, Object> createChallenge(UUID creator, String title, String description,
-                                               String metric, BigDecimal target,
+                                               String metric, BigDecimal target, String visibility,
                                                LocalDate startsOn, LocalDate endsOn) {
         if (!"WORKOUTS".equals(metric) && !"MINUTES".equals(metric) && !"STEPS".equals(metric)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metric must be WORKOUTS, MINUTES or STEPS");
+        }
+        // V37: visibility is opt-in. Anything absent is private; an unrecognised value is a client
+        // error rather than silently defaulting, so a mistyped "Public" cannot surprise the creator.
+        String vis = visibility == null || visibility.isBlank() ? "private" : visibility;
+        if (!"private".equals(vis) && !"public".equals(vis)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "visibility must be private or public");
         }
         if (target == null || target.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "target must be greater than zero");
@@ -292,9 +299,9 @@ public class SocialService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ends_on must not be before starts_on");
         }
         UUID id = UUID.randomUUID();
-        jdbc.update("insert into challenges(id,creator_id,title,description,metric,target,starts_on,ends_on)"
-                        + " values (CAST(? AS uuid),CAST(? AS uuid),?,?,?,?,?,?)",
-                id, creator, title, description, metric, target, starts, ends);
+        jdbc.update("insert into challenges(id,creator_id,title,description,metric,target,visibility,starts_on,ends_on)"
+                        + " values (CAST(? AS uuid),CAST(? AS uuid),?,?,?,?,?,?,?)",
+                id, creator, title, description, metric, target, vis, starts, ends);
         jdbc.update("insert into challenge_participants(challenge_id,user_id) values (CAST(? AS uuid),CAST(? AS uuid))",
                 id, creator);
         return challengeView(challengeRow(id), creator);
@@ -308,8 +315,10 @@ public class SocialService {
     }
 
     public List<Map<String, Object>> discoverable(UUID user) {
+        // V37: discover lists only challenges their creator explicitly made public. A private
+        // challenge is reachable only to participants and invitees, exactly as before.
         return jdbc.queryForList(
-                "select c.* from challenges c where not exists"
+                "select c.* from challenges c where c.visibility='public' and not exists"
                         + " (select 1 from challenge_participants p where p.challenge_id=c.id and p.user_id=CAST(? AS uuid))"
                         + " order by c.created_at desc limit 50", user)
                 .stream().map(row -> challengeView(row, user)).toList();
@@ -348,6 +357,11 @@ public class SocialService {
         Map<String, Object> row = challengeRow(challengeId);
         if (isParticipant(challengeId, user)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You are already in this challenge");
+        }
+        // Join-by-id is the public path. A private challenge answers 404 to a non-participant,
+        // the same as a missing one; joining it happens through an accepted invite instead.
+        if (!"public".equals(row.get("visibility"))) {
+            throw new NoSuchElementException("Challenge not found");
         }
         jdbc.update("insert into challenge_participants(challenge_id,user_id) values (CAST(? AS uuid),CAST(? AS uuid))",
                 challengeId, user);

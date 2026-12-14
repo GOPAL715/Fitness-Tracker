@@ -21,12 +21,15 @@ export type FriendSearchResult = FriendRef & {
 
 export type ChallengeMetric = "WORKOUTS" | "MINUTES" | "STEPS";
 
+export type ChallengeVisibility = "private" | "public";
+
 export type Challenge = {
   id: string;
   creator_id: string;
   title: string;
   description?: string | null;
   metric: ChallengeMetric;
+  visibility?: ChallengeVisibility;
   target: number;
   starts_on: string;
   ends_on: string;
@@ -65,6 +68,7 @@ export type CreateChallengePayload = {
   description?: string | null;
   metric: ChallengeMetric;
   target: number;
+  visibility?: ChallengeVisibility;
   starts_on?: string | null;
   ends_on?: string | null;
 };

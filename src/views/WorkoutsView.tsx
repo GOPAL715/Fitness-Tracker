@@ -14,6 +14,7 @@ import { formatDate, todayISO, dayIndex, round } from "../lib/utils";
 import { ExerciseLibraryView } from "./ExerciseLibraryView";
 import SessionLogger from "./SessionLogger";
 import { OutdoorPanel } from "../components/OutdoorPanel";
+import GuidedPrograms from "./GuidedPrograms";
 import TemplatesView from "./TemplatesView";
 import { useLocale } from "../lib/i18n";
 import type { TranslationKey } from "../lib/locales";
@@ -371,6 +372,7 @@ export default function WorkoutsView({ workouts, plan, sessions, templates, exer
 
       {subTab === "plan" && (
         <div className="flex-col" style={{ gap: 10 }}>
+          <GuidedPrograms onEnrolled={onRefresh} />
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button className="btn btn-sm" onClick={() => setPlanFormOpen(true)}>
               <Plus size={14} /> {t("workouts.addToPlan")}

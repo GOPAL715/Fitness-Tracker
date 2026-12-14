@@ -248,9 +248,10 @@ describe("ChallengesView", () => {
     render(<ChallengesView />);
     fireEvent.change(await screen.findByPlaceholderText(/december workouts/i), { target: { value: "December Workouts" } });
     fireEvent.change(screen.getByLabelText(/target/i), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText(/visibility/i), { target: { value: "public" } });
     fireEvent.click(screen.getByRole("button", { name: /create challenge/i }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "December Workouts", metric: "WORKOUTS", target: 2 })
+      expect.objectContaining({ title: "December Workouts", metric: "WORKOUTS", target: 2, visibility: "public" })
     ));
 
     fireEvent.click(await screen.findByRole("button", { name: /^join$/i }));
