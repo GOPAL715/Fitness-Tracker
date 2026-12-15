@@ -257,13 +257,16 @@ def paste_card(frame, scene, t, accent):
     card_y = 38
     p = scene_progress(scene, t)
     entrance = ease_out_cubic((t - scene["start"]) / 0.7)
-    zoom = 1.0 + 0.08 * ease_in_out(p)
-    scale = max(card_w / src.width, card_h / src.height) * zoom
+    # Fit-inside (never crop UI text at the edges): scale to fit the card, fill any
+    # letterbox with the screenshot's own corner colour, gentle zoom + vertical drift.
+    zoom = 1.0 + 0.04 * ease_in_out(p)
+    scale = min(card_w / src.width, card_h / src.height) * zoom
     sw, sh = int(src.width * scale), int(src.height * scale)
     scaled = src.resize((sw, sh), Image.LANCZOS)
-    x_off = max(0, (sw - card_w) // 2)
-    y_off = int(max(0, sh - card_h) * ease_in_out(p) * 0.85)
-    cropped = scaled.crop((x_off, y_off, x_off + card_w, y_off + card_h))
+    canvas = Image.new("RGB", (card_w, card_h), scaled.getpixel((2, 2)))
+    pan_y = int((ease_in_out(p) - 0.5) * 48)
+    canvas.paste(scaled, (max(0, (card_w - sw) // 2), max(0, (card_h - sh) // 2) + pan_y))
+    cropped = canvas
     if entrance < 1.0:
         k = 0.94 + 0.06 * entrance
         nw, nh = int(card_w * k), int(card_h * k)
@@ -308,7 +311,9 @@ ACCENTS = {
     "problem": AMBER,
     "feature_gps": CYAN,
     "feature_sync": VIOLET,
+    "feature_food": VIOLET,
     "feature_coach": CYAN,
+    "feature_progress": CYAN,
     "cta": CYAN,
 }
 
@@ -328,7 +333,7 @@ def make_frame(t: float):
 
     if sid == "hook":
         draw_kicker(frame, scene, t, accent, 0, align_left=False)
-        paste_icon(frame, t, scene, W // 2, 330, 300)
+        paste_icon(frame, t, scene, W // 2, 365, 300)
         y = draw_headline(frame, scene, t, accent, 0, 540, size=100, align_left=False)
         draw_body(frame, scene, t, 0, y + 36, size=44, align_left=False)
         draw_subtitle(frame, scene, t, (W - 1000) // 2, 1000)
@@ -376,8 +381,8 @@ def make_frame(t: float):
     if t < 0.4:  # fade in from black
         a = int(220 * (1 - t / 0.4))
         frame.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, a)))
-    if t > 29.35:  # graceful fade to black at the very end
-        a = int(255 * min(1.0, (t - 29.35) / 0.6))
+    if t > SB["duration"] - 0.65:  # graceful fade to black at the very end
+        a = int(255 * min(1.0, (t - (SB["duration"] - 0.65)) / 0.6))
         frame.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, a)))
 
     return np.asarray(frame.convert("RGB"))
@@ -389,7 +394,7 @@ def main():
     if preview:
         outdir = os.path.join(HERE, "preview_frames")
         os.makedirs(outdir, exist_ok=True)
-        for t in (2, 8, 16, 27):
+        for t in (3, 12, 28, 44, 56):
             frame = Image.fromarray(clip.get_frame(float(t)))
             path = os.path.join(outdir, f"frame_{t}s.png")
             frame.save(path)
