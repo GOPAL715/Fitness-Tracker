@@ -1,7 +1,11 @@
-"""Render AI FitTrack promo: Pillow frame compositor inside a MoviePy VideoClip.
+"""Render AI FitTrack promo (landscape v2): Pillow frame compositor in MoviePy.
 
-make_frame(t) draws the whole 1080x1920 frame (gradient background, Ken Burns phone
-card, kinetic headline, burned-in phrase subtitles) so layout is fully deterministic.
+Layout (1920x1080): split-screen scenes put explanatory text on one side and a large
+phone card on the other (alternating sides per feature), so screenshots never fight
+the typography. Hook/Problem/CTA are full-width centered compositions. Ken Burns
+drift on the phone cards, staggered kinetic headline/body/chip reveals, and
+burned-in phrase subtitles anchored in the text zone (never over the phone card).
+
 Usage:
   python render.py --preview   # stills at 2/8/16/27s into preview_frames/
   python render.py             # full render -> final_promo.mp4 (H.264 + AAC, 30fps)
@@ -16,7 +20,8 @@ from moviepy import AudioFileClip, VideoClip
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
-W, H = 1080, 1920
+W, H = 1920, 1080
+M = 90  # side margin
 
 FONT_BOLD = r"C:\Windows\Fonts\segoeuib.ttf"
 FONT_REG = r"C:\Windows\Fonts\segoeui.ttf"
@@ -25,7 +30,7 @@ CYAN = (34, 211, 238)
 VIOLET = (139, 92, 246)
 AMBER = (245, 158, 11)
 WHITE = (248, 250, 252)
-MUTED = (148, 163, 184)
+MUTED = (176, 190, 208)
 INK = (8, 12, 24)
 
 with open(os.path.join(HERE, "storyboard.json"), encoding="utf-8") as f:
@@ -67,15 +72,13 @@ def background(accent):
     for y in range(H):
         f = y / H
         c = tuple(int(top[i] + (bottom[i] - top[i]) * f) for i in range(3))
-        for x in range(0, W, 4):
-            for dx in range(4):
-                if x + dx < W:
-                    px[x + dx, y] = c
+        draw = ImageDraw.Draw(img)
+        draw.line([(0, y), (W, y)], fill=c)
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.ellipse([W - 420, -260, W + 260, 420], fill=accent + (70,))
-    gd.ellipse([-320, H - 480, 360, H + 200], fill=VIOLET + (55,))
-    glow = glow.filter(ImageFilter.GaussianBlur(90))
+    gd.ellipse([W - 520, -320, W + 260, 460], fill=accent + (64,))
+    gd.ellipse([-360, H - 420, 320, H + 260], fill=VIOLET + (50,))
+    glow = glow.filter(ImageFilter.GaussianBlur(110))
     base = img.convert("RGBA")
     base.alpha_composite(glow)
     _bg_cache[accent] = base
@@ -89,14 +92,6 @@ def rounded_mask(w: int, h: int, r: int) -> Image.Image:
 
 
 # ------------------------------------------------------------------- helpers
-def draw_tracked(draw, xy, text, fnt, fill, tracking=8):
-    x, y = xy
-    for ch in text:
-        draw.text((x, y), ch, font=fnt, fill=fill)
-        x += draw.textlength(ch, font=fnt) + tracking
-    return x
-
-
 def text_w(draw, text, fnt, tracking=0):
     if tracking:
         return sum(draw.textlength(c, font=fnt) + tracking for c in text) - tracking
@@ -116,7 +111,6 @@ def scene_progress(scene, t: float) -> float:
 
 
 def subtitle_phrase(scene, t: float):
-    """Current subtitle phrase (<=5 words) from estimated word timings."""
     words = [w for w in WORD_TIMINGS if scene["start"] - 0.01 <= w["start"] < scene["end"]]
     if not words:
         return scene["voiceover_text"]
@@ -129,117 +123,171 @@ def subtitle_phrase(scene, t: float):
             cur = []
     if cur:
         phrases.append(" ".join(cur))
-    # phrase window by cumulative word count share
-    idx = 0
     acc = 0
     for ph in phrases:
-        n = len(ph.split())
-        acc += n
+        acc += len(ph.split())
         if t < scene["start"] + (scene["end"] - scene["start"]) * acc / max(1, len(words)):
             return ph
-        idx += 1
     return phrases[-1]
 
 
-def draw_subtitle(frame, scene, t):
+def draw_subtitle(frame, scene, t, zone_x, zone_w):
     text = subtitle_phrase(scene, t)
-    fnt = font(46, bold=False)
+    fnt = font(44, bold=False)
     tmp = ImageDraw.Draw(frame)
-    while text_w(tmp, text, fnt) > 880 and fnt.size > 30:
+    max_w = zone_w - 60
+    while text_w(tmp, text, fnt) > max_w and fnt.size > 30:
         fnt = font(fnt.size - 4, bold=False)
     tw = text_w(tmp, text, fnt)
-    pad_x, pad_y = 30, 18
-    bw, bh = int(tw + pad_x * 2), int(fnt.size + pad_y * 2 + 8)
-    x0 = (W - bw) // 2
-    y0 = H - 150 - bh
+    pad_x, pad_y = 28, 16
+    bw, bh = int(tw + pad_x * 2), int(fnt.size + pad_y * 2 + 6)
+    x0 = int(zone_x + (zone_w - bw) / 2)
+    y0 = H - 115 - bh
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    od.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=28, fill=(2, 6, 17, 190))
-    od.text(((W - tw) / 2, y0 + pad_y), text, font=fnt, fill=(255, 255, 255, 255))
+    od.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=26, fill=(2, 6, 17, 195))
+    od.text((x0 + (bw - tw) / 2, y0 + pad_y), text, font=fnt, fill=(255, 255, 255, 255))
     frame.alpha_composite(overlay)
 
 
-def draw_headline(frame, scene, t, accent, y=230, size=98, align="center"):
+def draw_kicker(frame, scene, t, accent, x, align_left=True):
+    p = ease_out_cubic((t - scene["start"]) / 0.5)
+    if p <= 0:
+        return
+    fnt = font(38)
+    text = scene["kicker"]
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    tw = text_w(od, text, fnt, tracking=9)
+    tx = x if align_left else (W - tw) / 2
+    # tracked-out kicker
+    cx = tx
+    y = 140 + int((1 - p) * 18)
+    for ch in text:
+        od.text((cx, y), ch, font=fnt, fill=accent + (int(255 * p),))
+        cx += od.textlength(ch, font=fnt) + 9
+    frame.alpha_composite(overlay)
+
+
+def draw_headline(frame, scene, t, accent, x, y, size=92, align_left=True):
     fnt = font(size)
     local = t - scene["start"]
     lines = scene["headline_lines"]
-    lh = int(size * 1.18)
+    lh = int(size * 1.16)
     for i, line in enumerate(lines):
-        p = ease_out_cubic((local - i * 0.16) / 0.55)
+        p = ease_out_cubic((local - i * 0.14) / 0.55)
         if p <= 0:
             continue
-        dy = int((1 - p) * 46)
+        dy = int((1 - p) * 42)
         alpha = int(255 * p)
         color = accent if line == lines[-1] else WHITE
         overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         od = ImageDraw.Draw(overlay)
-        if align == "center":
-            x = (W - text_w(od, line, fnt)) / 2
-        else:
-            x = 90
-        od.text((x, y + i * lh + dy), line, font=fnt, fill=color + (alpha,))
+        tx = x if align_left else (W - text_w(od, line, fnt)) / 2
+        od.text((tx, y + i * lh + dy), line, font=fnt, fill=color + (alpha,))
         frame.alpha_composite(overlay)
+    return y + len(lines) * lh
 
 
-def draw_kicker(frame, scene, t, accent):
-    p = ease_out_cubic((t - scene["start"]) / 0.5)
-    if p <= 0:
-        return
-    fnt = font(40)
-    text = scene["kicker"]
-    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    tw = text_w(od, text, fnt, tracking=10)
-    x = (W - tw) / 2
-    od.text((x, 150 + int((1 - p) * 20)), text, font=fnt, fill=accent + (int(255 * p),))
-    frame.alpha_composite(overlay)
+def draw_body(frame, scene, t, x, y, size=42, align_left=True):
+    fnt = font(size, bold=False)
+    local = t - scene["start"]
+    lh = int(size * 1.35)
+    for i, line in enumerate(scene["body_lines"]):
+        p = ease_out_cubic((local - 0.45 - i * 0.1) / 0.5)
+        if p <= 0:
+            continue
+        dy = int((1 - p) * 30)
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        tx = x if align_left else (W - text_w(od, line, fnt)) / 2
+        od.text((tx, y + i * lh + dy), line, font=fnt, fill=MUTED + (int(255 * p),))
+        frame.alpha_composite(overlay)
+    return y + len(scene["body_lines"]) * lh
+
+
+def draw_chips(frame, scene, t, accent, x, y, max_w):
+    chips = scene.get("chips") or []
+    if not chips:
+        return y
+    fnt = font(34)
+    local = t - scene["start"]
+    # flow-wrap chips into rows
+    rows = []
+    row = []
+    row_w = 0
+    tmp = ImageDraw.Draw(frame)
+    for chip in chips:
+        cw = int(text_w(tmp, chip, fnt) + 56)
+        if row and row_w + 16 + cw > max_w:
+            rows.append(row)
+            row, row_w = [], 0
+        row.append((chip, cw))
+        row_w += cw + (16 if row_w else 0)
+    if row:
+        rows.append(row)
+    cy = y
+    idx = 0
+    for r in rows:
+        cx = x
+        for chip, cw in r:
+            p = ease_out_cubic((local - 0.85 - idx * 0.12) / 0.45)
+            idx += 1
+            if p > 0:
+                alpha = int(255 * p)
+                overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                od = ImageDraw.Draw(overlay)
+                od.rounded_rectangle([cx, cy, cx + cw, cy + 64], radius=32,
+                                     outline=accent + (alpha,), width=3)
+                od.text((cx + 28, cy + 13), chip, font=fnt, fill=WHITE + (alpha,))
+                frame.alpha_composite(overlay)
+            cx += cw + 16
+        cy += 84
+    return cy
 
 
 def paste_card(frame, scene, t, accent):
-    """Phone screenshot card with entrance scale + Ken Burns drift."""
     asset = scene.get("asset")
     if not asset or asset.endswith("ios-icon-1024.png"):
         return
     src = Image.open(os.path.join(ASSETS, asset)).convert("RGB")
-    card_w, card_h = 760, 1280
-    card_x = (W - card_w) // 2
-    card_y = 600
+    card_w, card_h = 452, 1004
+    center_x = 1470 if scene["side"] == "right" else 450
+    card_x = center_x - card_w // 2
+    card_y = 38
     p = scene_progress(scene, t)
     entrance = ease_out_cubic((t - scene["start"]) / 0.7)
-    # cover-scale source, gentle zoom, vertical drift
-    zoom = 1.0 + 0.07 * ease_in_out(p)
-    sw = int(src.width * max(card_w / src.width, card_h / src.height) * zoom)
-    sh = int(src.height * max(card_w / src.width, card_h / src.height) * zoom)
+    zoom = 1.0 + 0.08 * ease_in_out(p)
+    scale = max(card_w / src.width, card_h / src.height) * zoom
+    sw, sh = int(src.width * scale), int(src.height * scale)
     scaled = src.resize((sw, sh), Image.LANCZOS)
-    y_off = int((sh - card_h) * ease_in_out(p) * 0.85)
     x_off = max(0, (sw - card_w) // 2)
+    y_off = int(max(0, sh - card_h) * ease_in_out(p) * 0.85)
     cropped = scaled.crop((x_off, y_off, x_off + card_w, y_off + card_h))
     if entrance < 1.0:
-        nw, nh = int(card_w * (0.92 + 0.08 * entrance)), int(card_h * (0.92 + 0.08 * entrance))
+        k = 0.94 + 0.06 * entrance
+        nw, nh = int(card_w * k), int(card_h * k)
         cropped = cropped.resize((nw, nh), Image.LANCZOS)
     else:
         nw, nh = card_w, card_h
-    mask = rounded_mask(nw, nh, int(52 * nw / card_w)).convert("L")
+    rad = int(44 * nw / card_w)
+    mask = rounded_mask(nw, nh, rad)
     cx = card_x + (card_w - nw) // 2
-    cy = card_y + (card_h - nh) // 2
-    # shadow
+    cy = card_y + (card_h - nh) // 2 + int((1 - entrance) * 24)
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle(
-        [cx, cy + 22, cx + nw, cy + nh + 22], radius=int(52 * nw / card_w), fill=(0, 0, 0, 120))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(24))
+        [cx, cy + 20, cx + nw, cy + nh + 20], radius=rad, fill=(0, 0, 0, 130))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(26))
     frame.alpha_composite(shadow)
     frame.paste(cropped.convert("RGBA"), (cx, cy), mask)
-    # border
     border = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(border).rounded_rectangle(
-        [cx, cy, cx + nw - 1, cy + nh - 1], radius=int(52 * nw / card_w),
-        outline=accent + (200,), width=5)
+        [cx, cy, cx + nw - 1, cy + nh - 1], radius=rad, outline=accent + (210,), width=4)
     frame.alpha_composite(border)
 
 
 def paste_icon(frame, t, scene, cx, cy, size):
     src = Image.open(os.path.join(ASSETS, "ios-icon-1024.png")).convert("RGB")
-    # Trim the white padding baked into the icon export so only the artwork shows.
     gray = src.convert("L")
     bbox = gray.point(lambda v: 255 if v < 200 else 0).getbbox()
     if bbox:
@@ -248,8 +296,7 @@ def paste_icon(frame, t, scene, cx, cy, size):
                 min(src.width, bbox[2] + pad), min(src.height, bbox[3] + pad))
         src = src.crop(bbox)
     p = ease_out_cubic((t - scene["start"]) / 0.7)
-    # slight overshoot (spring-like) via ease on scale
-    s = size * (0.7 + 0.3 * p)
+    s = size * (0.75 + 0.25 * p)
     nw = int(s)
     icon = src.resize((nw, nw), Image.LANCZOS)
     mask = rounded_mask(nw, nw, int(nw * 0.22))
@@ -266,6 +313,13 @@ ACCENTS = {
 }
 
 
+def text_zone(scene):
+    """(x, width) of the text column for split scenes; centered handled separately."""
+    if scene["side"] == "right":
+        return M, 920
+    return 950, 920
+
+
 def make_frame(t: float):
     scene = scene_at(t)
     accent = ACCENTS.get(scene["id"], CYAN)
@@ -273,46 +327,58 @@ def make_frame(t: float):
     sid = scene["id"]
 
     if sid == "hook":
-        paste_icon(frame, t, scene, W // 2, 620, 520)
-        draw_kicker(frame, scene, t, accent)
-        draw_headline(frame, scene, t, accent, y=980, size=112)
+        draw_kicker(frame, scene, t, accent, 0, align_left=False)
+        paste_icon(frame, t, scene, W // 2, 330, 300)
+        y = draw_headline(frame, scene, t, accent, 0, 540, size=100, align_left=False)
+        draw_body(frame, scene, t, 0, y + 36, size=44, align_left=False)
+        draw_subtitle(frame, scene, t, (W - 1000) // 2, 1000)
     elif sid == "problem":
-        draw_kicker(frame, scene, t, accent)
-        draw_headline(frame, scene, t, accent, y=640, size=118, align="left")
+        draw_kicker(frame, scene, t, accent, M)
+        y = draw_headline(frame, scene, t, accent, M, 215, size=104)
+        y = draw_body(frame, scene, t, M, y + 30)
+        draw_chips(frame, scene, t, accent, M, y + 44, 1500)
+        draw_subtitle(frame, scene, t, M, 1000)
     elif sid == "cta":
-        paste_icon(frame, t, scene, W // 2, 560, 460)
-        draw_headline(frame, scene, t, accent, y=880, size=148)
+        paste_icon(frame, t, scene, W // 2, 300, 300)
+        y = draw_headline(frame, scene, t, accent, 0, 520, size=128, align_left=False)
         p = ease_out_cubic((t - scene["start"] - 0.5) / 0.6)
         if p > 0:
             alpha = int(255 * p)
             overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             od = ImageDraw.Draw(overlay)
-            # FREE chip
             chip = "FREE TO START"
-            cf = font(38)
+            cf = font(36)
             cw = int(text_w(od, chip, cf) + 64)
-            cx0 = (W - cw) // 2
-            od.rounded_rectangle([cx0, 1160, cx0 + cw, 1244], radius=42, fill=VIOLET + (alpha,))
-            od.text(((W - text_w(od, chip, cf)) / 2, 1180), chip, font=cf, fill=(255, 255, 255, alpha))
-            # URL pill
             url = "fitness-tracker-sepia-nine.vercel.app"
-            uf = font(40)
-            uw = int(text_w(od, url, uf) + 72)
-            ux0 = (W - uw) // 2
-            od.rounded_rectangle([ux0, 1300, ux0 + uw, 1396], radius=48, fill=CYAN + (alpha,))
-            od.text(((W - text_w(od, url, uf)) / 2, 1324), url, font=uf, fill=INK + (alpha,))
+            uf = font(38)
+            uw = int(text_w(od, url, uf) + 64)
+            total = cw + 24 + uw
+            x0 = (W - total) // 2
+            cy = y + 60
+            tmp = ImageDraw.Draw(frame)
+            od.rounded_rectangle([x0, cy, x0 + cw, cy + 80], radius=40, fill=VIOLET + (alpha,))
+            od.text((x0 + 32, cy + 20), chip, font=cf, fill=(255, 255, 255, alpha))
+            od.rounded_rectangle([x0 + cw + 24, cy, x0 + total, cy + 80], radius=40,
+                                 fill=CYAN + (alpha,))
+            od.text((x0 + cw + 24 + 32, cy + 20), url, font=uf, fill=INK + (alpha,))
             frame.alpha_composite(overlay)
+        draw_body(frame, scene, t, 0, y + 190, size=42, align_left=False)
+        draw_subtitle(frame, scene, t, (W - 1000) // 2, 1000)
     else:
-        draw_kicker(frame, scene, t, accent)
-        draw_headline(frame, scene, t, accent, y=230, size=98)
+        zx, zw = text_zone(scene)
+        draw_kicker(frame, scene, t, accent, zx)
+        y = draw_headline(frame, scene, t, accent, zx, 210, size=92)
+        y = draw_body(frame, scene, t, zx, y + 28)
+        draw_chips(frame, scene, t, accent, zx, y + 40, zw)
         paste_card(frame, scene, t, accent)
+        draw_subtitle(frame, scene, t, zx, zw)
 
-    draw_subtitle(frame, scene, t)
-
+    if t < 0.4:  # fade in from black
+        a = int(220 * (1 - t / 0.4))
+        frame.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, a)))
     if t > 29.35:  # graceful fade to black at the very end
         a = int(255 * min(1.0, (t - 29.35) / 0.6))
-        fade = Image.new("RGBA", (W, H), (0, 0, 0, a))
-        frame.alpha_composite(fade)
+        frame.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, a)))
 
     return np.asarray(frame.convert("RGB"))
 

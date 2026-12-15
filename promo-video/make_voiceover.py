@@ -1,10 +1,11 @@
-"""Generate voiceover.mp3 (edge-tts) and segment it into scenes.
+"""Generate voiceover.mp3 (edge-tts, en-US-AriaNeural) and storyboard.json.
 
-This edge-tts build streams audio without WordBoundary events, so timings are
-estimated from the measured total duration: each word's weight is its character
-length (sentence-final words weigh extra for the pause after punctuation). Scene
-starts land on the exact spoken words by cumulative weight, which keeps cuts and
-subtitles within ~0.3s of the audio; the CTA scene then holds to the fixed 30s end.
+Landscape redesign (v2): explanatory narration describing the product and each
+feature in words, with on-screen body copy and feature chips per scene. Timings are
+estimated from the measured total duration (this edge-tts build streams no word
+boundaries): each word's weight is its character length, sentence-final words weigh
+extra for pauses. Scene cuts land on the exact spoken words by cumulative weight;
+the CTA scene holds to the fixed 30s end.
 """
 import asyncio
 import json
@@ -13,63 +14,81 @@ import os
 import edge_tts
 from moviepy import AudioFileClip
 
-VOICE = "en-US-ChristopherNeural"
-RATE = "+22%"
+VOICE = "en-US-AriaNeural"
+RATE = "+26%"
 
 SEGMENTS = [
     {
         "id": "hook",
         "role": "Hook",
-        "start_word": "Your",
-        "text": "Your fitness journey deserves more than guesswork.",
-        "headline_lines": ["YOUR FITNESS.", "DESERVES", "MORE."],
+        "start_word": "Fitness",
+        "text": "Fitness tracking that finally fits your life. Meet AI FitTrack.",
         "kicker": "AI FITTRACK",
+        "headline_lines": ["YOUR FITNESS.", "DESERVES MORE."],
+        "body_lines": ["Workouts · Nutrition · Recovery — all in one place."],
+        "chips": [],
         "asset": "ios-icon-1024.png",
+        "side": "center",
     },
     {
         "id": "problem",
         "role": "Problem",
-        "start_word": "Scattered",
-        "text": "Scattered apps. Forgotten workouts. No real insight into your progress.",
-        "headline_lines": ["SCATTERED APPS.", "FORGOTTEN", "WORKOUTS."],
+        "start_word": "Tired",
+        "text": "Tired of juggling five apps just to understand one workout?",
         "kicker": "THE PROBLEM",
+        "headline_lines": ["TOO MANY APPS.", "NOT ENOUGH", "INSIGHT."],
+        "body_lines": ["Workouts in one app, food in another,", "steps somewhere else entirely."],
+        "chips": ["LOST WORKOUTS", "GUESSWORK", "NO PROGRESS VIEW"],
         "asset": None,
+        "side": "center",
     },
     {
         "id": "feature_gps",
         "role": "Feature 1 — GPS tracking",
-        "start_word": "Track",
-        "text": "Track every run and ride with live GPS — route, distance, and pace, saved automatically.",
-        "headline_lines": ["EVERY RUN.", "EVERY RIDE.", "RECORDED."],
+        "start_word": "Record",
+        "text": "Record outdoor workouts with live GPS — route, distance, and pace, saved automatically.",
         "kicker": "01 · GPS TRACKING",
+        "headline_lines": ["EVERY RUN.", "EVERY RIDE.", "RECORDED."],
+        "body_lines": ["Live GPS for runs, rides and hikes —", "route, distance and pace, saved", "automatically to your history."],
+        "chips": ["LIVE GPS ROUTE", "DISTANCE", "PACE"],
         "asset": "workouts.png",
+        "side": "right",
     },
     {
         "id": "feature_sync",
         "role": "Feature 2 — Health sync",
-        "start_word": "Sync",
-        "text": "Sync your steps, calories, and weight straight from your phone's health data.",
-        "headline_lines": ["STEPS THAT", "SYNC", "THEMSELVES."],
+        "start_word": "Steps",
+        "text": "Steps, calories, and weight sync straight from your phone's health data.",
         "kicker": "02 · HEALTH SYNC",
+        "headline_lines": ["STEPS THAT", "SYNC", "THEMSELVES."],
+        "body_lines": ["Steps, calories, weight and body fat", "sync from Health Connect and", "Apple Health. No manual logging."],
+        "chips": ["STEPS", "CALORIES", "WEIGHT", "BODY FAT"],
         "asset": "today.png",
+        "side": "left",
     },
     {
         "id": "feature_coach",
         "role": "Feature 3 — AI coach & food scanning",
-        "start_word": "Meet",
-        "text": "Meet your AI coach that adapts your targets, plus instant food scanning with full nutrition.",
-        "headline_lines": ["A COACH THAT", "ADAPTS TO", "YOU."],
+        "start_word": "An",
+        "text": "An AI coach adapts your targets to your data, and food scanning reveals full nutrition instantly.",
         "kicker": "03 · AI COACH",
+        "headline_lines": ["A COACH THAT", "ADAPTS TO", "YOU."],
+        "body_lines": ["Targets adapt to your last 28 days.", "Scan any meal for calories,", "macros and micronutrients."],
+        "chips": ["AI COACH", "FOOD SCAN", "MICRONUTRIENTS"],
         "asset": "coach.png",
+        "side": "right",
     },
     {
         "id": "cta",
         "role": "Call to action",
         "start_word": "AI",
-        "text": "AI FitTrack. Free to start. Try it today.",
-        "headline_lines": ["FIT TRACK"],
+        "text": "AI FitTrack — free to start. Try it today.",
         "kicker": "FREE TO START",
+        "headline_lines": ["FIT TRACK"],
+        "body_lines": [],
+        "chips": [],
         "asset": "ios-icon-1024.png",
+        "side": "center",
     },
 ]
 
@@ -83,7 +102,7 @@ def estimate_word_timings(text: str, total: float):
     for tok in tokens:
         w = len(tok) + 1
         if tok.endswith((".", ",", "!", "?", "—")):
-            w = int(w * 1.7) + 2  # pause after punctuation
+            w = int(w * 1.7) + 2
         weights.append(w)
     total_w = sum(weights)
     words = []
@@ -115,8 +134,6 @@ async def main() -> None:
     for seg in SEGMENTS:
         idx = None
         if seg["id"] == "cta":
-            # "AI" also occurs inside feature_coach ("your AI coach"); the CTA is the
-            # final segment, so anchor from the tail by its exact word count.
             idx = len(words) - len(seg["text"].split())
         else:
             for i in range(cursor, len(words)):
@@ -134,16 +151,19 @@ async def main() -> None:
             "role": seg["role"],
             "start": round(starts[i], 3),
             "end": round(starts[i + 1] if i + 1 < len(SEGMENTS) else TOTAL_DURATION, 3),
-            "headline_lines": seg["headline_lines"],
             "kicker": seg["kicker"],
+            "headline_lines": seg["headline_lines"],
+            "body_lines": seg["body_lines"],
+            "chips": seg["chips"],
             "asset": seg["asset"],
+            "side": seg["side"],
             "voiceover_text": seg["text"],
         })
 
     storyboard = {
-        "title": "AI FitTrack — 30s product promo",
-        "width": 1080,
-        "height": 1920,
+        "title": "AI FitTrack — 30s product promo (landscape v2)",
+        "width": 1920,
+        "height": 1080,
         "fps": 30,
         "duration": TOTAL_DURATION,
         "voice": VOICE,
