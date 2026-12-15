@@ -22,6 +22,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,6 +90,19 @@ class FitTrackHealthPlugin : Plugin() {
             ret.put("granted", granted.containsAll(permissions))
             call.resolve(ret)
         }
+    }
+
+    /**
+     * Whether Firebase is initialized (google-services.json was present at build time).
+     * The web layer gates PushNotifications behind this: the Capacitor push plugin calls
+     * FirebaseMessaging.getInstance(), which CRASHES the process when no FirebaseApp
+     * exists — a JS try/catch cannot recover from that. getApps() is safe either way.
+     */
+    @PluginMethod
+    fun isPushAvailable(call: PluginCall) {
+        val ret = JSObject()
+        ret.put("available", FirebaseApp.getApps(context).isNotEmpty())
+        call.resolve(ret)
     }
 
     @PluginMethod

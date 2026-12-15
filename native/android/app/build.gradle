@@ -73,6 +73,11 @@ dependencies {
     // In-shell Health Connect sync (FitTrackHealthPlugin): same client the companion app uses.
     implementation "androidx.health.connect:connect-client:1.1.0-alpha06"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+    // Compile classpath only needs FirebaseApp for FitTrackHealthPlugin.isPushAvailable;
+    // the push plugin already brings firebase-messaging at runtime (implementation deps
+    // of libraries are not exposed to the app module). Keep the version aligned with the
+    // plugin's firebaseMessagingVersion default (24.1.0). No google-services.json needed.
+    implementation "com.google.firebase:firebase-messaging:24.1.0"
 }
 
 apply from: 'capacitor.build.gradle'

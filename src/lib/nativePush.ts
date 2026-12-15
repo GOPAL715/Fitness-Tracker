@@ -4,17 +4,41 @@ import { detectNativePlatform, isRunningInNativeShell } from "./nativeShell";
 /**
  * Native push registration for the store shells (Capacitor). The plugin is imported
  * dynamically so the web build never bundles it and the browser build is unaffected;
- * on the web `registerNativePush` is a no-op. Registration failures are deliberately
- * silent: without Firebase/APNs configuration (google-services.json / push
- * capability) the OS-level registration cannot complete, and the app must behave
- * exactly as it does today. The server is env-gated the same way (FCM_*), so a
- * missing server configuration also makes delivery a no-op.
+ * on the web `registerNativePush` is a no-op. Registration is additionally gated on
+ * native Firebase availability (`FitTrackHealth.isPushAvailable`): without
+ * google-services.json / GoogleService-Info.plist the Capacitor push plugin crashes
+ * the PROCESS inside FirebaseMessaging.getInstance() — no JS try/catch can recover
+ * from that (found by the first physical-device smoke test). When Firebase is absent
+ * the app must behave exactly as it does today. The server is env-gated the same
+ * way (FCM_*), so a missing server configuration also makes delivery a no-op.
  */
 let started = false;
+
+type PushAvailabilityBridge = {
+  isPushAvailable?: () => Promise<{ available: boolean }>;
+};
+
+/**
+ * True only when the native shell reports an initialized Firebase app. Defaults to
+ * false when the bridge/method is missing (older shells): never touch the push
+ * plugin without this — its register path crashes the process when Firebase was
+ * not configured at build time.
+ */
+async function nativePushConfigured(): Promise<boolean> {
+  const capacitor = (globalThis as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor;
+  const bridge = capacitor?.Plugins?.FitTrackHealth as PushAvailabilityBridge | undefined;
+  if (!bridge?.isPushAvailable) return false;
+  try {
+    return (await bridge.isPushAvailable()).available === true;
+  } catch {
+    return false;
+  }
+}
 
 export async function registerNativePush(): Promise<boolean> {
   if (started || !isRunningInNativeShell()) return false;
   started = true;
+  if (!(await nativePushConfigured())) return false;
   try {
     const { PushNotifications } = await import("@capacitor/push-notifications");
     const permission = await PushNotifications.requestPermissions();

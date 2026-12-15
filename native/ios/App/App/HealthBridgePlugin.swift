@@ -1,6 +1,9 @@
 import Capacitor
 import Foundation
 import HealthKit
+#if canImport(FirebaseCore)
+import FirebaseCore
+#endif
 
 /// In-shell HealthKit bridge: reads steps / active calories / weight / body fat
 /// (the four ingest types, in contract units) for the web layer to upload through
@@ -24,6 +27,7 @@ public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestHealthPermissions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readLast30Days", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confirmSynced", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "isPushAvailable", returnType: CAPPluginReturnPromise),
     ]
 
     private let store = HKHealthStore()
@@ -71,6 +75,16 @@ public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("HealthKit read failed: \(error.localizedDescription)")
             }
         }
+    }
+
+    @objc func isPushAvailable(_ call: CAPPluginCall) {
+        // Mirrors the Android gate: without a Firebase project the push plugin would
+        // crash on FirebaseApp access, so the web layer must not touch it at all.
+        #if canImport(FirebaseCore)
+        call.resolve(["available": FirebaseApp.app() != nil])
+        #else
+        call.resolve(["available": false])
+        #endif
     }
 
     @objc func confirmSynced(_ call: CAPPluginCall) {
