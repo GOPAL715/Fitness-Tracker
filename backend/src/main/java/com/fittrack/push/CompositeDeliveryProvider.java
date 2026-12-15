@@ -2,8 +2,6 @@ package com.fittrack.push;
 
 import com.fittrack.reminder.FailureCategory;
 import com.fittrack.reminder.NotificationDeliveryProvider;
-import org.springframework.context.annotation.Primary;
-import org.springframework.stereotype.Component;
 
 /**
  * Fans one reminder delivery out to every configured channel: web push (browser
@@ -14,7 +12,8 @@ import org.springframework.stereotype.Component;
  * sibling channel's success; a temporary failure anywhere (and no success) stays
  * temporary so the scheduler's bounded retry still applies.
  */
-@Component
+// Not a @Component: PushConfig registers this as the single NotificationDeliveryProvider
+// interface bean (see PushConfig#compositeDeliveryProvider for why).
 public class CompositeDeliveryProvider implements NotificationDeliveryProvider {
 
     private final WebPushDeliveryProvider web;

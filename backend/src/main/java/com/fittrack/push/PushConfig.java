@@ -6,6 +6,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.fittrack.reminder.NotificationDeliveryProvider;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -34,10 +37,10 @@ public class PushConfig {
     }
 
     /**
-     * Concrete-typed provider beans. Declaring them here (instead of component-scanning
-     * both delivery providers) keeps {@link CompositeDeliveryProvider} the single
-     * {@code NotificationDeliveryProvider} candidate for interface injection, while test
-     * configurations can still shadow it with their own @Primary fake.
+     * Concrete provider beans, excluded from autowire candidacy by
+     * {@link #excludeConcreteProvidersFromInterfaceInjection()} so the composite below
+     * is the single {@code NotificationDeliveryProvider} candidate for interface
+     * injection. Test configurations shadow it with their own @Primary fake.
      */
     @Bean
     public WebPushDeliveryProvider webPushDeliveryProvider(PushSubscriptionService subscriptions,
@@ -49,6 +52,42 @@ public class PushConfig {
     public FcmDeliveryProvider fcmDeliveryProvider(JdbcTemplate jdbc, PushProperties properties,
                                                    ObjectMapper mapper, FcmTransport transport) {
         return new FcmDeliveryProvider(jdbc, properties, mapper, transport);
+    }
+
+    /**
+     * The single {@link NotificationDeliveryProvider} interface bean for production.
+     * Built by calling the two sibling provider methods directly (through the CGLite
+     * proxy, so the container instances are reused) because the concrete provider beans
+     * are excluded from autowire candidacy — see
+     * {@link #excludeConcreteProvidersFromInterfaceInjection()}. Declaring the concrete
+     * return types does NOT hide them from interface injection (a bean whose class
+     * implements the interface is a candidate for it), so without the exclusion there
+     * are three candidates and no primary and the context fails to start — the failure
+     * that silently broke every deploy after the native-push batch, masked in tests by
+     * the package-detected {@code @Primary} notification fake.
+     */
+    @Bean
+    public NotificationDeliveryProvider compositeDeliveryProvider(
+            PushSubscriptionService subscriptions, PushProperties properties,
+            JdbcTemplate jdbc, ObjectMapper mapper, FcmTransport transport) {
+        return new CompositeDeliveryProvider(
+                webPushDeliveryProvider(subscriptions, properties),
+                fcmDeliveryProvider(jdbc, properties, mapper, transport));
+    }
+
+    /**
+     * Marks the two concrete provider beans as non-candidates for autowiring so the
+     * composite above is the only {@link NotificationDeliveryProvider} candidate for
+     * interface injection. They remain fully usable beans: created via the methods above
+     * and obtained directly by the composite factory method.
+     */
+    @Bean
+    static BeanDefinitionRegistryPostProcessor excludeConcreteProvidersFromInterfaceInjection() {
+        return (BeanDefinitionRegistry registry) -> {
+            for (String name : new String[]{"webPushDeliveryProvider", "fcmDeliveryProvider"}) {
+                registry.getBeanDefinition(name).setAutowireCandidate(false);
+            }
+        };
     }
 
     private void registerBouncyCastle() {
