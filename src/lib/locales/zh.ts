@@ -654,6 +654,8 @@ export const zh: Dictionary = {
   "health.nativeSyncButton": "同步手机健康数据",
   "health.nativeSyncDone": "已从此手机同步。",
   "health.nativeSyncUnavailable": "此设备上无健康数据。",
+  "health.nativeSyncDenied": "需要权限 — 请允许 AI FitTrack 访问 Health Connect，然后重试。",
+  "health.nativeSyncEmpty": "暂无新的健康数据可同步。请带上手机步行（或先同步可穿戴设备），然后重试。",
   "health.checking": "正在检查已连接的内容…", "health.loadError": "无法加载您的健康集成。未做任何更改。",
   "health.tryAgain": "重试", "health.emptyTitle": "暂无可用集成", "health.emptyMsg": "此版本未识别任何健康服务提供商。",
   "health.originNote": "导入的数据会标记其来源提供商。您输入的内容始终标记为手动录入。",

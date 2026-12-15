@@ -654,6 +654,8 @@ export const pt: Dictionary = {
   "health.nativeSyncButton": "Sincronizar dados de saúde",
   "health.nativeSyncDone": "Sincronizado deste telefone.",
   "health.nativeSyncUnavailable": "Os dados de saúde não estão disponíveis neste dispositivo.",
+  "health.nativeSyncDenied": "Permissão necessária — permita o acesso ao Health Connect para o AI FitTrack e tente novamente.",
+  "health.nativeSyncEmpty": "Ainda não há novos dados de saúde para sincronizar. Caminhe com o telefone (ou sincronize primeiro um wearable) e tente novamente.",
   "health.checking": "Verificando o que está conectado…", "health.loadError": "Não foi possível carregar suas integrações de saúde. Nada foi alterado.",
   "health.tryAgain": "Tentar novamente", "health.emptyTitle": "Nenhuma integração disponível", "health.emptyMsg": "Esta versão não reconhece nenhum provedor de saúde.",
   "health.originNote": "Dados importados são rotulados com o provedor de origem. Tudo o que você digita permanece marcado como entrada manual.",

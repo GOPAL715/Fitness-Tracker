@@ -654,6 +654,8 @@ export const hi: Dictionary = {
   "health.nativeSyncButton": "फ़ोन स्वास्थ्य डेटा सिंक करें",
   "health.nativeSyncDone": "इस फ़ोन से सिंक हो गया।",
   "health.nativeSyncUnavailable": "इस डिवाइस पर स्वास्थ्य डेटा उपलब्ध नहीं है।",
+  "health.nativeSyncDenied": "अनुमति आवश्यक है — AI FitTrack को Health Connect तक पहुँच की अनुमति दें, फिर पुनः प्रयास करें।",
+  "health.nativeSyncEmpty": "सिंक करने के लिए अभी कोई नया स्वास्थ्य डेटा नहीं है। फोन लेकर चलें (या पहले कोई wearable सिंक करें), फिर पुनः प्रयास करें।",
   "health.checking": "जुड़ा हुआ क्या है, जाँच हो रही है…", "health.loadError": "आपके स्वास्थ्य एकीकरण लोड नहीं हो सके। कुछ नहीं बदला गया है।",
   "health.tryAgain": "फिर से प्रयास करें", "health.emptyTitle": "कोई एकीकरण उपलब्ध नहीं", "health.emptyMsg": "यह बिल्ड किसी स्वास्थ्य प्रदाता को नहीं पहचानता।",
   "health.originNote": "आयातित डेटा उसके प्रदाता के साथ लेबल किया जाता है। आप जो कुछ भी टाइप करते हैं वह मैनुअल प्रविष्टि के रूप में चिह्नित रहता है।",

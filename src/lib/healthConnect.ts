@@ -41,7 +41,7 @@ async function ensureDeviceId(platform: string): Promise<string> {
   return device.id;
 }
 
-export type HealthSyncResult = { sent: number; deleted: number; unavailable?: boolean };
+export type HealthSyncResult = { sent: number; deleted: number; unavailable?: boolean; denied?: boolean };
 
 export async function syncHealthConnect(): Promise<HealthSyncResult> {
   const bridge = plugin();
@@ -50,7 +50,7 @@ export async function syncHealthConnect(): Promise<HealthSyncResult> {
   if (!availability.available) return { sent: 0, deleted: 0, unavailable: true };
   if (!availability.granted) {
     const permission = await bridge.requestHealthPermissions();
-    if (!permission.granted) return { sent: 0, deleted: 0 };
+    if (!permission.granted) return { sent: 0, deleted: 0, denied: true };
   }
   const data = await bridge.readLast30Days();
   const records = data.records ?? [];

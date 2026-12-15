@@ -78,7 +78,25 @@ describe("syncHealthConnect", () => {
       },
     });
     const fetchMock = stubFetchOk();
-    await expect(syncHealthConnect()).resolves.toMatchObject({ sent: 0 });
+    await expect(syncHealthConnect()).resolves.toMatchObject({ sent: 0, denied: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports an empty sync without registering a device when Health Connect has no records", async () => {
+    setAuthTokens("token-1");
+    vi.stubGlobal("Capacitor", {
+      getPlatform: () => "android",
+      Plugins: {
+        FitTrackHealth: {
+          available: vi.fn(async () => ({ available: true, granted: true })),
+          requestHealthPermissions: vi.fn(async () => ({ granted: true })),
+          readLast30Days: vi.fn(async () => ({ records: [], deletedIds: [], timezone: "UTC", nextToken: "tok" })),
+          confirmSynced: vi.fn(async () => ({})),
+        },
+      },
+    });
+    const fetchMock = stubFetchOk();
+    await expect(syncHealthConnect()).resolves.toEqual({ sent: 0, deleted: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -654,6 +654,8 @@ export const ja: Dictionary = {
   "health.nativeSyncButton": "電話の健康データを同期",
   "health.nativeSyncDone": "この電話から同期しました。",
   "health.nativeSyncUnavailable": "このデバイスでは健康データを利用できません。",
+  "health.nativeSyncDenied": "権限が必要です — AI FitTrack に Health Connect へのアクセスを許可して、もう一度お試しください。",
+  "health.nativeSyncEmpty": "同期する新しい健康データはまだありません。携帯電話を持って歩くか（またはまずウェラブルを同期して）、もう一度お試しください。",
   "health.checking": "接続状況を確認中…", "health.loadError": "健康インテグレーションを読み込めませんでした。何も変更されていません。",
   "health.tryAgain": "再試行", "health.emptyTitle": "利用可能なインテグレーションはありません", "health.emptyMsg": "このビルドでは健康プロバイダーは認識されません。",
   "health.originNote": "インポートしたデータはそのプロバイダー名付きでラベル付けされます。入力した内容は手動入力として残ります。",

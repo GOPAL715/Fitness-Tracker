@@ -654,6 +654,8 @@ export const ko: Dictionary = {
   "health.nativeSyncButton": "전화 건강 데이터 동기화",
   "health.nativeSyncDone": "이 전화에서 동기화했습니다.",
   "health.nativeSyncUnavailable": "이 기기에서는 건강 데이터를 사용할 수 없습니다.",
+  "health.nativeSyncDenied": "권한이 필요합니다 — AI FitTrack에 Health Connect 액세스를 허용한 후 다시 시도하세요.",
+  "health.nativeSyncEmpty": "동기화할 새 건강 데이터가 아직 없습니다. 전화를 들고 걸은 뒤(또는 먼저 웨어러블을 동기화한 뒤) 다시 시도하세요.",
   "health.checking": "연결 상태 확인 중…", "health.loadError": "건강 통합을 불러오지 못했습니다. 변경된 것은 없습니다.",
   "health.tryAgain": "다시 시도", "health.emptyTitle": "사용 가능한 통합 없음", "health.emptyMsg": "이 빌드는 어떤 건강 공급자도 인식하지 않습니다.",
   "health.originNote": "가져온 데이터는 출처 공급자로 표시됩니다. 입력한 내용은 수동 입력으로 표시됩니다.",

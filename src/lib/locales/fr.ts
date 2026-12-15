@@ -654,6 +654,8 @@ export const fr: Dictionary = {
   "health.nativeSyncButton": "Synchroniser les données santé",
   "health.nativeSyncDone": "Synchronisé depuis ce téléphone.",
   "health.nativeSyncUnavailable": "Les données santé ne sont pas disponibles sur cet appareil.",
+  "health.nativeSyncDenied": "Autorisation requise — autorisez l'accès à Health Connect pour AI FitTrack, puis réessayez.",
+  "health.nativeSyncEmpty": "Aucune nouvelle donnée de santé à synchroniser pour le moment. Marchez avec votre téléphone (ou synchronisez d'abord un appareil portable), puis réessayez.",
   "health.checking": "Vérification de ce qui est connecté…", "health.loadError": "Impossible de charger vos intégrations santé. Rien n'a été modifié.",
   "health.tryAgain": "Réessayer", "health.emptyTitle": "Aucune intégration disponible", "health.emptyMsg": "Cette version ne reconnaît aucun fournisseur de santé.",
   "health.originNote": "Les données importées sont étiquetées avec leur fournisseur d'origine. Tout ce que vous saisissez reste marqué comme saisie manuelle.",

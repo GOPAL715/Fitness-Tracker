@@ -70,7 +70,15 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
     setNativeSyncNotice(null);
     try {
       const result = await syncHealthConnect();
-      setNativeSyncNotice(result.unavailable ? t("health.nativeSyncUnavailable") : t("health.nativeSyncDone"));
+      setNativeSyncNotice(
+        result.unavailable
+          ? t("health.nativeSyncUnavailable")
+          : result.denied
+            ? t("health.nativeSyncDenied")
+            : result.sent === 0 && result.deleted === 0
+              ? t("health.nativeSyncEmpty")
+              : t("health.nativeSyncDone"),
+      );
       if (!result.unavailable) onRefresh?.();
     } catch {
       setNativeSyncNotice(t("health.nativeSyncUnavailable"));

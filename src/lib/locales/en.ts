@@ -1301,6 +1301,8 @@ export const en = {
   "health.nativeSyncButton": "Sync phone health data",
   "health.nativeSyncDone": "Synced from this phone.",
   "health.nativeSyncUnavailable": "Health data is not available on this device.",
+  "health.nativeSyncDenied": "Permission needed — allow Health Connect access for AI FitTrack, then try again.",
+  "health.nativeSyncEmpty": "No new health data to sync yet. Walk with your phone (or sync a wearable first), then try again.",
   "health.subtitle": "Where each health platform stands, and what you have connected.",
   "health.checking": "Checking what is connected…",
   "health.loadError": "Could not load your health integrations. Nothing has been changed.",
