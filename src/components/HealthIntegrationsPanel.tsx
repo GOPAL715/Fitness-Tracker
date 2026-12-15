@@ -195,6 +195,13 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
                   await connectHealthProvider({
                     provider: integration.provider,
                     device_name: integration.label,
+                    // Stable identity for the panel-registered Health Connect row: without
+                    // an external id the server upsert cannot match (its unique index is
+                    // partial on non-null external ids) and every Connect tap inserted a
+                    // duplicate placeholder row (physical-smoke finding).
+                    ...(integration.provider === "health-connect"
+                      ? { external_device_id: "health-connect-panel" }
+                      : {}),
                   });
                 })
               }

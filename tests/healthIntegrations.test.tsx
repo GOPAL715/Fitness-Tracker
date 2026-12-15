@@ -247,7 +247,7 @@ describe("health integrations: actions and secrecy", () => {
 
     await waitFor(() => expect(mockConnect).toHaveBeenCalledTimes(1));
     expect(mockConnect.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ provider: "health-connect" })
+      expect.objectContaining({ provider: "health-connect", external_device_id: "health-connect-panel" })
     );
     // The panel re-reads rather than patching its own list, so what is rendered is the server's
     // answer and not an optimistic guess that could disagree with it.
