@@ -1,0 +1,5 @@
+# Rendered outputs are regenerable (python make_voiceover.py && python render.py)
+final_promo.mp4
+voiceover.mp3
+preview_frames/
+__pycache__/

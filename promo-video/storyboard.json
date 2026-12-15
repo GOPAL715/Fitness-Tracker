@@ -1,0 +1,434 @@
+{
+  "title": "AI FitTrack — 30s product promo",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration": 30.0,
+  "voice": "en-US-ChristopherNeural",
+  "rate": "+22%",
+  "voiceover_duration": 28.27,
+  "voiceover_file": "voiceover.mp3",
+  "timing_method": "estimated from measured duration (edge-tts build streams no word boundaries)",
+  "script": "Your fitness journey deserves more than guesswork. Scattered apps. Forgotten workouts. No real insight into your progress. Track every run and ride with live GPS — route, distance, and pace, saved automatically. Sync your steps, calories, and weight straight from your phone's health data. Meet your AI coach that adapts your targets, plus instant food scanning with full nutrition. AI FitTrack. Free to start. Try it today.",
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "Hook",
+      "start": 0.0,
+      "end": 3.067,
+      "headline_lines": [
+        "YOUR FITNESS.",
+        "DESERVES",
+        "MORE."
+      ],
+      "kicker": "AI FITTRACK",
+      "asset": "ios-icon-1024.png",
+      "voiceover_text": "Your fitness journey deserves more than guesswork."
+    },
+    {
+      "id": "problem",
+      "role": "Problem",
+      "start": 3.067,
+      "end": 7.975,
+      "headline_lines": [
+        "SCATTERED APPS.",
+        "FORGOTTEN",
+        "WORKOUTS."
+      ],
+      "kicker": "THE PROBLEM",
+      "asset": null,
+      "voiceover_text": "Scattered apps. Forgotten workouts. No real insight into your progress."
+    },
+    {
+      "id": "feature_gps",
+      "role": "Feature 1 — GPS tracking",
+      "start": 7.975,
+      "end": 14.365,
+      "headline_lines": [
+        "EVERY RUN.",
+        "EVERY RIDE.",
+        "RECORDED."
+      ],
+      "kicker": "01 · GPS TRACKING",
+      "asset": "workouts.png",
+      "voiceover_text": "Track every run and ride with live GPS — route, distance, and pace, saved automatically."
+    },
+    {
+      "id": "feature_sync",
+      "role": "Feature 2 — Health sync",
+      "start": 14.365,
+      "end": 19.426,
+      "headline_lines": [
+        "STEPS THAT",
+        "SYNC",
+        "THEMSELVES."
+      ],
+      "kicker": "02 · HEALTH SYNC",
+      "asset": "today.png",
+      "voiceover_text": "Sync your steps, calories, and weight straight from your phone's health data."
+    },
+    {
+      "id": "feature_coach",
+      "role": "Feature 3 — AI coach & food scanning",
+      "start": 19.426,
+      "end": 25.049,
+      "headline_lines": [
+        "A COACH THAT",
+        "ADAPTS TO",
+        "YOU."
+      ],
+      "kicker": "03 · AI COACH",
+      "asset": "coach.png",
+      "voiceover_text": "Meet your AI coach that adapts your targets, plus instant food scanning with full nutrition."
+    },
+    {
+      "id": "cta",
+      "role": "Call to action",
+      "start": 25.049,
+      "end": 30.0,
+      "headline_lines": [
+        "FIT TRACK"
+      ],
+      "kicker": "FREE TO START",
+      "asset": "ios-icon-1024.png",
+      "voiceover_text": "AI FitTrack. Free to start. Try it today."
+    }
+  ],
+  "word_timings": [
+    {
+      "text": "Your",
+      "start": 0.0,
+      "end": 0.256
+    },
+    {
+      "text": "fitness",
+      "start": 0.256,
+      "end": 0.665
+    },
+    {
+      "text": "journey",
+      "start": 0.665,
+      "end": 1.074
+    },
+    {
+      "text": "deserves",
+      "start": 1.074,
+      "end": 1.534
+    },
+    {
+      "text": "more",
+      "start": 1.534,
+      "end": 1.789
+    },
+    {
+      "text": "than",
+      "start": 1.789,
+      "end": 2.045
+    },
+    {
+      "text": "guesswork.",
+      "start": 2.045,
+      "end": 3.067
+    },
+    {
+      "text": "Scattered",
+      "start": 3.067,
+      "end": 3.578
+    },
+    {
+      "text": "apps.",
+      "start": 3.578,
+      "end": 4.192
+    },
+    {
+      "text": "Forgotten",
+      "start": 4.192,
+      "end": 4.703
+    },
+    {
+      "text": "workouts.",
+      "start": 4.703,
+      "end": 5.674
+    },
+    {
+      "text": "No",
+      "start": 5.674,
+      "end": 5.828
+    },
+    {
+      "text": "real",
+      "start": 5.828,
+      "end": 6.083
+    },
+    {
+      "text": "insight",
+      "start": 6.083,
+      "end": 6.492
+    },
+    {
+      "text": "into",
+      "start": 6.492,
+      "end": 6.748
+    },
+    {
+      "text": "your",
+      "start": 6.748,
+      "end": 7.004
+    },
+    {
+      "text": "progress.",
+      "start": 7.004,
+      "end": 7.975
+    },
+    {
+      "text": "Track",
+      "start": 7.975,
+      "end": 8.282
+    },
+    {
+      "text": "every",
+      "start": 8.282,
+      "end": 8.588
+    },
+    {
+      "text": "run",
+      "start": 8.588,
+      "end": 8.793
+    },
+    {
+      "text": "and",
+      "start": 8.793,
+      "end": 8.997
+    },
+    {
+      "text": "ride",
+      "start": 8.997,
+      "end": 9.253
+    },
+    {
+      "text": "with",
+      "start": 9.253,
+      "end": 9.509
+    },
+    {
+      "text": "live",
+      "start": 9.509,
+      "end": 9.764
+    },
+    {
+      "text": "GPS",
+      "start": 9.764,
+      "end": 9.969
+    },
+    {
+      "text": "—",
+      "start": 9.969,
+      "end": 10.224
+    },
+    {
+      "text": "route,",
+      "start": 10.224,
+      "end": 10.889
+    },
+    {
+      "text": "distance,",
+      "start": 10.889,
+      "end": 11.86
+    },
+    {
+      "text": "and",
+      "start": 11.86,
+      "end": 12.065
+    },
+    {
+      "text": "pace,",
+      "start": 12.065,
+      "end": 12.678
+    },
+    {
+      "text": "saved",
+      "start": 12.678,
+      "end": 12.985
+    },
+    {
+      "text": "automatically.",
+      "start": 12.985,
+      "end": 14.365
+    },
+    {
+      "text": "Sync",
+      "start": 14.365,
+      "end": 14.621
+    },
+    {
+      "text": "your",
+      "start": 14.621,
+      "end": 14.876
+    },
+    {
+      "text": "steps,",
+      "start": 14.876,
+      "end": 15.541
+    },
+    {
+      "text": "calories,",
+      "start": 15.541,
+      "end": 16.512
+    },
+    {
+      "text": "and",
+      "start": 16.512,
+      "end": 16.717
+    },
+    {
+      "text": "weight",
+      "start": 16.717,
+      "end": 17.074
+    },
+    {
+      "text": "straight",
+      "start": 17.074,
+      "end": 17.535
+    },
+    {
+      "text": "from",
+      "start": 17.535,
+      "end": 17.79
+    },
+    {
+      "text": "your",
+      "start": 17.79,
+      "end": 18.046
+    },
+    {
+      "text": "phone's",
+      "start": 18.046,
+      "end": 18.455
+    },
+    {
+      "text": "health",
+      "start": 18.455,
+      "end": 18.813
+    },
+    {
+      "text": "data.",
+      "start": 18.813,
+      "end": 19.426
+    },
+    {
+      "text": "Meet",
+      "start": 19.426,
+      "end": 19.682
+    },
+    {
+      "text": "your",
+      "start": 19.682,
+      "end": 19.937
+    },
+    {
+      "text": "AI",
+      "start": 19.937,
+      "end": 20.091
+    },
+    {
+      "text": "coach",
+      "start": 20.091,
+      "end": 20.397
+    },
+    {
+      "text": "that",
+      "start": 20.397,
+      "end": 20.653
+    },
+    {
+      "text": "adapts",
+      "start": 20.653,
+      "end": 21.011
+    },
+    {
+      "text": "your",
+      "start": 21.011,
+      "end": 21.266
+    },
+    {
+      "text": "targets,",
+      "start": 21.266,
+      "end": 22.135
+    },
+    {
+      "text": "plus",
+      "start": 22.135,
+      "end": 22.391
+    },
+    {
+      "text": "instant",
+      "start": 22.391,
+      "end": 22.8
+    },
+    {
+      "text": "food",
+      "start": 22.8,
+      "end": 23.056
+    },
+    {
+      "text": "scanning",
+      "start": 23.056,
+      "end": 23.516
+    },
+    {
+      "text": "with",
+      "start": 23.516,
+      "end": 23.771
+    },
+    {
+      "text": "full",
+      "start": 23.771,
+      "end": 24.027
+    },
+    {
+      "text": "nutrition.",
+      "start": 24.027,
+      "end": 25.049
+    },
+    {
+      "text": "AI",
+      "start": 25.049,
+      "end": 25.203
+    },
+    {
+      "text": "FitTrack.",
+      "start": 25.203,
+      "end": 26.174
+    },
+    {
+      "text": "Free",
+      "start": 26.174,
+      "end": 26.43
+    },
+    {
+      "text": "to",
+      "start": 26.43,
+      "end": 26.583
+    },
+    {
+      "text": "start.",
+      "start": 26.583,
+      "end": 27.248
+    },
+    {
+      "text": "Try",
+      "start": 27.248,
+      "end": 27.452
+    },
+    {
+      "text": "it",
+      "start": 27.452,
+      "end": 27.605
+    },
+    {
+      "text": "today.",
+      "start": 27.605,
+      "end": 28.27
+    }
+  ]
+}
