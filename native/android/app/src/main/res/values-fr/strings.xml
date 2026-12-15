@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_connect_read_steps_rationale">AI FitTrack lit vos pas depuis Health Connect pour afficher votre activité quotidienne et vos progrès.</string>
+    <string name="health_connect_read_active_calories_rationale">AI FitTrack lit vos calories actives depuis Health Connect pour compléter votre résumé d\'activité quotidienne.</string>
+    <string name="health_connect_read_weight_rationale">AI FitTrack lit votre poids depuis Health Connect pour suivre votre progression vers vos objectifs.</string>
+    <string name="health_connect_read_body_fat_rationale">AI FitTrack lit votre masse grasse depuis Health Connect pour suivre vos mensurations au fil du temps.</string>
+</resources>

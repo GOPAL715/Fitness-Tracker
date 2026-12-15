@@ -54,6 +54,28 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Health Connect rationale (required since Android 14): without an activity
+             handling VIEW_PERMISSION_USAGE / HEALTH_PERMISSIONS, Health Connect finishes
+             every permission request as denied instantly, with no UI. -->
+        <activity
+            android:name=".PermissionsRationaleActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".PermissionsRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver
             android:name=".FitTrackWidgetProvider"
             android:exported="false"
@@ -75,6 +97,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Health Connect permission rationales (read side). Current Health Connect
+             builds finish the permission request instantly as denied when the rationale
+             for a record type is missing — the sheet never appears and the app is never
+             recorded in Health Connect's app list (found by physical-device smoke).
+             Keys follow the documented android.health.connect.read.<RecordClass> naming. -->
+        <meta-data android:name="android.health.connect.read.StepsRecord" android:value="@string/health_connect_read_steps_rationale" />
+        <meta-data android:name="android.health.connect.read.ActiveCaloriesBurnedRecord" android:value="@string/health_connect_read_active_calories_rationale" />
+        <meta-data android:name="android.health.connect.read.WeightRecord" android:value="@string/health_connect_read_weight_rationale" />
+        <meta-data android:name="android.health.connect.read.BodyFatRecord" android:value="@string/health_connect_read_body_fat_rationale" />
     </application>
 
     <!-- Permissions -->

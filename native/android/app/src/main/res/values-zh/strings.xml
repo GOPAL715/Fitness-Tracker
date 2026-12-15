@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_connect_read_steps_rationale">AI FitTrack 从 Health Connect 读取你的步数，以显示每日活动和进度。</string>
+    <string name="health_connect_read_active_calories_rationale">AI FitTrack 从 Health Connect 读取你的活动卡路里，以完成每日活动摘要。</string>
+    <string name="health_connect_read_weight_rationale">AI FitTrack 从 Health Connect 读取你的体重，以跟踪你朝着目标的进度。</string>
+    <string name="health_connect_read_body_fat_rationale">AI FitTrack 从 Health Connect 读取你的体脂，以跟踪身体测量值的变化。</string>
+</resources>

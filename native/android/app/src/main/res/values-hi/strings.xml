@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_connect_read_steps_rationale">AI FitTrack आपकी दैनिक गतिविधि और प्रगति दिखाने के लिए Health Connect से आपके कदम पढ़ता है।</string>
+    <string name="health_connect_read_active_calories_rationale">AI FitTrack आपकी दैनिक गतिविधि सारांश पूरा करने के लिए Health Connect से आपकी सक्रिय कैलोरी पढ़ता है।</string>
+    <string name="health_connect_read_weight_rationale">AI FitTrack आपके लक्ष्यों की प्रगति ट्रैक करने के लिए Health Connect से आपका वजन पढ़ता है।</string>
+    <string name="health_connect_read_body_fat_rationale">AI FitTrack समय के साथ आपके शरीर के माप ट्रैक करने के लिए Health Connect से आपकी शरीर की वसा पढ़ता है।</string>
+</resources>

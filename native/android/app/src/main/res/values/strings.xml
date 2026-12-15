@@ -7,4 +7,8 @@
     <string name="widget_description">Today\'s steps, active days this week, and whether you have logged a workout today.</string>
     <string name="shortcut_log_workout">Log workout</string>
     <string name="shortcut_open_coach">Open Coach</string>
+    <string name="health_connect_read_steps_rationale">AI FitTrack reads your steps from Health Connect to show your daily activity and progress.</string>
+    <string name="health_connect_read_active_calories_rationale">AI FitTrack reads your active calories from Health Connect to complete your daily activity summary.</string>
+    <string name="health_connect_read_weight_rationale">AI FitTrack reads your weight from Health Connect to track your progress toward your goals.</string>
+    <string name="health_connect_read_body_fat_rationale">AI FitTrack reads your body fat from Health Connect to track your body measurements over time.</string>
 </resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_connect_read_steps_rationale">AI FitTrack は、日々の活動と進捗を表示するために Health Connect から歩数を読み取ります。</string>
+    <string name="health_connect_read_active_calories_rationale">AI FitTrack は、日々の活動の概要を完成させるために Health Connect から活動カロリーを読み取ります。</string>
+    <string name="health_connect_read_weight_rationale">AI FitTrack は、目標に向けた進捗を追跡するために Health Connect から体重を読み取ります。</string>
+    <string name="health_connect_read_body_fat_rationale">AI FitTrack は、体格の変化を追跡するために Health Connect から体脂肪を読み取ります。</string>
+</resources>
