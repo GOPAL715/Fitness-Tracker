@@ -37,6 +37,31 @@ class CorsConfigTest {
     }
 
     @Test
+    void nativeShellOriginsAreAlwaysAllowed() {
+        // Capacitor WebViews: Android https://localhost, iOS capacitor://localhost.
+        // Without these the installed apps' preflights are refused (physical smoke test).
+        CorsConfiguration config = config();
+        assertTrue(config.getAllowedOrigins().contains("https://localhost"));
+        assertTrue(config.getAllowedOrigins().contains("capacitor://localhost"));
+        assertEquals("https://localhost", config.checkOrigin("https://localhost"));
+        assertEquals("capacitor://localhost", config.checkOrigin("capacitor://localhost"));
+        assertNull(config.checkOrigin("https://evil.example"));
+    }
+
+    @Test
+    void productionAllowsNativeShellOriginsAlongsideHttpsOrigins() {
+        UrlBasedCorsConfigurationSource source =
+                (UrlBasedCorsConfigurationSource) new SecurityConfig()
+                        .corsConfigurationSource("https://app.example.com", true);
+        CorsConfiguration config = source.getCorsConfiguration(new MockHttpServletRequest());
+        assertNotNull(config);
+        assertTrue(config.getAllowedOrigins().contains("https://app.example.com"));
+        assertTrue(config.getAllowedOrigins().contains("https://localhost"));
+        assertTrue(config.getAllowedOrigins().contains("capacitor://localhost"));
+        assertFalse(config.getAllowedOrigins().contains("http://localhost:5173"));
+    }
+
+    @Test
     void productionStillRefusesLoopbackOrigins() {
         assertThrows(IllegalStateException.class,
                 () -> new SecurityConfig().corsConfigurationSource(ORIGINS, true));

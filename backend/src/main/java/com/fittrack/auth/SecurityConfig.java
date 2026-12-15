@@ -42,7 +42,16 @@ public class SecurityConfig {
                 }
             }
         }
-        c.setAllowedOrigins(origins);
+        // Native shell (Capacitor) WebView origins are code-fixed per-app origins, appended
+        // AFTER the validation above: Android serves the bundled web app from
+        // https://localhost, iOS from capacitor://localhost. Without these the installed
+        // apps cannot call the API at all (preflight 403 on every request — found by the
+        // first physical-device smoke test). Operator-configured origins remain fully
+        // validated; these two can never be widened by configuration.
+        var effectiveOrigins = new java.util.ArrayList<>(origins);
+        effectiveOrigins.add("https://localhost");
+        effectiveOrigins.add("capacitor://localhost");
+        c.setAllowedOrigins(effectiveOrigins);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         // Idempotency-Key is sent by the Coach and offline workout-sync clients. Without it the
         // preflight is refused and those features fail in the browser before the request is made.
