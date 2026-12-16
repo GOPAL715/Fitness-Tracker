@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "app.fittrack.healthconnect"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.fittrack.healthconnect"
@@ -35,7 +35,7 @@ android {
 
 dependencies {
     // Health Connect client (on-device Android API; no server endpoint exists for it).
-    implementation("androidx.health.connect:connect-client:1.1.0-alpha06")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
