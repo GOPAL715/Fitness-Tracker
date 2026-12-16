@@ -19,6 +19,8 @@ export const pt: Dictionary = {
   "metric.workouts": "treinos", "metric.minutes": "minutos de treino", "metric.steps": "passos",
   "friends.title": "Amigos", "friends.subtitle": "Encontre parceiros de treino por e-mail e sejam honestos um com o outro",
   "friends.caloriesTitle": "Classificação de calorias",
+  "friends.caloriesToday": "Hoje",
+  "friends.caloriesTop5": "Top 5",
   "friends.caloriesWeek": "Semana",
   "friends.caloriesMonth": "Mês",
   "friends.caloriesAll": "Todo o tempo",

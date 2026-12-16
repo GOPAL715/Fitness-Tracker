@@ -80,7 +80,7 @@ export type CaloriesLeaderboardRow = {
   you: boolean;
 };
 
-export type CaloriesRange = "week" | "month" | "all";
+export type CaloriesRange = "today" | "week" | "month" | "all";
 export type CaloriesScope = "friends" | "global";
 
 /** Live-computed calories leaderboard (canonical daily calories; see LeaderboardController). */

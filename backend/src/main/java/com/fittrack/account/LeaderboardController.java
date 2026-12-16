@@ -50,11 +50,12 @@ public class LeaderboardController {
                                               @RequestParam(defaultValue = "friends") String scope) {
         UUID me = uuid(principal);
         String window = switch (range) {
+            case "today" -> " and m.metric_date = current_date";
             case "week" -> " and m.metric_date >= current_date - 6";
             case "month" -> " and m.metric_date >= current_date - 29";
             case "all" -> "";
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "range must be week, month or all");
+                    "range must be today, week, month or all");
         };
         String predicate = switch (scope) {
             case "global" -> "p.leaderboard_opt_in = true";

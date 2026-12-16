@@ -19,6 +19,8 @@ export const ja: Dictionary = {
   "metric.workouts": "ワークアウト", "metric.minutes": "トレーニング時間（分）", "metric.steps": "歩数",
   "friends.title": "友達", "friends.subtitle": "メールでトレーニングパートナーを見つけて、互いに正直にいよう",
   "friends.caloriesTitle": "カロリーランキング",
+  "friends.caloriesToday": "今日",
+  "friends.caloriesTop5": "トップ5",
   "friends.caloriesWeek": "週間",
   "friends.caloriesMonth": "月間",
   "friends.caloriesAll": "全期間",

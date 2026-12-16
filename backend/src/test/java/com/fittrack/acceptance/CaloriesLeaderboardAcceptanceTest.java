@@ -124,6 +124,14 @@ class CaloriesLeaderboardAcceptanceTest extends AbstractAcceptanceTest {
         JsonNode friendsMonth = board(me, "?range=month&scope=friends");
         assertThat(friendsMonth.get(0).path("name").asText()).isEqualTo("Alice");
         assertThat(friendsMonth.get(1).path("calories").asLong()).isEqualTo(1000);
+
+        // Today resets daily: yesterday's 400 for me must not leak into today's duel.
+        JsonNode friendsToday = board(me, "?range=today&scope=friends");
+        assertThat(friendsToday.size()).isEqualTo(2);
+        assertThat(friendsToday.get(0).path("name").asText()).isEqualTo("Alice");
+        assertThat(friendsToday.get(0).path("calories").asLong()).isEqualTo(1500);
+        assertThat(friendsToday.get(1).path("name").asText()).isEqualTo("Me Myself");
+        assertThat(friendsToday.get(1).path("calories").asLong()).isEqualTo(600);
     }
 
     @Test

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Flame } from "lucide-react";
 import { EmptyState } from "./ui";
 import {
@@ -8,6 +8,7 @@ import {
   type CaloriesScope,
 } from "../lib/api/socialApi";
 import { useLocale } from "../lib/i18n";
+import { formatLongDate } from "../lib/utils";
 
 /**
  * Live calories leaderboard: summed canonical daily calories (health syncs, imports
@@ -17,7 +18,7 @@ import { useLocale } from "../lib/i18n";
  */
 export default function CaloriesLeaderboard() {
   const { t } = useLocale();
-  const [range, setRange] = useState<CaloriesRange>("week");
+  const [range, setRange] = useState<CaloriesRange>("today");
   const [scope, setScope] = useState<CaloriesScope>("friends");
   const [rows, setRows] = useState<CaloriesLeaderboardRow[] | null>(null);
   const [error, setError] = useState(false);
@@ -41,7 +42,15 @@ export default function CaloriesLeaderboard() {
       <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px" }}>
         {t("friends.caloriesTitle")}
       </h3>
+      {range === "today" && (
+        <p className="stat-meta" style={{ margin: "0 0 8px" }}>
+          {formatLongDate(new Date().toISOString().slice(0, 10))}
+        </p>
+      )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }} role="group" aria-label={t("friends.caloriesTitle")}>
+        <button type="button" className={toggle(range === "today")} aria-pressed={range === "today"} onClick={() => setRange("today")}>
+          {t("friends.caloriesToday")}
+        </button>
         <button type="button" className={toggle(range === "week")} aria-pressed={range === "week"} onClick={() => setRange("week")}>
           {t("friends.caloriesWeek")}
         </button>
@@ -76,24 +85,46 @@ export default function CaloriesLeaderboard() {
       ) : (
         <div className="flex-col" style={{ gap: 8 }}>
           {rows.map((row, i) => (
-            <div
-              key={`${row.name}-${i}`}
-              className="workout-item"
-              style={{ padding: "10px 14px", ...(row.you ? { borderColor: "var(--accent)" } : {}) }}
-            >
-              <div className="workout-info">
-                <div className="workout-title" style={{ fontSize: 14 }}>
-                  {i + 1}. {row.name}
-                  {row.you ? ` (${t("friends.caloriesYou")})` : ""}
+            <Fragment key={`${row.name}-${i}`}>
+              <div
+                className="workout-item"
+                style={{ padding: "10px 14px", ...(row.you ? { borderColor: "var(--accent)" } : {}) }}
+              >
+                <div className="workout-info">
+                  <div className="workout-title" style={{ fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: "inline-flex", alignItems: "center", justifyContent: "center",
+                        width: 26, height: 26, borderRadius: "50%", fontSize: 13, fontWeight: 800, flexShrink: 0,
+                        ...(i < 3
+                          ? { background: ["#EAB308", "#CBD5E1", "#D97706"][i], color: "#0B1120" }
+                          : { border: "1px solid var(--text-faint)", color: "var(--text-muted)" }),
+                      }}
+                    >
+                      {i + 1}
+                    </span>
+                    <span>
+                      {row.name}
+                      {row.you ? ` (${t("friends.caloriesYou")})` : ""}
+                    </span>
+                  </div>
+                  <div className="workout-meta">
+                    <span>{t("friends.caloriesDays", { count: row.days })}</span>
+                  </div>
                 </div>
-                <div className="workout-meta">
-                  <span>{t("friends.caloriesDays", { count: row.days })}</span>
-                </div>
+                <span style={{ fontWeight: 800, color: "var(--text-primary)" }}>
+                  {row.calories.toLocaleString()} kcal
+                </span>
               </div>
-              <span style={{ fontWeight: 800, color: "var(--text-primary)" }}>
-                {row.calories.toLocaleString()} kcal
-              </span>
-            </div>
+              {i === 4 && rows.length > 5 && (
+                <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "2px 4px" }} aria-hidden="true">
+                  <span style={{ flex: 1, height: 1, background: "var(--text-faint)", opacity: 0.4 }} />
+                  <span className="stat-meta">{t("friends.caloriesTop5")}</span>
+                  <span style={{ flex: 1, height: 1, background: "var(--text-faint)", opacity: 0.4 }} />
+                </div>
+              )}
+            </Fragment>
           ))}
         </div>
       )}

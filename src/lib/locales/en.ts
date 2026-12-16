@@ -99,6 +99,8 @@ export const en = {
 
   "friends.title": "Friends",
   "friends.caloriesTitle": "Calories leaderboard",
+  "friends.caloriesToday": "Today",
+  "friends.caloriesTop5": "Top 5",
   "friends.caloriesWeek": "Week",
   "friends.caloriesMonth": "Month",
   "friends.caloriesAll": "All time",

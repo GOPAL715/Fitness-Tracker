@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CaloriesLeaderboard from "../src/components/CaloriesLeaderboard";
 import { getCaloriesLeaderboard } from "../src/lib/api/socialApi";
+import { formatLongDate } from "../src/lib/utils";
 
 vi.mock("../src/lib/api/socialApi", async () => {
   const actual = await vi.importActual<typeof import("../src/lib/api/socialApi")>("../src/lib/api/socialApi");
@@ -32,7 +33,10 @@ describe("CaloriesLeaderboard", () => {
     expect(screen.getByText(/Me Myself \(You\)/)).toBeTruthy();
     expect(screen.getByText(/1,500 kcal/)).toBeTruthy();
     expect(screen.getByText(/1,000 kcal/)).toBeTruthy();
-    expect(mockGet).toHaveBeenCalledWith("week", "friends");
+    expect(mockGet).toHaveBeenCalledWith("today", "friends");
+    // Daily view is dated and is the default landing range.
+    expect(screen.getByText(formatLongDate(new Date().toISOString().slice(0, 10)))).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Today" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("refetches with new range and scope when toggles change", async () => {

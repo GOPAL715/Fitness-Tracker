@@ -19,6 +19,8 @@ export const hi: Dictionary = {
   "metric.workouts": "कसरत", "metric.minutes": "प्रशिक्षण मिनट", "metric.steps": "कदम",
   "friends.title": "दोस्त", "friends.subtitle": "ईमेल से प्रशिक्षण साथी खोजें और एक-दूसरे को ईमानदार रखें",
   "friends.caloriesTitle": "कैलोरी लीडरबोर्ड",
+  "friends.caloriesToday": "आज",
+  "friends.caloriesTop5": "शीर्ष 5",
   "friends.caloriesWeek": "सप्ताह",
   "friends.caloriesMonth": "महीना",
   "friends.caloriesAll": "सभी समय",

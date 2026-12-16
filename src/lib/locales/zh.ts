@@ -19,6 +19,8 @@ export const zh: Dictionary = {
   "metric.workouts": "锻炼次数", "metric.minutes": "训练分钟数", "metric.steps": "步数",
   "friends.title": "好友", "friends.subtitle": "通过电子邮件查找训练伙伴，互相督促",
   "friends.caloriesTitle": "卡路里排行榜",
+  "friends.caloriesToday": "今天",
+  "friends.caloriesTop5": "前 5 名",
   "friends.caloriesWeek": "本周",
   "friends.caloriesMonth": "本月",
   "friends.caloriesAll": "全部时间",

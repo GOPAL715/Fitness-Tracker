@@ -19,6 +19,8 @@ export const ko: Dictionary = {
   "metric.workouts": "운동", "metric.minutes": "운동 시간(분)", "metric.steps": "걸음 수",
   "friends.title": "친구", "friends.subtitle": "이메일로 운동 파트너를 찾고 서로에게 솔직해지세요",
   "friends.caloriesTitle": "칼로리 리더보드",
+  "friends.caloriesToday": "오늘",
+  "friends.caloriesTop5": "상위 5",
   "friends.caloriesWeek": "주간",
   "friends.caloriesMonth": "월간",
   "friends.caloriesAll": "전체 기간",

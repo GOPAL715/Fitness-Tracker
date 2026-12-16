@@ -59,7 +59,7 @@ Track training down to the individual set, nutrition down to the individual food
 ### Staying on track
 - **Habits** with streaks and check-ins, **goals** with projected completion dates.
 - **Reminders** with quiet hours and per-user timezones, delivered by browser push (or native push when Firebase is configured), plus a private **ICS calendar feed** you can subscribe to in Google/Apple Calendar.
-- **Friends & challenges:** find training partners by exact email (they accept your request, then you're connected), comment on each other's workouts, and run time-boxed challenges measured from tracked data (private by default; public only if you opt in). The **calories leaderboard** ranks you against your accepted friends — or every opted-in user globally — by calories burned over the last week, month, or all time, recomputed live on every view. Opt in from Profile → your name appears; opt out and it disappears everywhere.
+- **Friends & challenges:** find training partners by exact email (they accept your request, then you're connected), comment on each other's workouts, and run time-boxed challenges measured from tracked data (private by default; public only if you opt in). The **calories leaderboard** ranks you against your accepted friends — or every opted-in user globally — by calories burned **today (resets daily, dated, top 5 highlighted)**, the last week, month, or all time, recomputed live on every view. Opt in from Profile → your name appears; opt out and it disappears everywhere.
 
 ### Privacy & security (by design)
 - Your health data is **owner-scoped end-to-end** — every query is filtered by your account on the server; another user's data is never even read.
