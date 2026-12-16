@@ -175,7 +175,7 @@ tests/          frontend suites + tests/e2e/smoke.mjs
 
 ### Testing
 
-- **Backend:** 1,001 tests — unit + MockMvc acceptance against Testcontainers PostgreSQL (auth/TOTP, ownership matrix, scanner, coach, health ingest, push, billing, admin, calendar wire contract, backup/restore incl. the pinned V1–V42 chain).
+- **Backend:** 1,000 tests — unit + MockMvc acceptance against Testcontainers PostgreSQL (auth/TOTP, ownership matrix, scanner, coach, health ingest, push, billing, admin, calendar wire contract, backup/restore incl. the pinned V1–V42 chain).
 - **Frontend:** 735 tests / 71 files — business logic plus real components with HTTP intercepted at the fetch boundary (server-shaped payloads, not friendly fixtures).
 - **Browser smoke:** `node tests/e2e/smoke.mjs` against production (public pages always; logged-in checks when `E2E_EMAIL`/`E2E_PASSWORD` are set) — also runs weekly in CI.
 - Live-provider calls (real AI/Google/Fitbit/Stripe/SMTP) are tested against fakes; use `scripts/qa-live-providers.ps1` to check a configured deployment reports ENABLED/DEGRADED/DOWN per integration.

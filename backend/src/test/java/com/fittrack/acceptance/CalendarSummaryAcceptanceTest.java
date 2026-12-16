@@ -67,11 +67,18 @@ class CalendarSummaryAcceptanceTest extends AbstractAcceptanceTest {
         assertStatus(postAs(s, "/api/v1/meals/complete", body), 200);
     }
 
-    /** A catalog food the composite meal endpoint accepts, created if the catalog is empty. */
+    /**
+     * A shared catalog food the composite meal endpoint accepts, created if the catalog
+     * is empty. Must filter {@code user_id is null} and order deterministically: a bare
+     * {@code LIMIT 1} over the shared test database can return another suite's
+     * user-owned custom food (owner-scoped out of meal composition -> 404), which is
+     * exactly the order/planner-dependent failure CI exposed.
+     */
     private String catalogFood() {
-        Integer n = jdbc.queryForObject("select count(*) from foods", Integer.class);
+        Integer n = jdbc.queryForObject("select count(*) from foods where user_id is null", Integer.class);
         if (n != null && n > 0) {
-            return jdbc.queryForObject("select id::text from foods limit 1", String.class);
+            return jdbc.queryForObject(
+                    "select id::text from foods where user_id is null order by name limit 1", String.class);
         }
         UUID food = UUID.randomUUID();
         jdbc.update("insert into foods(id,name,serving_size,calories,protein_g,carbs_g,fat_g,fiber_g)"
