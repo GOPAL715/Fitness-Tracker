@@ -73,6 +73,22 @@ export type CreateChallengePayload = {
   ends_on?: string | null;
 };
 
+export type CaloriesLeaderboardRow = {
+  name: string;
+  calories: number;
+  days: number;
+  you: boolean;
+};
+
+export type CaloriesRange = "week" | "month" | "all";
+export type CaloriesScope = "friends" | "global";
+
+/** Live-computed calories leaderboard (canonical daily calories; see LeaderboardController). */
+export const getCaloriesLeaderboard = (range: CaloriesRange, scope: CaloriesScope) =>
+  apiClient<CaloriesLeaderboardRow[]>(
+    `/leaderboard/calories?range=${encodeURIComponent(range)}&scope=${encodeURIComponent(scope)}`,
+  );
+
 export const getFriendsOverview = () =>
   apiClient<FriendsOverview>("/friends");
 

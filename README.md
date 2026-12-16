@@ -59,7 +59,7 @@ Track training down to the individual set, nutrition down to the individual food
 ### Staying on track
 - **Habits** with streaks and check-ins, **goals** with projected completion dates.
 - **Reminders** with quiet hours and per-user timezones, delivered by browser push (or native push when Firebase is configured), plus a private **ICS calendar feed** you can subscribe to in Google/Apple Calendar.
-- **Friends & challenges:** find training partners by email, comment on each other's workouts, and run time-boxed challenges measured from tracked data (private by default; public only if you opt in).
+- **Friends & challenges:** find training partners by exact email (they accept your request, then you're connected), comment on each other's workouts, and run time-boxed challenges measured from tracked data (private by default; public only if you opt in). The **calories leaderboard** ranks you against your accepted friends — or every opted-in user globally — by calories burned over the last week, month, or all time, recomputed live on every view. Opt in from Profile → your name appears; opt out and it disappears everywhere.
 
 ### Privacy & security (by design)
 - Your health data is **owner-scoped end-to-end** — every query is filtered by your account on the server; another user's data is never even read.
@@ -175,8 +175,8 @@ tests/          frontend suites + tests/e2e/smoke.mjs
 
 ### Testing
 
-- **Backend:** 998 tests — unit + MockMvc acceptance against Testcontainers PostgreSQL (auth/TOTP, ownership matrix, scanner, coach, health ingest, push, billing, admin, calendar wire contract, backup/restore incl. the pinned V1–V42 chain).
-- **Frontend:** 733 tests / 70 files — business logic plus real components with HTTP intercepted at the fetch boundary (server-shaped payloads, not friendly fixtures).
+- **Backend:** 1,000 tests — unit + MockMvc acceptance against Testcontainers PostgreSQL (auth/TOTP, ownership matrix, scanner, coach, health ingest, push, billing, admin, calendar wire contract, backup/restore incl. the pinned V1–V42 chain).
+- **Frontend:** 736 tests / 71 files — business logic plus real components with HTTP intercepted at the fetch boundary (server-shaped payloads, not friendly fixtures).
 - **Browser smoke:** `node tests/e2e/smoke.mjs` against production (public pages always; logged-in checks when `E2E_EMAIL`/`E2E_PASSWORD` are set) — also runs weekly in CI.
 - Live-provider calls (real AI/Google/Fitbit/Stripe/SMTP) are tested against fakes; use `scripts/qa-live-providers.ps1` to check a configured deployment reports ENABLED/DEGRADED/DOWN per integration.
 

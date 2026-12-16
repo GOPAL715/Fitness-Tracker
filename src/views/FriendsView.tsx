@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Search, UserPlus, UserMinus, Check, X, MessageCircle, Trash2 } from "lucide-react";
 import { EmptyState, SectionHeader } from "../components/ui";
+import CaloriesLeaderboard from "../components/CaloriesLeaderboard";
 import {
   acceptFriendRequest, declineFriendRequest, deleteActivityComment, getFriendsActivity,
   getFriendsOverview, listActivityComments, postActivityComment, removeFriend,
@@ -303,6 +304,8 @@ export default function FriendsView() {
           </p>
         )}
       </div>
+
+      <CaloriesLeaderboard />
 
       {overview && overview.friends.length > 0 && (
         <div>
