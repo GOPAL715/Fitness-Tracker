@@ -72,7 +72,7 @@ object HealthConnectSync {
         val nextToken: String,
     )
 
-    private val RECORD_TYPES: Set<kotlin.reflect.KClass<out Record>> = setOf(
+    val RECORD_TYPES: Set<kotlin.reflect.KClass<out Record>> = setOf(
         StepsRecord::class,
         ActiveCaloriesBurnedRecord::class,
         WeightRecord::class,

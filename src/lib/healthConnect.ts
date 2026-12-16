@@ -51,11 +51,20 @@ export async function syncHealthConnect(): Promise<HealthSyncResult> {
   if (!availability.granted) {
     const permission = await bridge.requestHealthPermissions();
     if (!permission.granted) return { sent: 0, deleted: 0, denied: true };
+  // (empty-result token confirmation happens below, after the read)
   }
   const data = await bridge.readLast30Days();
   const records = data.records ?? [];
   const deletedIds = data.deletedIds ?? [];
-  if (records.length === 0 && deletedIds.length === 0) return { sent: 0, deleted: 0 };
+  if (records.length === 0 && deletedIds.length === 0) {
+    // Persist the changes token even on an empty read: otherwise the next sync
+    // mints a brand-new token and misses everything written in between (the
+    // physical-smoke step-sync bug). The read succeeded, so consuming is safe.
+    if (data.nextToken) {
+      await bridge.confirmSynced({ token: data.nextToken }).catch(() => {});
+    }
+    return { sent: 0, deleted: 0 };
+  }
 
   const deviceId = await ensureDeviceId(detectNativePlatform());
   let sent = 0;

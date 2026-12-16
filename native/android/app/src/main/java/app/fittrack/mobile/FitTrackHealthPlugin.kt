@@ -123,7 +123,26 @@ class FitTrackHealthPlugin : Plugin() {
                 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val storedToken = prefs.getString(KEY_CHANGES_TOKEN, null)
                 val (records, deleted, nextToken) = try {
-                    readChanges(storedToken)
+                    if (storedToken == null) {
+                        // First sync: mint the changes token BEFORE the backfill read so
+                        // records landing during the read arrive via the next delta call,
+                        // and backfill the trailing 30 days. (Minting a token and then
+                        // reading changes from it returns nothing by construction — the
+                        // physical-smoke "syncs fine, never any steps" bug.)
+                        val freshToken = client.getChangesToken(ChangesTokenRequest(recordTypes, emptySet()))
+                        Triple(readAll(), JSONArray(), freshToken)
+                    } else {
+                        // Merge the 30-day backfill with the delta on every sync: a token
+                        // minted by an earlier (buggy or empty) sync must not hide records
+                        // written before it. The server upserts by record id, so replaying
+                        // the backfill each sync is idempotent.
+                        val delta = readChanges(storedToken)
+                        val merged = JSONArray()
+                        val backfill = readAll()
+                        for (i in 0 until backfill.length()) merged.put(backfill.get(i))
+                        for (i in 0 until delta.first.length()) merged.put(delta.first.get(i))
+                        Triple(merged, delta.second, delta.third)
+                    }
                 } catch (e: Exception) {
                     val fresh = readChanges(null)
                     Triple(readAll(), JSONArray(), fresh.third)

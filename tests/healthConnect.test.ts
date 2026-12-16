@@ -82,8 +82,9 @@ describe("syncHealthConnect", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reports an empty sync without registering a device when Health Connect has no records", async () => {
+  it("reports an empty sync without registering a device, but still persists the changes token", async () => {
     setAuthTokens("token-1");
+    const confirmSynced = vi.fn(async () => ({}));
     vi.stubGlobal("Capacitor", {
       getPlatform: () => "android",
       Plugins: {
@@ -91,12 +92,15 @@ describe("syncHealthConnect", () => {
           available: vi.fn(async () => ({ available: true, granted: true })),
           requestHealthPermissions: vi.fn(async () => ({ granted: true })),
           readLast30Days: vi.fn(async () => ({ records: [], deletedIds: [], timezone: "UTC", nextToken: "tok" })),
-          confirmSynced: vi.fn(async () => ({})),
+          confirmSynced,
         },
       },
     });
     const fetchMock = stubFetchOk();
     await expect(syncHealthConnect()).resolves.toEqual({ sent: 0, deleted: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
+    // Regression pin (physical-smoke step-sync bug): an empty read must still
+    // persist the token, or every later sync re-mints and misses new records.
+    expect(confirmSynced).toHaveBeenCalledWith({ token: "tok" });
   });
 });

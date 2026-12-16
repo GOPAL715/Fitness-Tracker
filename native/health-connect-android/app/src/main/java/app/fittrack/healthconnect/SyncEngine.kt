@@ -55,8 +55,18 @@ object SyncEngine {
         return try {
             val storedToken = prefs.getString("changes_token", null)
             val (records, deleted, nextToken, viaChanges) = try {
-                val changes = HealthConnectSync.readChanges(client, storedToken)
-                Quad(changes.records, changes.deletedIds, changes.nextToken, true)
+                if (storedToken == null) {
+                    // First sync: mint the changes token BEFORE the backfill read so
+                    // records landing during the read arrive via the next delta call.
+                    // (readChanges(null) would mint and immediately read — always empty.)
+                    val freshToken = client.getChangesToken(
+                        androidx.health.connect.client.request.ChangesTokenRequest(
+                            HealthConnectSync.RECORD_TYPES, emptySet()))
+                    Quad(HealthConnectSync.readAll(client), JSONArray(), freshToken, false)
+                } else {
+                    val changes = HealthConnectSync.readChanges(client, storedToken)
+                    Quad(changes.records, changes.deletedIds, changes.nextToken, true)
+                }
             } catch (e: Exception) {
                 // Stale/rejected token (e.g. Health Connect was cleared): full window
                 // re-read is idempotent, then a fresh token is minted for next time.
