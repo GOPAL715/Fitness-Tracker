@@ -2,6 +2,7 @@ package com.fittrack.acceptance;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fittrack.acceptance.support.AbstractAcceptanceTest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -11,6 +12,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +34,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class CaloriesLeaderboardAcceptanceTest extends AbstractAcceptanceTest {
 
     private static final ZoneId UTC = ZoneId.of("UTC");
+
+    /**
+     * The suite shares one PostgreSQL database across classes, and the global
+     * leaderboard/WEEKLY board assertions in sibling suites assume opted-in users are
+     * only their own. Remove everything this class seeded (cascades to profiles,
+     * friendships and daily metrics) so other suites see the database as they found it.
+     */
+    @AfterEach
+    void cleanupSeededUsers() {
+        jdbc.update("delete from app_users where email like 'cal-%@example.test'");
+    }
 
     private Session user(String prefix, String displayName, boolean optIn) throws Exception {
         Session s = register(prefix);
@@ -95,10 +109,12 @@ class CaloriesLeaderboardAcceptanceTest extends AbstractAcceptanceTest {
         JsonNode globalWeek = board(me, "?range=week&scope=global");
         // Global scope includes every opted-in profile — including Pam, whose friend
         // request is still pending (pending only blocks her from the friends scope).
-        assertThat(globalWeek.size()).isEqualTo(3);
-        assertThat(globalWeek.get(0).path("name").asText()).isEqualTo("Pam Pending");
-        assertThat(globalWeek.get(1).path("name").asText()).isEqualTo("Sam Stranger");
-        assertThat(globalWeek.get(2).path("name").asText()).isEqualTo("Alice");
+        // Other suites share this database, so assert relative order + exclusion of
+        // the opted-out caller rather than an exact global list.
+        List<String> globalNames = new ArrayList<>();
+        globalWeek.forEach(r -> globalNames.add(r.path("name").asText()));
+        assertThat(globalNames).containsSubsequence("Pam Pending", "Sam Stranger", "Alice");
+        assertThat(globalNames).doesNotContain("Me Myself");
 
         JsonNode friendsAll = board(me, "?range=all&scope=friends");
         assertThat(friendsAll.get(0).path("name").asText()).isEqualTo("Me Myself");
