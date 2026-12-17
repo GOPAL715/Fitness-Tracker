@@ -291,7 +291,7 @@ export const ja: Dictionary = {
   "today.strongBody": "回復指標は良好です。質の高い筋力またはインターバルセッションに適したタイミングです。",
   "today.actionPickWorkout": "ワークアウトを選ぶ", "today.steadyHeadline": "着実な進歩も立派な進歩",
   "today.steadyBody": "30分の中程度セッションで回復限界を超えずに今週を軌道に乗せられます。", "today.actionBrowseWorkouts": "ワークアウトを見る",
-  "today.numbers": "今日の数値", "today.steps": "歩数", "today.stepsMeta": "1日の目標の {pct}%",
+  "today.numbers": "今日の数値", "today.steps": "歩数", "today.stepsMeta": "1日の目標の {pct}%", "today.stepsLive": "Health Connect からライブ更新中",
   "today.sleep": "睡眠", "today.hoursUnit": "時間", "today.sleepMeta": "目標 {target} 時間",
   "today.caloriesBurned": "消費カロリー", "today.activeMinutes": "活動 {count} 分", "today.water": "水分",
   "today.healthScores": "健康スコア", "today.scoreReadiness": "準備度", "today.scoreRecovery": "回復",

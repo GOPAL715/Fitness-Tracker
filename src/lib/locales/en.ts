@@ -578,7 +578,7 @@ export const en = {
   "today.actionBrowseWorkouts": "Browse workouts",
   "today.numbers": "Today's numbers",
   "today.steps": "Steps",
-  "today.stepsMeta": "{pct}% of daily target",
+  "today.stepsMeta": "{pct}% of daily target", "today.stepsLive": "Live from Health Connect",
   "today.sleep": "Sleep",
   "today.hoursUnit": "hrs",
   "today.sleepMeta": "Target {target} hrs",

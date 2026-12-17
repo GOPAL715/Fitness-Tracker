@@ -39,6 +39,46 @@ object HealthConnectReader {
 
     class ReadResult(val records: JSONArray, val timezone: String)
 
+    /**
+     * Live totals for the current local day only. One `aggregate()` call, no upload: cheap enough
+     * for the open Today screen to poll every few seconds so steps tick up while the user walks.
+     * Null values mean Health Connect returned no total for that metric (not zero).
+     */
+    class TodayResult(
+        val steps: Double?,
+        val activeCalories: Double?,
+        val date: String,
+        val timezone: String,
+    )
+
+    suspend fun readToday(
+        client: HealthConnectClient,
+        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = Instant.now(),
+    ): TodayResult {
+        val today = now.atZone(zone).toLocalDate()
+        val dayStart = today.atStartOfDay(zone).toInstant()
+        val response = if (now.isAfter(dayStart)) {
+            client.aggregate(
+                AggregateRequest(
+                    metrics = setOf(
+                        StepsRecord.COUNT_TOTAL,
+                        ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+                    ),
+                    timeRangeFilter = TimeRangeFilter.between(dayStart, now),
+                )
+            )
+        } else {
+            null
+        }
+        return TodayResult(
+            steps = response?.get(StepsRecord.COUNT_TOTAL)?.toDouble(),
+            activeCalories = response?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories,
+            date = today.toString(),
+            timezone = zone.id,
+        )
+    }
+
     suspend fun hasAllPermissions(client: HealthConnectClient): Boolean =
         client.permissionController.getGrantedPermissions().containsAll(PERMISSIONS)
 

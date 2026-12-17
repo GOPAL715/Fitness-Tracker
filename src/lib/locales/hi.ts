@@ -291,7 +291,7 @@ export const hi: Dictionary = {
   "today.strongBody": "रिकवरी संकेतक मजबूत लग रहे हैं। यह गुणवत्तापूर्ण ताकत या अंतराल सत्र के लिए अच्छा समय है।",
   "today.actionPickWorkout": "कसरत चुनें", "today.steadyHeadline": "स्थिर प्रगति भी प्रगति है",
   "today.steadyBody": "मध्यम 30 मिनट का सत्र रिकवरी सीमाएँ बढ़ाए बिना आपके सप्ताह को पटरी पर रखेगा।", "today.actionBrowseWorkouts": "कसरतें देखें",
-  "today.numbers": "आज के आंकड़े", "today.steps": "कदम", "today.stepsMeta": "दैनिक लक्ष्य का {pct}%",
+  "today.numbers": "आज के आंकड़े", "today.steps": "कदम", "today.stepsMeta": "दैनिक लक्ष्य का {pct}%", "today.stepsLive": "Health Connect से लाइव",
   "today.sleep": "नींद", "today.hoursUnit": "घंटे", "today.sleepMeta": "लक्ष्य {target} घंटे",
   "today.caloriesBurned": "जली कैलोरी", "today.activeMinutes": "{count} सक्रिय मिनट", "today.water": "पानी",
   "today.healthScores": "स्वास्थ्य स्कोर", "today.scoreReadiness": "तत्परता", "today.scoreRecovery": "रिकवरी",

@@ -43,6 +43,7 @@ import {
 } from "../features/analytics/AnalyticsStates";
 import { useLocale } from "../lib/i18n";
 import type { TranslationKey } from "../lib/locales";
+import { useLiveTodayTotals } from "../lib/liveTodayTotals";
 
 type Props = {
   profile: Profile | null;
@@ -91,6 +92,12 @@ export default function TodayView({
   const loc = (key: TranslationKey | undefined, vars: Record<string, string | number> | undefined, fallback: string) =>
     key ? t(key, vars) : fallback;
   const [loggingWater, setLoggingWater] = useState(false);
+  // Live Health Connect today total while this tab is open (Android shell): steps tick up as you
+  // walk without waiting for the next sync. Null on the web/iOS or without permission.
+  const liveTotals = useLiveTodayTotals();
+  const liveSteps = liveTotals?.steps ?? null;
+  const shownSteps = liveSteps ?? todayMetric?.steps ?? 0;
+  const stepsPct = Math.round((shownSteps / (profile?.step_target ?? 10000)) * 100);
   const readiness = computeReadiness(todayMetric, recent);
   const scores = buildScoreCards(todayMetric, recent, workouts, readiness, profile);
   const insights = buildInsights(todayMetric, recent, workouts, profile);
@@ -201,11 +208,15 @@ export default function TodayView({
           <StatTile
             icon={<Footprints size={18} />}
             label={t("today.steps")}
-            value={(todayMetric?.steps ?? 0).toLocaleString()}
+            value={shownSteps.toLocaleString()}
             color="var(--success)"
-            barValue={todayMetric?.steps ?? 0}
+            barValue={shownSteps}
             barMax={profile?.step_target ?? 10000}
-            meta={t("today.stepsMeta", { pct: Math.round(((todayMetric?.steps ?? 0) / (profile?.step_target ?? 10000)) * 100) })}
+            meta={
+              liveSteps !== null
+                ? `${t("today.stepsMeta", { pct: stepsPct })} · ${t("today.stepsLive")}`
+                : t("today.stepsMeta", { pct: stepsPct })
+            }
           />
           <StatTile
             icon={<Moon size={18} />}

@@ -291,7 +291,7 @@ export const pt: Dictionary = {
   "today.strongBody": "Os marcadores de recuperação parecem fortes. É uma boa janela para uma sessão de força ou intervalos de qualidade.",
   "today.actionPickWorkout": "Escolher um treino", "today.steadyHeadline": "Progresso constante também é progresso",
   "today.steadyBody": "Uma sessão moderada de 30 minutos manteria sua semana no caminho sem forçar a recuperação.", "today.actionBrowseWorkouts": "Explorar treinos",
-  "today.numbers": "Os números de hoje", "today.steps": "Passos", "today.stepsMeta": "{pct}% da meta diária",
+  "today.numbers": "Os números de hoje", "today.steps": "Passos", "today.stepsMeta": "{pct}% da meta diária", "today.stepsLive": "Ao vivo do Health Connect",
   "today.sleep": "Sono", "today.hoursUnit": "h", "today.sleepMeta": "Meta {target} h",
   "today.caloriesBurned": "Calorias queimadas", "today.activeMinutes": "{count} minutos ativos", "today.water": "Água",
   "today.healthScores": "Pontuações de saúde", "today.scoreReadiness": "Prontidão", "today.scoreRecovery": "Recuperação",

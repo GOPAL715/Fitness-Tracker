@@ -291,7 +291,7 @@ export const fr: Dictionary = {
   "today.strongBody": "Les marqueurs de récupération sont bons. C'est une bonne fenêtre pour une séance de force ou d'intervalles de qualité.",
   "today.actionPickWorkout": "Choisir une séance", "today.steadyHeadline": "Un progrès régulier reste un progrès",
   "today.steadyBody": "Une séance modérée de 30 minutes maintiendrait votre semaine sur les rails sans dépasser vos limites de récupération.", "today.actionBrowseWorkouts": "Parcourir les séances",
-  "today.numbers": "Les chiffres du jour", "today.steps": "Pas", "today.stepsMeta": "{pct}% de l'objectif quotidien",
+  "today.numbers": "Les chiffres du jour", "today.steps": "Pas", "today.stepsMeta": "{pct}% de l'objectif quotidien", "today.stepsLive": "En direct depuis Health Connect",
   "today.sleep": "Sommeil", "today.hoursUnit": "h", "today.sleepMeta": "Objectif {target} h",
   "today.caloriesBurned": "Calories brûlées", "today.activeMinutes": "{count} minutes actives", "today.water": "Eau",
   "today.healthScores": "Scores de santé", "today.scoreReadiness": "Forme", "today.scoreRecovery": "Récupération",

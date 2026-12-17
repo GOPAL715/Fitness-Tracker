@@ -291,7 +291,7 @@ export const ko: Dictionary = {
   "today.strongBody": "회복 지표가 좋아 보입니다. 양질의 근력 또는 인터벌 세션에 좋은 시기입니다.",
   "today.actionPickWorkout": "운동 선택하기", "today.steadyHeadline": "꾸준한 진전도 진전입니다",
   "today.steadyBody": "30분 정도의 보통 세션은 회복 한계를 넘지 않으면서 이번 주를 궤도에 유지합니다.", "today.actionBrowseWorkouts": "운동 둘러보기",
-  "today.numbers": "오늘의 수치", "today.steps": "걸음 수", "today.stepsMeta": "일일 목표의 {pct}%",
+  "today.numbers": "오늘의 수치", "today.steps": "걸음 수", "today.stepsMeta": "일일 목표의 {pct}%", "today.stepsLive": "Health Connect에서 실시간 업데이트",
   "today.sleep": "수면", "today.hoursUnit": "시간", "today.sleepMeta": "목표 {target}시간",
   "today.caloriesBurned": "소모 칼로리", "today.activeMinutes": "활동 {count}분", "today.water": "물",
   "today.healthScores": "건강 점수", "today.scoreReadiness": "준비도", "today.scoreRecovery": "회복",

@@ -107,6 +107,41 @@ class FitTrackHealthPlugin : Plugin() {
         }
     }
 
+    /**
+     * Cheap live poll for the Today screen: today's running Health Connect totals (steps +
+     * active calories), one aggregate call, no upload. The web layer polls this every few
+     * seconds while the app is open and visible so the step count climbs as the user walks;
+     * the periodic full sync still uploads the same totals to the account.
+     */
+    @PluginMethod
+    fun readTodayTotals(call: PluginCall) {
+        scope.launch {
+            try {
+                val status = HealthConnectClient.getSdkStatus(context)
+                if (status != HealthConnectClient.SDK_AVAILABLE) {
+                    call.resolve(JSObject().put("available", false).put("granted", false))
+                    return@launch
+                }
+                if (!HealthConnectReader.hasAllPermissions(client)) {
+                    call.resolve(JSObject().put("available", true).put("granted", false))
+                    return@launch
+                }
+                val today = HealthConnectReader.readToday(client)
+                val ret = JSObject()
+                ret.put("available", true)
+                ret.put("granted", true)
+                ret.put("date", today.date)
+                ret.put("timezone", today.timezone)
+                // Absent key = Health Connect had no total for that metric; never coerce to zero.
+                today.steps?.let { ret.put("steps", it) }
+                today.activeCalories?.let { ret.put("activeCalories", it) }
+                call.resolve(ret)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Health Connect read failed")
+            }
+        }
+    }
+
     /** Retained for web-layer compatibility; aggregation needs no changes token. */
     @PluginMethod
     fun confirmSynced(call: PluginCall) {

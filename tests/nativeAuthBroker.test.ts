@@ -12,7 +12,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adoptNativeAuthState, apiClient, setAuthTokens } from "../src/lib/api/apiClient";
 import { installForegroundHealthSync } from "../src/lib/backgroundHealthSync";
-import { getNativeBackgroundSyncStatus } from "../src/lib/healthConnect";
+import { getNativeBackgroundSyncStatus, getNativeTodayTotals } from "../src/lib/healthConnect";
+import { subscribeLiveTodayTotals } from "../src/lib/liveTodayTotals";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -158,5 +159,56 @@ describe("installForegroundHealthSync", () => {
     stop();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(onSynced).not.toHaveBeenCalled();
+  });
+});
+
+describe("live today totals (Today tab while walking)", () => {
+  it("returns Health Connect's today totals and keeps absent metrics null, never zero", async () => {
+    stubShell({ readTodayTotals: async () => ({ available: true, granted: true, date: "2026-12-17", steps: 4470, activeCalories: 263.4 }) });
+    await expect(getNativeTodayTotals()).resolves.toEqual({ steps: 4470, activeCalories: 263.4, date: "2026-12-17" });
+
+    // A metric Health Connect has no total for stays null so Today falls back to the stored metric.
+    vi.unstubAllGlobals();
+    stubShell({ readTodayTotals: async () => ({ available: true, granted: true, date: "2026-12-17" }) });
+    await expect(getNativeTodayTotals()).resolves.toEqual({ steps: null, activeCalories: null, date: "2026-12-17" });
+
+    vi.unstubAllGlobals();
+    stubShell({ readTodayTotals: async () => ({ available: true, granted: false }) });
+    await expect(getNativeTodayTotals()).resolves.toBeNull();
+
+    vi.unstubAllGlobals();
+    stubShell({});
+    await expect(getNativeTodayTotals()).resolves.toBeNull();
+  });
+
+  it("polls while the Today tab is visible and reports the climbing step count", async () => {
+    vi.useFakeTimers();
+    try {
+      let steps = 4400;
+      stubShell({ readTodayTotals: async () => ({ granted: true, date: "2026-12-17", steps }) });
+      const seen: (number | null)[] = [];
+      const stop = subscribeLiveTodayTotals((totals) => seen.push(totals?.steps ?? null), { intervalMs: 5000 });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(seen).toEqual([4400]);
+      steps = 4462;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(seen).toEqual([4400, 4462]);
+      stop();
+      steps = 9999;
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(seen).toEqual([4400, 4462]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is a no-op outside the native shell", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => response(200, {}));
+    const onTotals = vi.fn();
+    const stop = subscribeLiveTodayTotals(onTotals, { intervalMs: 1000 });
+    await Promise.resolve();
+    stop();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onTotals).not.toHaveBeenCalled();
   });
 });

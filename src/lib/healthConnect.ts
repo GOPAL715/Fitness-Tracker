@@ -22,6 +22,14 @@ type FitTrackHealthPlugin = {
   enableBackgroundSync?: (args: { baseUrl: string; deviceId: string }) => Promise<{ enabled?: boolean; lastSyncAt?: number }>;
   disableBackgroundSync?: () => Promise<unknown>;
   backgroundSyncStatus?: () => Promise<{ enabled?: boolean; lastSyncAt?: number; lastSyncSent?: number; lastSyncStatus?: string }>;
+  readTodayTotals?: () => Promise<{
+    available?: boolean;
+    granted?: boolean;
+    date?: string;
+    timezone?: string;
+    steps?: number;
+    activeCalories?: number;
+  }>;
 };
 
 function plugin(): FitTrackHealthPlugin | null {
@@ -82,6 +90,32 @@ export async function getNativeBackgroundSyncStatus(): Promise<BackgroundSyncSta
       lastSyncAt: Number(status?.lastSyncAt) || 0,
       lastSyncSent: Number(status?.lastSyncSent) || 0,
       lastSyncStatus: typeof status?.lastSyncStatus === "string" ? status.lastSyncStatus : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Today's running totals read straight from Health Connect (native bridge, Android only).
+ * `null` means unsupported (web/iOS/older shell), permission not granted, or the read failed;
+ * `steps` / `activeCalories` are `null` when Health Connect returned no total for that metric
+ * (never coerced to zero). No network call, no upload: the periodic sync handles the account.
+ */
+export type TodayTotals = { steps: number | null; activeCalories: number | null; date: string };
+
+export async function getNativeTodayTotals(): Promise<TodayTotals | null> {
+  const bridge = plugin();
+  if (!bridge?.readTodayTotals) return null;
+  try {
+    const result = await bridge.readTodayTotals();
+    if (!result?.granted || !result.date) return null;
+    const finite = (value: unknown): number | null =>
+      typeof value === "number" && Number.isFinite(value) ? value : null;
+    return {
+      steps: finite(result.steps),
+      activeCalories: finite(result.activeCalories),
+      date: result.date,
     };
   } catch {
     return null;

@@ -291,7 +291,7 @@ export const de: Dictionary = {
   "today.strongBody": "Die Erholungsmarker sehen stark aus. Ein gutes Fenster für eine qualitative Kraft- oder Intervall-Session.",
   "today.actionPickWorkout": "Workout auswählen", "today.steadyHeadline": "Stetiger Fortschritt ist Fortschritt",
   "today.steadyBody": "Eine moderate 30-Minuten-Session hält deine Woche auf Kurs, ohne Erholungsgrenzen zu sprengen.", "today.actionBrowseWorkouts": "Workouts durchsuchen",
-  "today.numbers": "Heutige Zahlen", "today.steps": "Schritte", "today.stepsMeta": "{pct}% des Tagesziels",
+  "today.numbers": "Heutige Zahlen", "today.steps": "Schritte", "today.stepsMeta": "{pct}% des Tagesziels", "today.stepsLive": "Live aus Health Connect",
   "today.sleep": "Schlaf", "today.hoursUnit": "Std.", "today.sleepMeta": "Ziel {target} Std.",
   "today.caloriesBurned": "Verbrannte Kalorien", "today.activeMinutes": "{count} aktive Minuten", "today.water": "Wasser",
   "today.healthScores": "Gesundheitswerte", "today.scoreReadiness": "Bereitschaft", "today.scoreRecovery": "Erholung",

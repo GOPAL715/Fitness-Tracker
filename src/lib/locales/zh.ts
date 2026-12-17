@@ -291,7 +291,7 @@ export const zh: Dictionary = {
   "today.strongBody": "恢复指标看起来很强。这是一次高质量力量或间歇训练的好窗口。",
   "today.actionPickWorkout": "选择一次锻炼", "today.steadyHeadline": "稳步进步也是进步",
   "today.steadyBody": "30 分钟的中等强度训练能让您本周保持正轨，又不突破恢复上限。", "today.actionBrowseWorkouts": "浏览锻炼",
-  "today.numbers": "今日数据", "today.steps": "步数", "today.stepsMeta": "每日目标的 {pct}%",
+  "today.numbers": "今日数据", "today.steps": "步数", "today.stepsMeta": "每日目标的 {pct}%", "today.stepsLive": "来自 Health Connect 的实时更新",
   "today.sleep": "睡眠", "today.hoursUnit": "小时", "today.sleepMeta": "目标 {target} 小时",
   "today.caloriesBurned": "消耗热量", "today.activeMinutes": "活动 {count} 分钟", "today.water": "饮水",
   "today.healthScores": "健康评分", "today.scoreReadiness": "准备度", "today.scoreRecovery": "恢复",
