@@ -1,10 +1,7 @@
-package app.fittrack.mobile
+﻿package app.fittrack.mobile
 
 import android.content.Context
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.changes.DeletionChange
-import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -12,15 +9,13 @@ import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
-import androidx.health.connect.client.request.ChangesTokenRequest
+import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
-import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
-import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.CoroutineScope
@@ -29,15 +24,23 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
+import kotlin.reflect.KClass
 
 /**
  * In-shell Health Connect bridge: reads steps / active calories / weight / body fat
  * (the four types the FitTrack ingest contract accepts, in native units) and hands
- * them to the web layer, which uploads via the existing ingest endpoint. Delta sync
- * uses the Health Connect changes API; the next token is persisted by the web layer
- * via [confirmSynced] only after a successful upload, so a failed upload replays.
+ * them to the web layer, which uploads via the existing ingest endpoint.
+ *
+ * Steps and active calories are aggregated on-device per local day with Health
+ * Connect's own `aggregate()` API (the same totals the Health Connect app shows,
+ * already reconciled across data sources). Raw records arrive per-minute per
+ * source â€” tens of thousands over 30 days â€” which would be too slow to upload and
+ * would make one page of raw reads miss recent days. One stable record per day
+ * (`fittrack-hc-steps-<date>`, `fittrack-hc-active-calories-<date>`) is tiny,
+ * idempotent on replay, and updates today's total in place as steps accumulate.
+ * Weight and body fat are rare point measurements and are read as raw records.
  */
 @CapacitorPlugin(name = "FitTrackHealth")
 class FitTrackHealthPlugin : Plugin() {
@@ -50,13 +53,6 @@ class FitTrackHealthPlugin : Plugin() {
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(BodyFatRecord::class),
-    )
-
-    private val recordTypes: Set<kotlin.reflect.KClass<out Record>> = setOf(
-        StepsRecord::class,
-        ActiveCaloriesBurnedRecord::class,
-        WeightRecord::class,
-        BodyFatRecord::class,
     )
 
     @PluginMethod
@@ -80,7 +76,6 @@ class FitTrackHealthPlugin : Plugin() {
     private var pendingPermissionCall: PluginCall? = null
 
     override fun load() {
-        // Health Connect alpha06 exposes permissions only as an ActivityResultContract.
         permissionLauncher = bridge.activity.registerForActivityResult(
             PermissionController.createRequestPermissionResultContract(),
         ) { granted ->
@@ -96,7 +91,7 @@ class FitTrackHealthPlugin : Plugin() {
      * Whether Firebase is initialized (google-services.json was present at build time).
      * The web layer gates PushNotifications behind this: the Capacitor push plugin calls
      * FirebaseMessaging.getInstance(), which CRASHES the process when no FirebaseApp
-     * exists — a JS try/catch cannot recover from that. getApps() is safe either way.
+     * exists â€” a JS try/catch cannot recover from that. getApps() is safe either way.
      */
     @PluginMethod
     fun isPushAvailable(call: PluginCall) {
@@ -120,38 +115,67 @@ class FitTrackHealthPlugin : Plugin() {
     fun readLast30Days(call: PluginCall) {
         scope.launch {
             try {
-                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                val storedToken = prefs.getString(KEY_CHANGES_TOKEN, null)
-                val (records, deleted, nextToken) = try {
-                    if (storedToken == null) {
-                        // First sync: mint the changes token BEFORE the backfill read so
-                        // records landing during the read arrive via the next delta call,
-                        // and backfill the trailing 30 days. (Minting a token and then
-                        // reading changes from it returns nothing by construction — the
-                        // physical-smoke "syncs fine, never any steps" bug.)
-                        val freshToken = client.getChangesToken(ChangesTokenRequest(recordTypes, emptySet()))
-                        Triple(readAll(), JSONArray(), freshToken)
-                    } else {
-                        // Merge the 30-day backfill with the delta on every sync: a token
-                        // minted by an earlier (buggy or empty) sync must not hide records
-                        // written before it. The server upserts by record id, so replaying
-                        // the backfill each sync is idempotent.
-                        val delta = readChanges(storedToken)
-                        val merged = JSONArray()
-                        val backfill = readAll()
-                        for (i in 0 until backfill.length()) merged.put(backfill.get(i))
-                        for (i in 0 until delta.first.length()) merged.put(delta.first.get(i))
-                        Triple(merged, delta.second, delta.third)
+                val zone = ZoneId.systemDefault()
+                val today = LocalDate.now(zone)
+                val firstDay = today.minusDays(29)
+                val now = Instant.now()
+                val records = JSONArray()
+
+                // Steps + active calories: one aggregated record per local day.
+                var day = firstDay
+                while (!day.isAfter(today)) {
+                    val dayStart = day.atStartOfDay(zone).toInstant()
+                    val nextDayStart = day.plusDays(1).atStartOfDay(zone).toInstant()
+                    val dayEnd = if (now.isBefore(nextDayStart)) now else nextDayStart
+                    if (dayEnd.isAfter(dayStart)) {
+                        val response = client.aggregate(
+                            AggregateRequest(
+                                metrics = setOf(
+                                    StepsRecord.COUNT_TOTAL,
+                                    ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+                                ),
+                                timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd),
+                            )
+                        )
+                        response[StepsRecord.COUNT_TOTAL]?.let { steps ->
+                            records.put(
+                                record(
+                                    "fittrack-hc-steps-$day", "steps", dayStart, dayEnd,
+                                    steps.toDouble(), "count",
+                                )
+                            )
+                        }
+                        response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { energy ->
+                            records.put(
+                                record(
+                                    "fittrack-hc-active-calories-$day", "active_calories", dayStart, dayEnd,
+                                    energy.inKilocalories, "kcal",
+                                )
+                            )
+                        }
                     }
-                } catch (e: Exception) {
-                    val fresh = readChanges(null)
-                    Triple(readAll(), JSONArray(), fresh.third)
+                    day = day.plusDays(1)
                 }
+
+                // Weight + body fat: instant point measurements, read raw (paginated).
+                val range = TimeRangeFilter.between(firstDay.atStartOfDay(zone).toInstant(), now)
+                readAllPages(WeightRecord::class, range) { r ->
+                    records.put(record(r.metadata.id, "weight", r.time, r.time, r.weight.inKilograms, "kg"))
+                }
+                readAllPages(BodyFatRecord::class, range) { r ->
+                    records.put(record(r.metadata.id, "body_fat", r.time, r.time, r.percentage.value, "percent"))
+                }
+
                 val ret = JSObject()
-                ret.put("records", JSArray.from(records.toString()))
-                ret.put("deletedIds", JSArray.from(deleted.toString()))
-                ret.put("timezone", ZoneId.systemDefault().id)
-                ret.put("nextToken", nextToken)
+                // Put the JSONArray itself. JSArray.from(String) treats the JSON text as a
+                // non-array Object and returns null, silently dropping every record from the
+                // response â€” the "sync runs cleanly but never uploads steps" bug.
+                ret.put("records", records)
+                ret.put("deletedIds", JSONArray())
+                ret.put("timezone", zone.id)
+                // Kept for bridge-shape compatibility; aggregation re-reads every sync, so no
+                // changes token is needed and the web layer skips confirmSynced on an empty token.
+                ret.put("nextToken", "")
                 call.resolve(ret)
             } catch (e: Exception) {
                 call.reject(e.message ?: "Health Connect read failed")
@@ -159,62 +183,31 @@ class FitTrackHealthPlugin : Plugin() {
         }
     }
 
+    /** Retained for web-layer compatibility; aggregation needs no changes token. */
     @PluginMethod
     fun confirmSynced(call: PluginCall) {
-        val token = call.getString("token")
-        if (token != null) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_CHANGES_TOKEN, token).apply()
-        }
         call.resolve(JSObject())
     }
 
-    private suspend fun readChanges(storedToken: String?): Triple<JSONArray, JSONArray, String> {
-        var token = storedToken ?: client.getChangesToken(ChangesTokenRequest(recordTypes, emptySet()))
-        val records = JSONArray()
-        val deleted = JSONArray()
+    private suspend fun <T : Record> readAllPages(
+        type: KClass<T>,
+        range: TimeRangeFilter,
+        onRecord: (T) -> Unit,
+    ) {
+        var pageToken: String? = null
         var pages = 0
-        while (pages++ < 10) {
-            val response = client.getChanges(token)
-            if (response.changesTokenExpired) throw IllegalStateException("changes token expired")
-            for (change in response.changes) {
-                when (change) {
-                    is UpsertionChange -> toContractRecord(change.record)?.let { records.put(it) }
-                    is DeletionChange -> deleted.put(change.recordId)
-                }
-            }
-            token = response.nextChangesToken
-            if (!response.hasMore) break
-        }
-        return Triple(records, deleted, token)
-    }
-
-    private suspend fun readAll(): JSONArray {
-        val end = Instant.now()
-        val start = end.minus(30, ChronoUnit.DAYS)
-        val range = TimeRangeFilter.between(start, end)
-        val all = JSONArray()
-        client.readRecords(ReadRecordsRequest(StepsRecord::class, range)).records.forEach { r ->
-            all.put(record(r.metadata.id, "steps", r.startTime, r.endTime, r.count.toDouble(), "count"))
-        }
-        client.readRecords(ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, range)).records.forEach { r ->
-            all.put(record(r.metadata.id, "active_calories", r.startTime, r.endTime, r.energy.inKilocalories, "kcal"))
-        }
-        client.readRecords(ReadRecordsRequest(WeightRecord::class, range)).records.forEach { r ->
-            all.put(record(r.metadata.id, "weight", r.time, r.time, r.weight.inKilograms, "kg"))
-        }
-        client.readRecords(ReadRecordsRequest(BodyFatRecord::class, range)).records.forEach { r ->
-            all.put(record(r.metadata.id, "body_fat", r.time, r.time, r.percentage.value, "percent"))
-        }
-        return all
-    }
-
-    private fun toContractRecord(record: Record): JSONObject? = when (record) {
-        is StepsRecord -> record(record.metadata.id, "steps", record.startTime, record.endTime, record.count.toDouble(), "count")
-        is ActiveCaloriesBurnedRecord -> record(record.metadata.id, "active_calories", record.startTime, record.endTime, record.energy.inKilocalories, "kcal")
-        is WeightRecord -> record(record.metadata.id, "weight", record.time, record.time, record.weight.inKilograms, "kg")
-        is BodyFatRecord -> record(record.metadata.id, "body_fat", record.time, record.time, record.percentage.value, "percent")
-        else -> null
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = type,
+                    timeRangeFilter = range,
+                    pageToken = pageToken,
+                )
+            )
+            response.records.forEach(onRecord)
+            pageToken = response.pageToken
+            pages++
+        } while (pageToken != null && pages < 100)
     }
 
     private fun record(id: String, type: String, start: Instant, end: Instant, value: Double, unit: String): JSONObject =
@@ -225,10 +218,4 @@ class FitTrackHealthPlugin : Plugin() {
             .put("end_time", end.toString())
             .put("value", value)
             .put("unit", unit)
-
-    companion object {
-        private const val PERMISSION_REQUEST = 41
-        private const val PREFS = "fittrack_health_bridge"
-        private const val KEY_CHANGES_TOKEN = "changes_token"
-    }
 }
