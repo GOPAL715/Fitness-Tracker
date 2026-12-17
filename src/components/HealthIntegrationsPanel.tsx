@@ -17,7 +17,7 @@ import {
 } from "../lib/api/healthIntegrationsApi";
 import { useLocale } from "../lib/i18n";
 import { isRunningInNativeShell } from "../lib/nativeShell";
-import { syncHealthConnect } from "../lib/healthConnect";
+import { getNativeBackgroundSyncStatus, syncHealthConnect, type BackgroundSyncStatus } from "../lib/healthConnect";
 import type { TranslationKey } from "../lib/locales";
 
 /**
@@ -64,6 +64,20 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
   const [busy, setBusy] = useState<Busy>(null);
   const [nativeSyncNotice, setNativeSyncNotice] = useState<string | null>(null);
   const [nativeSyncing, setNativeSyncing] = useState(false);
+  const [autoSync, setAutoSync] = useState<BackgroundSyncStatus | null>(null);
+
+  // Android shell only: whether the native background worker is armed and when it last uploaded.
+  // Re-read after each manual sync, which is also what arms the worker the first time.
+  useEffect(() => {
+    if (!isRunningInNativeShell()) return;
+    let active = true;
+    void getNativeBackgroundSyncStatus().then((status) => {
+      if (active) setAutoSync(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [nativeSyncing]);
 
   async function runNativeSync() {
     setNativeSyncing(true);
@@ -160,6 +174,15 @@ export function HealthIntegrationsPanel({ onRefresh }: { onRefresh?: () => void 
           <button className="btn btn-secondary btn-sm" onClick={() => void runNativeSync()} disabled={nativeSyncing} style={{ marginTop: 8 }}>
             <RefreshCw size={14} /> {nativeSyncing ? t("health.syncingBtn") : t("health.nativeSyncButton")}
           </button>
+          {autoSync && (
+            <p className="stat-meta" data-testid="native-auto-sync" style={{ margin: "6px 0 0" }}>
+              {autoSync.enabled
+                ? autoSync.lastSyncAt > 0
+                  ? t("health.autoSyncOn", { when: relativeTime(new Date(autoSync.lastSyncAt).toISOString()) })
+                  : t("health.autoSyncOnNever")
+                : t("health.autoSyncOff")}
+            </p>
+          )}
         </div>
       )}
       {status.error && (

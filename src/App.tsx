@@ -46,6 +46,7 @@ import { LegalView } from "./views/LegalView";
 import BiometricLockView from "./views/BiometricLockView";
 import { isBiometricLockEnabled } from "./lib/biometricLock";
 import { registerDeepLinks, registerNativePush } from "./lib/nativePush";
+import { installForegroundHealthSync } from "./lib/backgroundHealthSync";
 import { getAdminAccess } from "./lib/api/adminApi";
 import { getBillingConfig, getMyPlan, type MyPlan } from "./lib/api/billingApi";
 import type { Reminder } from "./lib/api/reminderApi";
@@ -131,6 +132,17 @@ export default function App() {
     void registerDeepLinks();
     if (user) void registerNativePush();
   }, [user]);
+
+  // Automatic health sync inside the Android shell (no-op on web/iOS): once the signed-in data
+  // has loaded, pull Health Connect on start, on every return to the foreground, and every few
+  // minutes while the app stays open, then reload so the Today tab reflects the new step total.
+  // The native periodic worker covers the time the app is closed.
+  useEffect(() => {
+    if (!user || app.loading) return;
+    return installForegroundHealthSync(() => {
+      void app.reload();
+    });
+  }, [user, app.loading, app.reload]);
 
   // Billing is config-gated like admin: probe once per sign-in, hide the card when disabled.
   const [billing, setBilling] = useState<{ enabled: boolean; plan: string; status: string; currentPeriodEnd?: string | null } | null>(null);

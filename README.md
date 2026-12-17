@@ -44,7 +44,7 @@ Track training down to the individual set, nutrition down to the individual food
 - Manual meal builder, **barcode lookup** (camera or typed; new products are catalogued from Open Food Facts on first scan), voice search, custom foods, and an **intermittent-fasting timer**.
 
 ### Health data (automatic sync)
-- **Steps, active calories, weight and body fat** sync from **Health Connect** (Android) or **Apple Health** (iOS) into your daily metrics — via the in-app bridge (Profile → Health integrations → *Sync phone health data*), companion apps, or CSV/Apple Health export import.
+- **Steps, active calories, weight and body fat** sync from **Health Connect** (Android) or **Apple Health** (iOS) into your daily metrics — via the in-app bridge (Profile → Health integrations → *Sync phone health data*), then automatically — on app open/resume, every few minutes while open, and about hourly in the background on Android — or via companion apps or CSV/Apple Health export import.
 - Daily metrics combine manual entries, device syncs, imports and workouts with per-field source selection, so one bad source never overwrites good data.
 
 ### AI Coach (with guardrails)
@@ -81,7 +81,7 @@ Track training down to the individual set, nutrition down to the individual food
 **Android today (sideload):**
 1. Build the APK (see *For developers* → *Android build* below), or copy a release APK built from this repo.
 2. Transfer it to your phone, tap it, and allow "install unknown apps" when Android asks.
-3. Sign in — GPS recording works with the location permission, step sync needs the Health Connect permission (granted in-app on first sync).
+3. Sign in — GPS recording works with the location permission, step sync needs the Health Connect permission (granted in-app on first sync). After that first sync, automatic sync re-runs in the foreground and about hourly in the background.
 
 ## For developers
 
@@ -156,7 +156,7 @@ Design rules worth knowing:
 - **Ownership from the token, never the client.** Every query is scoped by the JWT subject; child rows prove ownership through their parent.
 - **No fabricated data.** Missing nutrition/health values render as gaps ("not recorded"), never zeros; distance is recomputed server-side from GPS points; AI never invents nutrition numbers.
 - **Coach output is validated before it reaches you** — deterministic safety lexicon + structural checks, token streaming behind a safety hold-back, and target changes only apply on your explicit confirm (stale proposals are refused).
-- **Offline-friendly:** the PWA shell caches for offline launch (never private data), mutations queue in IndexedDB and replay idempotently; in the Android shell, Health Connect sync uses a changes-token delta flow confirmed only after a successful upload.
+- **Offline-friendly:** the PWA shell caches for offline launch (never private data), mutations queue in IndexedDB and replay idempotently; in the Android shell, the in-app Health Connect sync aggregates per local day and uploads idempotent daily records on open/resume, every few minutes while open, and about hourly in the background via WorkManager (the companion app uses a changes-token delta flow confirmed only after a successful upload).
 
 ### Project layout
 

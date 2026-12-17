@@ -67,12 +67,17 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    // Real org.json on the JVM so the FitTrackApi unit tests can parse request/response bodies.
+    testImplementation "org.json:json:20240303"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
     // In-shell Health Connect sync (FitTrackHealthPlugin): same client the companion app uses.
     implementation "androidx.health.connect:connect-client:1.1.0"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+    // Automatic background Health Connect sync (BackgroundSyncWorker): periodic work + HTTP.
+    implementation "androidx.work:work-runtime-ktx:2.9.1"
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
     // Compile classpath only needs FirebaseApp for FitTrackHealthPlugin.isPushAvailable;
     // the push plugin already brings firebase-messaging at runtime (implementation deps
     // of libraries are not exposed to the app module). Keep the version aligned with the

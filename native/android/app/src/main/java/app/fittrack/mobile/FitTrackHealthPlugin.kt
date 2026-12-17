@@ -1,17 +1,7 @@
 ﻿package app.fittrack.mobile
 
-import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.PermissionController
-import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
-import androidx.health.connect.client.records.BodyFatRecord
-import androidx.health.connect.client.records.Record
-import androidx.health.connect.client.records.StepsRecord
-import androidx.health.connect.client.records.WeightRecord
-import androidx.health.connect.client.request.AggregateRequest
-import androidx.health.connect.client.request.ReadRecordsRequest
-import androidx.health.connect.client.time.TimeRangeFilter
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -22,38 +12,23 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
-import org.json.JSONObject
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import kotlin.reflect.KClass
 
 /**
- * In-shell Health Connect bridge: reads steps / active calories / weight / body fat
- * (the four types the FitTrack ingest contract accepts, in native units) and hands
- * them to the web layer, which uploads via the existing ingest endpoint.
+ * In-shell Health Connect bridge: reads steps / active calories / weight / body fat (aggregated
+ * per day by [HealthConnectReader]) for the web layer, and brokers the session + scheduling for
+ * the background worker in [BackgroundSyncWorker].
  *
- * Steps and active calories are aggregated on-device per local day with Health
- * Connect's own `aggregate()` API (the same totals the Health Connect app shows,
- * already reconciled across data sources). Raw records arrive per-minute per
- * source â€” tens of thousands over 30 days â€” which would be too slow to upload and
- * would make one page of raw reads miss recent days. One stable record per day
- * (`fittrack-hc-steps-<date>`, `fittrack-hc-active-calories-<date>`) is tiny,
- * idempotent on replay, and updates today's total in place as steps accumulate.
- * Weight and body fat are rare point measurements and are read as raw records.
+ * Tokens: the web layer calls [storeAuth] whenever it signs in / rotates / signs out, and
+ * [refreshAuth] instead of refreshing over fetch itself. [BackgroundSyncEngine.refreshTokens] is
+ * the only code that rotates refresh tokens in the Android shell, so the rotating-token family on
+ * the server never sees the same refresh token presented twice (worker vs. open app).
  */
 @CapacitorPlugin(name = "FitTrackHealth")
 class FitTrackHealthPlugin : Plugin() {
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private val client: HealthConnectClient by lazy { HealthConnectClient.getOrCreate(context) }
-
-    private val permissions = setOf(
-        HealthPermission.getReadPermission(StepsRecord::class),
-        HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
-        HealthPermission.getReadPermission(WeightRecord::class),
-        HealthPermission.getReadPermission(BodyFatRecord::class),
-    )
+    private val backgroundStore: BackgroundSyncStore by lazy { BackgroundSyncStore(context) }
 
     @PluginMethod
     fun available(call: PluginCall) {
@@ -62,8 +37,7 @@ class FitTrackHealthPlugin : Plugin() {
         ret.put("available", status == HealthConnectClient.SDK_AVAILABLE)
         if (status == HealthConnectClient.SDK_AVAILABLE) {
             scope.launch {
-                val granted = client.permissionController.getGrantedPermissions()
-                ret.put("granted", granted.containsAll(permissions))
+                ret.put("granted", HealthConnectReader.hasAllPermissions(client))
                 call.resolve(ret)
             }
         } else {
@@ -82,7 +56,7 @@ class FitTrackHealthPlugin : Plugin() {
             val call = pendingPermissionCall ?: return@registerForActivityResult
             pendingPermissionCall = null
             val ret = JSObject()
-            ret.put("granted", granted.containsAll(permissions))
+            ret.put("granted", granted.containsAll(HealthConnectReader.PERMISSIONS))
             call.resolve(ret)
         }
     }
@@ -91,7 +65,7 @@ class FitTrackHealthPlugin : Plugin() {
      * Whether Firebase is initialized (google-services.json was present at build time).
      * The web layer gates PushNotifications behind this: the Capacitor push plugin calls
      * FirebaseMessaging.getInstance(), which CRASHES the process when no FirebaseApp
-     * exists â€” a JS try/catch cannot recover from that. getApps() is safe either way.
+     * exists — a JS try/catch cannot recover from that. getApps() is safe either way.
      */
     @PluginMethod
     fun isPushAvailable(call: PluginCall) {
@@ -108,71 +82,21 @@ class FitTrackHealthPlugin : Plugin() {
             return
         }
         pendingPermissionCall = call
-        launcher.launch(permissions)
+        launcher.launch(HealthConnectReader.PERMISSIONS)
     }
 
     @PluginMethod
     fun readLast30Days(call: PluginCall) {
         scope.launch {
             try {
-                val zone = ZoneId.systemDefault()
-                val today = LocalDate.now(zone)
-                val firstDay = today.minusDays(29)
-                val now = Instant.now()
-                val records = JSONArray()
-
-                // Steps + active calories: one aggregated record per local day.
-                var day = firstDay
-                while (!day.isAfter(today)) {
-                    val dayStart = day.atStartOfDay(zone).toInstant()
-                    val nextDayStart = day.plusDays(1).atStartOfDay(zone).toInstant()
-                    val dayEnd = if (now.isBefore(nextDayStart)) now else nextDayStart
-                    if (dayEnd.isAfter(dayStart)) {
-                        val response = client.aggregate(
-                            AggregateRequest(
-                                metrics = setOf(
-                                    StepsRecord.COUNT_TOTAL,
-                                    ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
-                                ),
-                                timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd),
-                            )
-                        )
-                        response[StepsRecord.COUNT_TOTAL]?.let { steps ->
-                            records.put(
-                                record(
-                                    "fittrack-hc-steps-$day", "steps", dayStart, dayEnd,
-                                    steps.toDouble(), "count",
-                                )
-                            )
-                        }
-                        response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { energy ->
-                            records.put(
-                                record(
-                                    "fittrack-hc-active-calories-$day", "active_calories", dayStart, dayEnd,
-                                    energy.inKilocalories, "kcal",
-                                )
-                            )
-                        }
-                    }
-                    day = day.plusDays(1)
-                }
-
-                // Weight + body fat: instant point measurements, read raw (paginated).
-                val range = TimeRangeFilter.between(firstDay.atStartOfDay(zone).toInstant(), now)
-                readAllPages(WeightRecord::class, range) { r ->
-                    records.put(record(r.metadata.id, "weight", r.time, r.time, r.weight.inKilograms, "kg"))
-                }
-                readAllPages(BodyFatRecord::class, range) { r ->
-                    records.put(record(r.metadata.id, "body_fat", r.time, r.time, r.percentage.value, "percent"))
-                }
-
+                val read = HealthConnectReader.readLast30Days(client)
                 val ret = JSObject()
                 // Put the JSONArray itself. JSArray.from(String) treats the JSON text as a
                 // non-array Object and returns null, silently dropping every record from the
-                // response â€” the "sync runs cleanly but never uploads steps" bug.
-                ret.put("records", records)
+                // response — the "sync runs cleanly but never uploads steps" bug.
+                ret.put("records", read.records)
                 ret.put("deletedIds", JSONArray())
-                ret.put("timezone", zone.id)
+                ret.put("timezone", read.timezone)
                 // Kept for bridge-shape compatibility; aggregation re-reads every sync, so no
                 // changes token is needed and the web layer skips confirmSynced on an empty token.
                 ret.put("nextToken", "")
@@ -189,33 +113,93 @@ class FitTrackHealthPlugin : Plugin() {
         call.resolve(JSObject())
     }
 
-    private suspend fun <T : Record> readAllPages(
-        type: KClass<T>,
-        range: TimeRangeFilter,
-        onRecord: (T) -> Unit,
-    ) {
-        var pageToken: String? = null
-        var pages = 0
-        do {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = type,
-                    timeRangeFilter = range,
-                    pageToken = pageToken,
-                )
-            )
-            response.records.forEach(onRecord)
-            pageToken = response.pageToken
-            pages++
-        } while (pageToken != null && pages < 100)
+    // ---------------------------------------------------------------------------------------
+    // Session broker for automatic background sync
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Mirrors the web layer's token pair into the shell's private store. Called on sign-in,
+     * rotation, and sign-out. Passing no access/refresh token (sign-out) clears the store and
+     * disarms the background worker, so a signed-out phone never keeps syncing.
+     */
+    @PluginMethod
+    fun storeAuth(call: PluginCall) {
+        val access = call.getString("accessToken")?.takeIf { it.isNotBlank() }
+        val refresh = call.getString("refreshToken")?.takeIf { it.isNotBlank() }
+        call.getString("baseUrl")?.takeIf { it.isNotBlank() }?.let { backgroundStore.baseUrl = it }
+        if (access == null && refresh == null) {
+            backgroundStore.clearTokens()
+            backgroundStore.enabled = false
+            BackgroundSyncWorker.cancel(context)
+        } else {
+            backgroundStore.saveTokens(access, refresh)
+        }
+        call.resolve(JSObject().put("ok", true))
     }
 
-    private fun record(id: String, type: String, start: Instant, end: Instant, value: Double, unit: String): JSONObject =
-        JSONObject()
-            .put("record_id", id)
-            .put("record_type", type)
-            .put("start_time", start.toString())
-            .put("end_time", end.toString())
-            .put("value", value)
-            .put("unit", unit)
+    /** Lets the web layer adopt tokens rotated by the background worker while the app was away. */
+    @PluginMethod
+    fun getAuthState(call: PluginCall) {
+        val ret = JSObject()
+        backgroundStore.accessToken?.let { ret.put("accessToken", it) }
+        backgroundStore.refreshToken?.let { ret.put("refreshToken", it) }
+        ret.put("lastSyncAt", backgroundStore.lastSyncAt)
+        ret.put("enabled", backgroundStore.enabled)
+        call.resolve(ret)
+    }
+
+    /**
+     * Rotates the stored refresh token through the single broker. Resolves `{ok:false}` (never
+     * rejects) when the pair cannot be refreshed; `permanent` says whether signing in again is
+     * required. Network failures keep the stored tokens so a later attempt can succeed.
+     */
+    @PluginMethod
+    fun refreshAuth(call: PluginCall) {
+        scope.launch {
+            val result = BackgroundSyncEngine.refreshTokens(context)
+            val ret = JSObject()
+            ret.put("ok", result.ok)
+            ret.put("permanent", result.permanent)
+            result.accessToken?.let { ret.put("accessToken", it) }
+            result.refreshToken?.let { ret.put("refreshToken", it) }
+            call.resolve(ret)
+        }
+    }
+
+    /**
+     * Arms automatic background sync: remembers the API base URL + registered health device id
+     * and schedules the periodic worker (once credentials are present). Safe to call repeatedly.
+     */
+    @PluginMethod
+    fun enableBackgroundSync(call: PluginCall) {
+        call.getString("baseUrl")?.takeIf { it.isNotBlank() }?.let { backgroundStore.baseUrl = it }
+        call.getString("deviceId")?.takeIf { it.isNotBlank() }?.let { backgroundStore.deviceId = it }
+        val canRun = backgroundStore.baseUrl != null &&
+            backgroundStore.deviceId != null &&
+            backgroundStore.hasCredentials
+        backgroundStore.enabled = canRun
+        if (canRun) BackgroundSyncWorker.schedule(context) else BackgroundSyncWorker.cancel(context)
+        val ret = JSObject()
+        ret.put("enabled", canRun)
+        ret.put("lastSyncAt", backgroundStore.lastSyncAt)
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun disableBackgroundSync(call: PluginCall) {
+        backgroundStore.enabled = false
+        BackgroundSyncWorker.cancel(context)
+        call.resolve(JSObject().put("enabled", false))
+    }
+
+    /** Last background pass outcome, for the Profile health card's status line. */
+    @PluginMethod
+    fun backgroundSyncStatus(call: PluginCall) {
+        val ret = JSObject()
+        ret.put("enabled", backgroundStore.enabled)
+        ret.put("lastSyncAt", backgroundStore.lastSyncAt)
+        ret.put("lastSyncSent", backgroundStore.lastSyncSent)
+        backgroundStore.lastSyncStatus?.let { ret.put("lastSyncStatus", it) }
+        call.resolve(ret)
+    }
 }

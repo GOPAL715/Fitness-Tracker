@@ -1,5 +1,6 @@
 import { enqueue, newOpId } from "../offline/mutationQueue";
 import { translate, isLocale, LOCALE_STORAGE_KEY, type TranslationKey } from "../locales/en";
+import { isRunningInNativeShell } from "../nativeShell";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "http://localhost:8080/api/v1";
 
@@ -8,26 +9,89 @@ let accessToken: string | null = storage?.getItem("fittrack_access_token") ?? nu
 let refreshToken: string | null = storage?.getItem("fittrack_refresh_token") ?? null;
 let onUnauthorized: (() => void) | null = null;
 
+/**
+ * Native session broker exposed by the Android shell's FitTrackHealth plugin. The backend rotates
+ * refresh tokens and revokes the whole family if an old one is presented again, so inside that
+ * shell the native store (shared with the background health worker) is the single owner of token
+ * rotation: the web layer mirrors pairs into it, refreshes through it, and adopts what it rotated.
+ * Older shells / iOS do not implement these methods, so every call is optional and falls back to
+ * the plain fetch-based flow below.
+ */
+type NativeAuthBridge = {
+  storeAuth?: (args: { accessToken: string | null; refreshToken: string | null; baseUrl: string }) => Promise<unknown>;
+  getAuthState?: () => Promise<{ accessToken?: string | null; refreshToken?: string | null }>;
+  refreshAuth?: () => Promise<{ ok?: boolean; accessToken?: string | null; refreshToken?: string | null }>;
+};
+
+function nativeAuthBridge(): NativeAuthBridge | null {
+  if (!isRunningInNativeShell()) return null;
+  const capacitor = (globalThis as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor;
+  return (capacitor?.Plugins?.FitTrackHealth as NativeAuthBridge | undefined) ?? null;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public details?: unknown) {
     super(message); this.name = "ApiError";
   }
 }
 
-export function setAuthTokens(access: string | null, refresh?: string | null) {
-  accessToken = access; refreshToken = refresh ?? refreshToken;
+export function setAuthTokens(access: string | null, refresh?: string | null, options: { skipNative?: boolean } = {}) {
+  // `null` clears the refresh token too (sign-out); only `undefined` keeps the current one.
+  accessToken = access; refreshToken = refresh === undefined ? refreshToken : refresh;
   if (access) storage?.setItem("fittrack_access_token", access);
   else storage?.removeItem("fittrack_access_token");
   if (refresh !== undefined) {
     if (refresh) storage?.setItem("fittrack_refresh_token", refresh);
     else storage?.removeItem("fittrack_refresh_token");
   }
+  // Mirror the pair into the native broker so the background health worker can use (and rotate)
+  // it. Sign-out (both null) clears the native store and disarms the worker there.
+  if (!options.skipNative) {
+    const bridge = nativeAuthBridge();
+    if (bridge?.storeAuth) {
+      void Promise.resolve(
+        bridge.storeAuth({ accessToken: access, refreshToken: refreshToken, baseUrl: API_BASE_URL }),
+      ).catch(() => {});
+    }
+  }
 }
 export function getAccessToken() { return accessToken; }
 export function getRefreshToken() { return refreshToken; }
 export function setUnauthorizedHandler(handler: () => void) { onUnauthorized = handler; }
 
+/**
+ * Adopts the token pair the native broker currently holds (it may have rotated while the app was
+ * in the background). Returns true when the in-memory/localStorage pair changed. Never pushes the
+ * adopted pair back to the broker.
+ */
+export async function adoptNativeAuthState(): Promise<boolean> {
+  const bridge = nativeAuthBridge();
+  if (!bridge?.getAuthState) return false;
+  try {
+    const state = await bridge.getAuthState();
+    const access = state?.accessToken || null;
+    const refresh = state?.refreshToken || null;
+    if (!access) return false;
+    if (access === accessToken && (!refresh || refresh === refreshToken)) return false;
+    setAuthTokens(access, refresh ?? refreshToken ?? null, { skipNative: true });
+    return true;
+  } catch { return false; }
+}
+
 async function refreshSession() {
+  const bridge = nativeAuthBridge();
+  if (bridge?.refreshAuth) {
+    try {
+      const result = await bridge.refreshAuth();
+      if (result?.ok && result.accessToken) {
+        setAuthTokens(result.accessToken, result.refreshToken ?? refreshToken, { skipNative: true });
+        return true;
+      }
+      if (result && result.ok === false) return false;
+    } catch {
+      // An older shell without the broker (or a bridge error): fall back to the web refresh.
+    }
+  }
   if (!refreshToken) return false;
   try {
     const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
