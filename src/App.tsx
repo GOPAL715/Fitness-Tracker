@@ -121,8 +121,10 @@ export default function App() {
       return;
     }
     let active = true;
+    // /admin/access answers 200 with `admin:false` for ordinary users (so the probe is not a
+    // console 403 on every load), so the flag decides the tab — a 200 alone does not.
     getAdminAccess()
-      .then(() => { if (active) setIsAdmin(true); })
+      .then((access) => { if (active) setIsAdmin(access?.admin === true); })
       .catch(() => { if (active) setIsAdmin(false); });
     return () => { active = false; };
   }, [user]);

@@ -87,10 +87,13 @@ if ($token) {
     Report "Health integrations" "ENABLED" "catalogue served; connectable now: $($connectable -join ', ')"
   } else { Report "Health integrations" "DOWN" "HTTP $($integrations.Status)" }
 
-  # Admin gate: a fresh throwaway user must NOT be an admin.
+  # Admin gate: the probe answers 200 with admin=false for ordinary users (a 403 here would
+  # break normal page loads), so the body flag is what must be false.
   $admin = Invoke-Api -Method GET -Path "/admin/access" -Token $token
-  if ($admin.Status -eq 403) { Report "Admin gate" "ENABLED" "non-admin correctly refused (403)" }
-  elseif ($admin.Status -ge 200 -and $admin.Status -lt 300) { Report "Admin gate" "DOWN" "throwaway user unexpectedly has admin access!" }
+  if ($admin.Status -ge 200 -and $admin.Status -lt 300) {
+    if ($admin.Body.admin -eq $true) { Report "Admin gate" "DOWN" "throwaway user unexpectedly has admin access!" }
+    else { Report "Admin gate" "ENABLED" "non-admin correctly refused (admin=false)" }
+  } elseif ($admin.Status -eq 403) { Report "Admin gate" "ENABLED" "non-admin correctly refused (403)" }
   else { Report "Admin gate" "DEGRADED" "HTTP $($admin.Status)" }
 
   # AI coach: a configured provider answers 200; an unconfigured one answers a safe

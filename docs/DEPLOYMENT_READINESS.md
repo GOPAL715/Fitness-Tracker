@@ -1,20 +1,21 @@
 # Deployment Readiness
 
 How ready the product is for production, based on the QA evidence in this repository.
-Last verified 2026-12-15 (full isolated suite runs; see "Verified commands").
+Last verified 2026-12-20 (full isolated suite runs + CI run checks; see "Verified commands").
 
 ## Current status
 
 | Area | Status |
 |---|---|
-| Backend build and tests | Green — `mvn test` (JDK 21), 996 passed, 0 failed, 0 errors, 0 skipped |
-| Frontend build and tests | Green — `npm test`, 728 passed across 69 files |
+| Backend build and tests | Green — `mvn test` (JDK 21), 0 failures; CI acceptance suite green on `main` |
+| Frontend build and tests | Green — `npm test`, 747 passed across 73 files (2026-12-20) |
 | Type check | Green — `npm run type-check` |
 | Browser smoke (production) | Green — `tests/e2e/smoke.mjs` 6/6 locally (public pages + demo login); scheduled weekly in CI (`.github/workflows/e2e-smoke.yml`) |
 | Database schema and migrations | Verified — Flyway chain 1..41, additive only, deterministic seeds |
-| Android builds | Green — signed release APK/AAB (`bundleRelease`/`assembleRelease`), Health Connect companion, Wear OS app all compile on this machine |
+| Android builds | Green — signed release APK/AAB (`bundleRelease`/`assembleRelease`), Health Connect companion, Wear OS app all compile on this machine; Android CI workflow fixed 2026-12-20 (it had been failing to start since 2026-12-15) |
+| Physical Android device | **Verified 2026-12-17** on Nothing Phone 2a (Android 17): Health Connect per-day sync, automatic foreground + hourly background sync, live step polling on Today, biometric session restore |
 | iOS / watchOS builds | **Not compiled** — sources complete (shell, HealthKit bridge, WidgetKit, watch app) but no Mac/Xcode here; one GUI target-creation step each is documented |
-| Secrets and external configuration | **Not ready (operator)** — defaults are local-development only; production validator refuses boot on default secrets |
+| Secrets and external configuration | **Not ready (operator)** — defaults are local-development only; production validator refuses boot on default secrets. Live probe 2026-12-20: account + health catalogue + admin gate ENABLED; AI, Google, Fitbit, Stripe, Web Push DEGRADED (not configured) |
 | Store submission | **Not submitted (operator)** — Play/App Store accounts and listing steps remain (see `store-release.md`) |
 
 ## What is ready
@@ -58,8 +59,8 @@ Last verified 2026-12-15 (full isolated suite runs; see "Verified commands").
 3. **iOS/watchOS compile.** Needs a Mac with Xcode 16+: archive the iOS shell, create
    the WidgetKit extension target and watchOS target (documented GUI steps in
    `native/ios-widget/README.md` and `native/watchos/README.md`), select the Apple team.
-4. **Physical-device smoke pass.** No physical phone has run the shells yet (emulator
-   host here is unstable under software rendering, unrelated to the app).
+4. **iOS physical-device smoke pass.** The Android shell has been smoke-tested on a real
+   phone; no iPhone has run the iOS shell yet (blocked on the Mac/Xcode step above).
 5. **Store enrolment.** Play Console ($25) and Apple Developer Program ($99/yr)
    accounts, listing submission, Google signing SHA-256 into `assetlinks.json`, Apple
    Team ID into the AASA file, and rotating the reviewer demo account after approval —
@@ -92,7 +93,7 @@ cd android; .\gradlew.bat bundleRelease   # or assembleRelease for a sideloadabl
 **GO for deployment as-is; NO-GO for calling it fully activated.** The code, migrations,
 and suites are green and a fresh deployment behaves safely (degraded integrations report
 honestly, production secret validation fails fast). What's missing is operator activation
-only: secrets/Firebase files, a Mac session for iOS, a physical-device pass, and store
+only: secrets/Firebase files, a Mac session for iOS, an iPhone smoke pass, and store
 enrolment. Until those land, push delivery, email sending, AI features, Fitbit/Stripe,
-and store distribution stay inert by design — everything else, including core tracking,
-works today.
+and store distribution stay inert by design — everything else, including core tracking
+and Android Health Connect sync (automatic + live), is verified on a physical phone today.

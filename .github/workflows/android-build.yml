@@ -21,6 +21,13 @@ jobs:
   android:
     name: Build Android release bundle
     runs-on: ubuntu-latest
+    # Job-level env is the supported way to use secrets in a step condition: `secrets` is not
+    # available in `if:` and referencing it there makes the whole workflow fail to start (0 jobs).
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,7 +49,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
       - name: Install web dependencies and build the bundle
         run: |
@@ -56,15 +63,15 @@ jobs:
           npx cap sync android
 
       - name: Decode upload keystore (only when secrets are configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
         run: |
           mkdir -p native/signing
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > native/signing/upload-key.jks
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > native/signing/upload-key.jks
           cat > native/signing/key.properties <<EOF
           storeFile=$GITHUB_WORKSPACE/native/signing/upload-key.jks
-          storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
       - name: Build signed (or unsigned compile-check) release bundle
@@ -78,4 +85,5 @@ jobs:
           path: |
             native/android/app/build/outputs/bundle/release/app-release.aab
             native/android/app/build/outputs/apk/release/app-release.apk
+            native/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error

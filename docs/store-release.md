@@ -8,13 +8,14 @@ so the store review has nothing to bounce on. Identifiers are fixed:
 
 Both native projects are generated and checked in (`native/android/`,
 `native/ios/`). The web build is bundled (no remote URL). **Verified
-2026-12-14:** signed Android `.aab` built (`native/android/app/build/outputs/bundle/release/app-release.aab`,
-build output, gitignored — rebuild with `gradlew bundleRelease`) and APK
-badging checked. The iOS project cannot be compiled on Windows; archive it
+2026-12-17:** signed release APK installed and tested on a physical phone (Nothing Phone 2a,
+Android 17 — automatic + live step sync, biometric session restore); signed Android `.aab`
+built (`native/android/app/build/outputs/bundle/release/app-release.aab`, build output,
+gitignored — rebuild with `gradlew bundleRelease`). The iOS project cannot be compiled on Windows; archive it
 on a Mac with Xcode 16+.
 
-**Android** (`native/android/`): targetSdk/compileSdk **35** (Play's current
-minimum for new apps), minSdk 23, `allowBackup=false`, cleartext traffic denied
+**Android** (`native/android/`): compileSdk **36**, targetSdk **35** (Play's current
+minimum for new apps), minSdk 26, `allowBackup=false`, cleartext traffic denied
 (`network_security_config.xml`), permissions limited to `INTERNET` +
 foreground `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` (outdoor GPS
 recording only — no background location, no camera/media permissions: photo
@@ -40,6 +41,11 @@ web. Implementing native IAP is a separate product project.
 
 **Native features wired in the shells**
 
+- **Health Connect:** the in-shell bridge reads steps / active calories aggregated per local
+  day on-device (plus weight and body fat) and uploads idempotent daily records. Sync is
+  automatic: on app open/resume, every 5 minutes while open, and about hourly in the
+  background via WorkManager (`BackgroundSyncWorker`); the Today tab also polls today's
+  Health Connect totals every 5 seconds while visible so the step count climbs live.
 - **Push:** `@capacitor/push-notifications` registration + `POST /api/v1/push/devices`
   token storage (V39) and an env-gated FCM delivery provider on the server.
   To make it actually deliver: create a Firebase project, download
@@ -102,7 +108,7 @@ not-configured), so reviewers can exercise everything that matters.
 
 ## Build
 
-### Android (Windows/Linux/macOS with JDK 21 + Android SDK 35)
+### Android (Windows/Linux/macOS with JDK 21 + Android SDK 36)
 
 ```bash
 cd native
