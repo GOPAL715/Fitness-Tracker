@@ -13,7 +13,7 @@ import HealthKit
 /// no anchor it reads the trailing 30 days (the server's accepted window) and
 /// returns the anchor to store. [startObserving] registers observer queries with
 /// background delivery so new samples wake the app to sync.
-final class HealthKitSync: Sendable {
+final class HealthKitSync: @unchecked Sendable {
     static let shared = HealthKitSync()
 
     private let store = HKHealthStore()
@@ -32,7 +32,7 @@ final class HealthKitSync: Sendable {
         guard HKHealthStore.isHealthDataAvailable() else {
             throw FitTrackAPI.APIError(status: -1, message: "HealthKit is not available on this device")
         }
-        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+        try await store.requestAuthorization(toShare: [], read: Set(Self.readTypes))
     }
 
     /// All samples of the four types from the last 30 days, as ingest records.
@@ -88,29 +88,33 @@ final class HealthKitSync: Sendable {
     }
 
     /// Incremental read via anchored queries across all four types.
-    /// - Parameter anchorData: archived anchor from the previous sync, or nil for a
-    ///   first sync (trailing 30 days).
+    /// - Parameter anchorData: archived per-type anchors from the previous sync
+    ///   (keyed by HealthKit type identifier), or nil for a first sync (trailing 30 days).
+    ///   Anchors are per sample type: one query's anchor is not valid for another type.
     /// - Returns: records to upsert, ids HealthKit reports deleted, and the new
-    ///   archived anchor (store it only after a successful upload).
-    func readChanges(anchorData: Data?, days: Int = 30) async throws
-        -> (records: [[String: Any]], deletedIDs: [String], newAnchorData: Data?) {
-        let anchor = anchorData.flatMap {
-            NSKeyedUnarchiver.unarchiveObject(withClass: HKQueryAnchor.self, from: $0)
-        }
+    ///   archived per-type anchors (store them only after a successful upload).
+    func readChanges(anchorData: [String: Data]?, days: Int = 30) async throws
+        -> (records: [[String: Any]], deletedIDs: [String], newAnchorData: [String: Data]) {
+        let stored = anchorData ?? [:]
         let end = Date()
         let start = end.addingTimeInterval(-Double(days) * 24 * 60 * 60)
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         var records: [[String: Any]] = []
         var deletedIDs: [String] = []
-        var newAnchorData = anchorData
+        var newAnchorData = stored
         for type in Self.readTypes.compactMap({ $0 as? HKQuantityType }) {
+            let id = type.identifier.rawValue
+            let anchor = stored[id].flatMap {
+                try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: $0)
+            }
             let result = try await anchoredSamples(of: type, anchor: anchor,
                                                    predicate: anchor == nil ? predicate : nil)
             records += result.added.map { recordDict($0) }
             deletedIDs += result.deleted.map(\.uuid.uuidString)
-            if let newAnchor = result.newAnchor {
-                newAnchorData = try NSKeyedArchiver.archivedData(
-                    withRootObject: newAnchor, requiringSecureCoding: true)
+            if let newAnchor = result.newAnchor,
+               let archived = try? NSKeyedArchiver.archivedData(
+                   withRootObject: newAnchor, requiringSecureCoding: true) {
+                newAnchorData[id] = archived
             }
         }
         return (records, deletedIDs, newAnchorData)
@@ -124,8 +128,8 @@ final class HealthKitSync: Sendable {
         for type in Self.readTypes {
             try await store.enableBackgroundDelivery(for: type, frequency: .immediate)
         }
-        let queries = Self.readTypes.compactMap { type -> HKObserverQuery in
-            let query = HKObserverQuery(sampleType: type) { _, _, _ in onUpdate() }
+        let queries = Self.readTypes.compactMap { $0 as? HKQuantityType }.map { type -> HKObserverQuery in
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, _, _ in onUpdate() }
             store.execute(query)
             return query
         }

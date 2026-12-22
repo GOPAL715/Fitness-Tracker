@@ -77,8 +77,9 @@ struct ContentView: View {
     private func currentToken() async throws -> String {
         if !accessToken.isEmpty { return accessToken }
         let fresh = try await api().refreshAccessToken(refreshToken: refreshToken)
-        accessToken = fresh
-        return fresh
+        accessToken = fresh.accessToken
+        refreshToken = fresh.refreshToken
+        return fresh.accessToken
     }
 
     private func run(_ work: @escaping () async throws -> Void) {

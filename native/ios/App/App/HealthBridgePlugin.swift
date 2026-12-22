@@ -12,12 +12,9 @@ import FirebaseCore
 /// anchors are only persisted when the web layer calls confirmSynced after a
 /// successful upload.
 ///
-/// Registration (one-time, on the Mac): this file is in the App target's Sources
-/// (see project.pbxproj). If Xcode/Capacitor does not auto-discover the plugin,
-/// register it in AppDelegate after super's launch handling:
-///     bridge.registerPlugin(FitTrackHealthPlugin.self)
-/// (property name may be `self.bridge` depending on template version — the
-/// generated AppDelegate uses ApplicationDelegateProxy; adapt there.)
+/// Registration: this plugin lives in the app target, so Capacitor does not list it in
+/// `packageClassList` (generated from npm packages by `cap sync`). `MainViewController`
+/// (the storyboard's root controller) registers it in `capacitorDidLoad()`.
 @objc(FitTrackHealth)
 public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "FitTrackHealthPlugin"
@@ -31,7 +28,7 @@ public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private let store = HKHealthStore()
-    private let types: [HKQuantityType] = [
+    private let types: [HKObjectType] = [
         HKQuantityType.quantityType(forIdentifier: .stepCount)!,
         HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!,
         HKQuantityType.quantityType(forIdentifier: .bodyMass)!,
@@ -44,7 +41,7 @@ public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["available": false, "granted": false])
             return
         }
-        store.getRequestStatusForAuthorization(toShare: [], read: types) { status, _ in
+        store.getRequestStatusForAuthorization(toShare: [], read: Set(types)) { status, _ in
             call.resolve(["available": true, "granted": status == .unnecessary])
         }
     }
@@ -54,8 +51,8 @@ public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["granted": false])
             return
         }
-        store.requestAuthorization(toShare: [], read: types) { _, _ in
-            self.store.getRequestStatusForAuthorization(toShare: [], read: self.types) { status, _ in
+        store.requestAuthorization(toShare: [], read: Set(types)) { _, _ in
+            self.store.getRequestStatusForAuthorization(toShare: [], read: Set(self.types)) { status, _ in
                 call.resolve(["granted": status == .unnecessary])
             }
         }
@@ -101,10 +98,10 @@ public class FitTrackHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         var records: [[String: Any]] = []
         var deletedIDs: [String] = []
-        for type in types {
+        for type in types.compactMap({ $0 as? HKQuantityType }) {
             let id = type.identifier.rawValue
             let stored = UserDefaults.standard.data(forKey: "hc_anchor_\(id)")
-            let anchor = stored.flatMap { NSKeyedUnarchiver.unarchiveObject(withClass: HKQueryAnchor.self, from: $0) }
+            let anchor = stored.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: $0) }
             let result = try await anchoredSamples(of: type, anchor: anchor, predicate: anchor == nil ? predicate : nil)
             records += result.added.map { recordDict($0) }
             deletedIDs += result.deleted.map(\.uuid.uuidString)

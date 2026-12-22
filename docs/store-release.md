@@ -26,11 +26,15 @@ dark splash generated from `public/icon-*.webp`. Release signing reads
 
 **iOS** (`native/ios/`): deployment target iOS 15, bundle id
 `app.fittrack.mobile`, usage descriptions for camera, photo library, location
-(when-in-use), microphone and speech recognition (only the features the app
-actually uses), `ITSAppUsesNonExemptEncryption=false`, and a
+(when-in-use), microphone, speech recognition and HealthKit
+(`NSHealthShareUsageDescription`), `ITSAppUsesNonExemptEncryption=false`, and a
 `PrivacyInfo.xcprivacy` in the Resources build phase (no tracking, UserDefaults
-reason CA92.1, data types below). No HealthKit in the shell app (the HealthKit
-companion is a separate app, below).
+reason CA92.1, data types below). The shell reads HealthKit for the same four
+ingest types as Android (steps, active calories, weight, body fat) through
+`FitTrackHealthPlugin`, registered in code by `MainViewController`; the
+`com.apple.developer.healthkit` entitlement is checked in at
+`native/ios/App/App/App.entitlements`. The HealthKit companion is still a
+separate app (below).
 
 **Both shells:** the Pro upgrade/checkout button is hidden in native builds
 (`isRunningInNativeShell()`), replaced by “managed from your web account”.
@@ -46,6 +50,10 @@ web. Implementing native IAP is a separate product project.
   automatic: on app open/resume, every 5 minutes while open, and about hourly in the
   background via WorkManager (`BackgroundSyncWorker`); the Today tab also polls today's
   Health Connect totals every 5 seconds while visible so the step count climbs live.
+  On iOS the in-shell HealthKit bridge (`FitTrackHealthPlugin.swift`) uploads the same
+  four ingest types when the user syncs from the app; the hourly background worker, token
+  broker and live step polling are Android-only for now, and the web layer treats those
+  optional bridge methods as absent on iOS (graceful fallback, no errors).
 - **Push:** `@capacitor/push-notifications` registration + `POST /api/v1/push/devices`
   token storage (V39) and an env-gated FCM delivery provider on the server.
   To make it actually deliver: create a Firebase project, download
@@ -136,7 +144,9 @@ native libraries, so a failure is unexpected; treat it as a stop-and-check.
 cd native
 npm install && npm run sync        # syncs ios/ assets (Pods via CocoaPods)
 open ios/App/App.xcworkspace
-# Signing & Capabilities: select your Apple team (automatic signing),
+# Signing & Capabilities: select your Apple team (automatic signing) and confirm
+# HealthKit is listed (the entitlement is checked in; automatic signing enables it
+# on the App ID). First build: verify FitTrackHealthPlugin registers in the console.
 # Archive -> Distribute App -> App Store Connect.
 ```
 

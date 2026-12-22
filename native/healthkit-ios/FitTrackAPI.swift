@@ -18,7 +18,15 @@ final class FitTrackAPI: Sendable {
         var description: String { "HTTP \(status): \(message)" }
     }
 
-    func refreshAccessToken(refreshToken: String) async throws -> String {
+    /// A rotated token pair. The backend rotates the refresh token on every refresh and
+    /// revokes the whole family when a used token is presented again, so callers must persist
+    /// `refreshToken` together with `accessToken`.
+    struct RefreshedTokens: Sendable {
+        let accessToken: String
+        let refreshToken: String
+    }
+
+    func refreshAccessToken(refreshToken: String) async throws -> RefreshedTokens {
         let body = try JSONSerialization.data(withJSONObject: ["refreshToken": refreshToken])
         let json = try await post(path: "/auth/refresh", body: body, token: nil)
         let object = try JSONSerialization.jsonObject(with: json) as? [String: Any]
@@ -26,7 +34,11 @@ final class FitTrackAPI: Sendable {
               !access.isEmpty else {
             throw APIError(status: -1, message: "refresh response carried no access token")
         }
-        return access
+        guard let refresh = (object?["refresh_token"] as? String) ?? (object?["refreshToken"] as? String),
+              !refresh.isEmpty else {
+            throw APIError(status: -1, message: "refresh response carried no refresh token")
+        }
+        return RefreshedTokens(accessToken: access, refreshToken: refresh)
     }
 
     func setTimezone(token: String, timezone: String) async throws {

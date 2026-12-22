@@ -5,6 +5,7 @@ import AppIntents
 // to Today is the v1 behaviour and matches the Android static shortcuts' intent.
 // Compile-verified only on macOS/Xcode (see docs/store-release.md).
 
+@available(iOS 16.0, *)
 struct LogWorkoutIntent: AppIntent {
     static var title: LocalizedStringResource = "Log workout"
     static var description = IntentDescription("Open AI FitTrack to log a workout.")
@@ -15,6 +16,7 @@ struct LogWorkoutIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct OpenCoachIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Coach"
     static var description = IntentDescription("Open AI FitTrack's Coach.")

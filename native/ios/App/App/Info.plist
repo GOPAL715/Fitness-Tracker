@@ -49,6 +49,8 @@
 	<string>AI FitTrack uses the camera only when you choose to scan a food photo for nutrition recognition.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>AI FitTrack lets you choose a food photo from your library to scan for nutrition recognition.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>AI FitTrack reads steps, active calories, weight and body fat from Apple Health only when you connect Apple Health, so it can sync them to your FitTrack account.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>AI FitTrack uses your location only while recording an outdoor workout, so it can map your route and distance.</string>
 	<key>NSMicrophoneUsageDescription</key>

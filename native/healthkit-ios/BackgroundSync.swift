@@ -29,36 +29,39 @@ enum BackgroundSync {
                 }
                 let refresh = defaults.string(forKey: "refreshToken") ?? ""
                 let fresh = try await api.refreshAccessToken(refreshToken: refresh)
-                defaults.set(fresh, forKey: "accessToken")
-                return fresh
+                defaults.set(fresh.accessToken, forKey: "accessToken")
+                // Rotation: persist the replacement refresh token too, or the next refresh
+                // presents the consumed token and the server revokes the whole family.
+                defaults.set(fresh.refreshToken, forKey: "refreshToken")
+                return fresh.accessToken
             }
-            let anchorData = defaults.data(forKey: "hkAnchor")
+            let anchorData = defaults.dictionary(forKey: "hkAnchors") as? [String: Data]
             let changes = try await sync.readChanges(anchorData: anchorData)
             var token = try await accessToken(forceRefresh: false)
             var sent = 0
-            var first = true
-            for chunk in changes.records.chunked(into: 450) {
+            func post(_ records: [[String: Any]], deleted: [String]) async throws {
                 do {
-                    try await api.postBatch(token: token, deviceID: deviceID, records: chunk,
+                    try await api.postBatch(token: token, deviceID: deviceID, records: records,
                                             timezone: TimeZone.current.identifier,
-                                            deletedRecordIDs: first ? changes.deletedIDs : [])
+                                            deletedRecordIDs: deleted)
                 } catch let error as FitTrackAPI.APIError where error.status == 401 {
                     token = try await accessToken(forceRefresh: true)
-                    try await api.postBatch(token: token, deviceID: deviceID, records: chunk,
+                    try await api.postBatch(token: token, deviceID: deviceID, records: records,
                                             timezone: TimeZone.current.identifier,
-                                            deletedRecordIDs: first ? changes.deletedIDs : [])
+                                            deletedRecordIDs: deleted)
                 }
+            }
+            var first = true
+            for chunk in changes.records.chunked(into: 450) {
+                try await post(chunk, deleted: first ? changes.deletedIDs : [])
                 first = false
                 sent += chunk.count
             }
             if first, !changes.deletedIDs.isEmpty {
-                try await api.postBatch(token: token, deviceID: deviceID, records: [],
-                                        timezone: TimeZone.current.identifier,
-                                        deletedRecordIDs: changes.deletedIDs)
+                try await post([], deleted: changes.deletedIDs)
             }
-            if let newAnchor = changes.newAnchorData {
-                defaults.set(newAnchor, forKey: "hkAnchor")
-            }
+            // Anchors advance only after every batch landed; a failed run replays the delta.
+            defaults.set(changes.newAnchorData, forKey: "hkAnchors")
             return .synced(records: sent, deleted: changes.deletedIDs.count)
         } catch {
             return .failed("\(error)")
