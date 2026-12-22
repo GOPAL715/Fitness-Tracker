@@ -28,7 +28,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
@@ -45,6 +45,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>AI FitTrack uses Face ID only to unlock the app when you turn on the optional app lock.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>AI FitTrack uses the camera only when you choose to scan a food photo for nutrition recognition.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

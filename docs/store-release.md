@@ -26,7 +26,8 @@ dark splash generated from `public/icon-*.webp`. Release signing reads
 
 **iOS** (`native/ios/`): deployment target iOS 15, bundle id
 `app.fittrack.mobile`, usage descriptions for camera, photo library, location
-(when-in-use), microphone, speech recognition and HealthKit
+(when-in-use), microphone, speech recognition, Face ID
+(`NSFaceIDUsageDescription`, for the optional biometric app lock) and HealthKit
 (`NSHealthShareUsageDescription`), `ITSAppUsesNonExemptEncryption=false`, and a
 `PrivacyInfo.xcprivacy` in the Resources build phase (no tracking, UserDefaults
 reason CA92.1, data types below). The shell reads HealthKit for the same four
